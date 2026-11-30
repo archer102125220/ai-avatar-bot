@@ -5,7 +5,7 @@
 > **建立日期**：2026-11-12  
 > **對應追蹤**：[`package/typescript/README_ZH.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/README_ZH.md) 🗺️ 未來架構演進待辦事項（TODO 5）  
 > **關聯核心**：[`package/typescript/core/ui/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/)、[`package/typescript/core/orchestrator/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/)、[`package/typescript/core/speech/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/)、[`package/typescript/core/brain/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/)  
-> **關聯前期**：[`docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)
+> **關聯前期**：[`docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)、[`docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)
 
 ---
 
@@ -230,9 +230,9 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 
 在本次重構與跨模組串接中，嚴格執行以下命名規範：
 
-1. **`btn-engine` / `engineButtonEl` 歧義消除**：
-   - 舊名稱 `engineButtonEl` 與大腦引擎（`llmButtonEl`）及本專案之複數引擎架構相撞。
-   - 統一重命名為標準名稱 **`skinModeButtonEl`**（DOM ID 仍維持 `#btn-engine` 確保外部樣式相容）。
+1. **`btn-engine` / `engineButtonEl` / `enableEngineToggle` 歧義消除**：
+   - 舊名稱 `engineButtonEl` 與 `enableEngineToggle` 易與大腦引擎（`llmButtonEl`）及本專案之複數引擎架構相撞。
+   - DOM 元素統一重命名為 **`skinModeButtonEl`**（DOM ID 仍維持 `#btn-engine` 確保外部樣式相容）；常數、頂層選項、Store 狀態、正規化結果與 `SkinModeToggleOptions` 的開關屬性亦已於 [`TODO-7` 階段一 (1.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 徹底收斂為單一名稱 **`DEFAULT_ENABLE_SKIN_MODE_TOGGLE`** 與 **`enableSkinModeToggle`**（消除 `isSkinModeToggleEnabled` 與 `enableSkinModeToggle` 雙名稱並存）。
 2. **全模組語音開關收斂至 `continuousMode`**：
    - 全面替換 UI 內部讀寫的 `convoOn`（`events.ts`、`history.ts`、`dom.ts`）。
 3. **全模組靜音狀態收斂至 `isMuted`**：
@@ -258,7 +258,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [x] 移除 `UiDom.onTapTimer` 100% 死屬性。
 - [x] 移除 `UiContext` 上的 `AVATAR_MODE_MAP`、`ENGINE_MODE_MAP`、`STATE_MAP` 靜態字典冗餘，改自 `@/core/constants` 引用，並消除 `dom.ts` 與 `events.ts` 內的 `AvatarMode` 寫死字串（Magic Strings）。
 - [x] 為 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 實作乾淨 Options 物件介面（依指示於 v1.0.0 前直接移除多參數位置舊簽名，不留舊多載）。
-- [x] 將 `engineButtonEl` 重新命名為語意中立的 `skinModeButtonEl`，並將 `SkinModeToggleOptions.isEngineToggleEnabled` 正名為 `isSkinModeToggleEnabled`。
+- [x] 將 `engineButtonEl` 重新命名為語意中立的 `skinModeButtonEl`，並配合 [`TODO-7` 階段一 (1.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 將 `DEFAULT_ENABLE_ENGINE_TOGGLE`、`enableEngineToggle` 與 `SkinModeToggleOptions.isSkinModeToggleEnabled` 全面統一收斂為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與單一名稱 `enableSkinModeToggle`。
 - [x] 全專案 42 套測試檔、Typecheck、Lint、Build 全數綠燈通過。
 
 ### 階段二：建立 `UiEngineStore` 與大腦雙軌 Store 銜接 (Tier 2 - UI 內部已完成 ✅ / 待大腦與語音雙軌收網 📋)

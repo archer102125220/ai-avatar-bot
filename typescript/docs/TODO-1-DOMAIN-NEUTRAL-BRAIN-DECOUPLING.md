@@ -4,7 +4,8 @@
 > **文件狀態**：草案與動態更新中 (Living Document / RFC)  
 > **建立日期**：2026-11-04  
 > **對應追蹤**：`package/typescript/README_ZH.md` 🗺️ 未來架構演進待辦事項（TODO 1）  
-> **關聯核心**：`package/typescript/core/brain/`、`package/typescript/core/orchestrator/`、`package/typescript/core/tools/`
+> **關聯核心**：`package/typescript/core/brain/`、`package/typescript/core/orchestrator/`、`package/typescript/core/tools/`  
+> **關聯規格書**：[`docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`docs/TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)、[`docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md`](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)
 
 ---
 
@@ -208,7 +209,8 @@ function notifyFinalAnswer(engine: BrainEngine, finalText: string) {
   - **DOM 容器物件無效綁定 (`container` / `getContainer`)**：`SpeechEngineOptions` 定義了 `getContainer`，`SpeechEngine` 定義了 `readonly container`，但在整個語音引擎及其外部使用中均未實際讀取，為早年單體架構搬移時的死程式碼。
 - [x] **耦合點 03 (SkinEngine 跨領域耦合)**：
   - **面部表情 (Expression) 與肢體動作 (Gesture) 通道混雜**：大腦輸出的 `onEmotionChange`（中立化後為 `onSentimentChange`）傳入 `skinEngine.setEmotion` 時，目前皮膚引擎內部會強制執行 `gestureName = emotion`，把情緒當作動作檔名播放，造成面部表情與肢體動作混亂、容易打斷 normal idle/speaking 動作或觸發警告。大腦解耦後，Orchestrator 應將 `onSentimentChange` 純粹映射至模型的面部表情（Expression/Blendshape），僅在明確有動作映射時才觸發肢體動畫。
-  - **`model` 參數名相撞與歧義**：大腦引擎使用 `model`（LLM 名稱），而皮膚引擎頂層配置使用 `modelUrl`（2D 模型網址）與 `modelTransform`（3D 空間變換），在上層 `WidgetOptions` 容易產生認知衝突與配置混淆。
+  - **`model` 參數名相撞與歧義**：大腦引擎使用 `model`（LLM 名稱），而皮膚引擎頂層配置使用 `modelUrl`（2D 模型網址）與 `modelTransform`（3D 空間變換），在上層 `WidgetOptions` 容易產生認知衝突與配置混淆。*(註：共用常數層中語意模糊的 `DEFAULT_MODEL_URL` 已於 [`TODO-7` 階段一 (1.2)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 率先移除，統一保留 `DEFAULT_2D_MODEL_URL` / `DEFAULT_LIVE2D_URL` 與 `DEFAULT_3D_MODEL_URL` / `DEFAULT_VRM_URL` ✅)*。
+  - **共用常數與大腦執行期實例別名收斂（已完成 ✅）**：配合 [`TODO-7` 階段一 (1.1 & 1.3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，大腦相關共用型別（`CompressionStrategy`、`MemoryClearTarget`、`AiProviderPingStrategy`、`AiProviderStatus`、`LlmFinishReason`、`BrainEngineType`）已收斂至 `core/types.ts` 為唯一真實來源（SSOT），並已自 `BrainEngine` 與 `AiAvatarWidget` 執行期實例移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`）。
 - [x] **耦合點 04 (Orchestrator 推理狀態硬編碼)**：
   - 在 `pipeline-stream.ts` 與 `pipeline-user.ts` 中，當大腦開始思考時，Orchestrator 硬編碼呼叫 `skinEngine.gestureName = 'thinking'` 與 `skinEngine.setEmotion('thinking')`；而在思考結束時，原先硬編碼呼叫 `skinEngine.gestureName = 'talking'`，但皮膚引擎並無單一 `talking` 手勢（說話由 `isSpeaking` 驅動動作池），導致無此手勢的模型拋出 `GestureNotFoundError`。現已將思考結束修正為平滑回歸 `neutral`。未來大腦徹底獨立拆包時，應將思考狀態正規化至標準推論生命週期事件（如 `onReasoningStart` / `onReasoningEnd`），由協調層或使用者自訂映射動作，而非直接在核心流程綁死特定字串。
 - [x] **耦合點 05 (UiEngine 與大腦引擎之強耦合與白箱存取)**：

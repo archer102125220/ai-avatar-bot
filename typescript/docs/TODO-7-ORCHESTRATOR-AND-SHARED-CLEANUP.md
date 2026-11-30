@@ -127,7 +127,7 @@
   - **待同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
     - `pipeline-user.ts` 在非串流（知識庫檢索 `emitAnswer`）路徑下，`skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 的狀態歸位。
     - `core/plugins/emotion-tools.ts` 臉部表情（`setEmotion`）與肢體動作（`playGesture`）分流（對齊 `TODO-1` 耦合點 03）。
-    - `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步，以及階段一已完成的 `enableSkinModeToggle` 單一名稱對齊。
+    - `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步。*(註：階段一已完成的 `enableSkinModeToggle` 單一名稱收斂、常數型別 SSOT 與 `TODO-7` 交叉引用已於階段一完成時先行同步至 `TODO-1`、`TODO-4`、`TODO-5`、`TODO-6` ✅)*。
   - **待同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
     - `StreamSpeechState` 移除舊縮寫 `buf`（統一用 `sentenceBuffer` 搭配頂層純函式 `drainSentences`），以及頂層 `AvatarBotOptions` 語音回呼正名進度。
   - **待同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
