@@ -657,19 +657,13 @@ export interface CustomModeConfig {
   persona?: PersonaProfile;
   /** Mode-specific system prompt string, localized mapping, or generator function. */
   systemPrompt?:
-    | string
-    | Record<string, string>
-    | ((...args: unknown[]) => string);
+    string | Record<string, string> | ((...args: unknown[]) => string);
   /** Mode-specific system context template string, localized mapping, or generator function. */
   systemContextTemplate?:
-    | string
-    | Record<string, string>
-    | ((...args: unknown[]) => string);
+    string | Record<string, string> | ((...args: unknown[]) => string);
   /** Mode-specific dynamic welcome text, localized mapping, or asynchronous resolver function. */
   welcomeText?:
-    | string
-    | Record<string, string>
-    | (() => Promise<string> | string);
+    string | Record<string, string> | (() => Promise<string> | string);
   /** Mode-specific fallback response list or resolver function. */
   fallback?:
     | string[]
@@ -715,11 +709,7 @@ export interface BrainEngineOptions {
    * 跨模式通用共用知識庫（如公司 FAQ、基礎常識）。
    * 與 `knowledge` 為互通對稱別名（`sharedKnowledge ?? knowledge`）。
    */
-  sharedKnowledge?:
-    | KnowledgeEntry[]
-    | Record<string, unknown>
-    | string
-    | null;
+  sharedKnowledge?: KnowledgeEntry[] | Record<string, unknown> | string | null;
   /**
    * 跨模式通用共用知識庫遠端 URL。
    * 與 `knowledgeUrl` 為互通對稱別名（`sharedKnowledgeUrl ?? knowledgeUrl`）。
@@ -737,10 +727,7 @@ export interface BrainEngineOptions {
    * 於 getTopKnowledge 依當前模式分層檢索並附加語意標籤。
    */
   assistantKnowledge?:
-    | KnowledgeEntry[]
-    | Record<string, unknown>
-    | string
-    | null;
+    KnowledgeEntry[] | Record<string, unknown> | string | null;
   /** Assistant 模式專屬知識庫遠端 URL。 */
   assistantKnowledgeUrl?: string;
   /**
@@ -752,10 +739,7 @@ export interface BrainEngineOptions {
    */
   knowledgeUrl?: string;
   companionKnowledge?:
-    | KnowledgeEntry[]
-    | Record<string, unknown>
-    | string
-    | null;
+    KnowledgeEntry[] | Record<string, unknown> | string | null;
   companionKnowledgeUrl?: string;
   /**
    * RAG 檢索最多注入 Prompt 的候選條目上限（預設 3）。
@@ -771,8 +755,7 @@ export interface BrainEngineOptions {
    * 設為 false 時將跳過前端相似度過濾，將知識庫全量注入 Prompt（全權由雲端大模型推論理解）。
    */
   knowledgeFilter?:
-    | boolean
-    | ((entry: KnowledgeEntry, question: string) => boolean);
+    boolean | ((entry: KnowledgeEntry, question: string) => boolean);
   companionFallback?:
     Array<string | Record<string, unknown>> | ((context: unknown) => string);
   companionFallbackContext?: string | ((context: unknown) => string);
@@ -807,22 +790,8 @@ export interface BrainEngineOptions {
   onAiProviderError?: (error: Error, ...args: unknown[]) => void;
   onAiProviderChatting?: (response?: unknown, ...args: unknown[]) => void;
   onAiProviderStreamChatting?: (chunk?: unknown, ...args: unknown[]) => void;
-  onAddChatMessage?:
-    | ((item: ChatLogItem, ...args: unknown[]) => unknown)
-    | ((
-        role: string,
-        text: string,
-        options?: AddChatMessageOptions,
-        ...args: unknown[]
-      ) => unknown);
-  onUpdateChatMessage?:
-    | ((item: ChatLogItem, ...args: unknown[]) => unknown)
-    | ((
-        id: string,
-        text: string,
-        streaming?: boolean,
-        ...args: unknown[]
-      ) => unknown);
+  onAddChatMessage?: (item: ChatLogItem, ...args: unknown[]) => unknown;
+  onUpdateChatMessage?: (item: ChatLogItem, ...args: unknown[]) => unknown;
   onChatHistoryChanged?: (
     history: ChatLogItem[],
     ...args: unknown[]
@@ -951,8 +920,6 @@ export interface BrainEngine {
   autoFallbackWebLLM: boolean;
   /** Fallback model identifier for WebGPU OOM recovery. */
   webLlmFallbackModel?: string | null | false;
-  /** @deprecated 請改用 webLlmFallbackModel */
-  llmFallbackModel?: string | null | false;
   enableOomFallback?: boolean;
   enableAutoContinue: boolean;
   maxAutoContinuations: number;
@@ -978,8 +945,7 @@ export interface BrainEngine {
   readonly knowledgeLimit: number;
   /** 是否啟用前端相似度過濾，或自訂過濾函數。預設 true。設為 false 時跳過過濾整包注入 Prompt。 */
   readonly knowledgeFilter:
-    | boolean
-    | ((entry: KnowledgeEntry, question: string) => boolean);
+    boolean | ((entry: KnowledgeEntry, question: string) => boolean);
   companionFallback?: unknown;
   /** Pointer index of current fallback phrase in companion persona mode. */
   readonly companionFallbackIndex: number;
@@ -1031,24 +997,9 @@ export interface BrainEngine {
     ((response?: unknown, ...args: unknown[]) => void) | null;
   onAiProviderStreamChatting:
     ((chunk?: unknown, ...args: unknown[]) => void) | null;
-  onAddChatMessage:
-    | ((item: ChatLogItem, ...args: unknown[]) => unknown)
-    | ((
-        role: string,
-        text: string,
-        options?: AddChatMessageOptions,
-        ...args: unknown[]
-      ) => unknown)
-    | null;
+  onAddChatMessage: ((item: ChatLogItem, ...args: unknown[]) => unknown) | null;
   onUpdateChatMessage:
-    | ((item: ChatLogItem, ...args: unknown[]) => unknown)
-    | ((
-        id: string,
-        text: string,
-        streaming?: boolean,
-        ...args: unknown[]
-      ) => unknown)
-    | null;
+    ((item: ChatLogItem, ...args: unknown[]) => unknown) | null;
   onChatHistoryChanged:
     ((history: ChatLogItem[], ...args: unknown[]) => unknown) | null;
   onSpokenAudioPlayNow: ((text: string, ...args: unknown[]) => unknown) | null;

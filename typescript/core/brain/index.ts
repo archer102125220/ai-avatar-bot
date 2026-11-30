@@ -200,8 +200,7 @@ export async function initBrainEngine(
         : undefined;
 
   const safeKnowledge: KnowledgeEntry[] =
-    Array.isArray(resolvedSharedKnowledge) &&
-    resolvedSharedKnowledge.length > 0
+    Array.isArray(resolvedSharedKnowledge) && resolvedSharedKnowledge.length > 0
       ? (resolvedSharedKnowledge as KnowledgeEntry[])
       : typeof resolvedSharedKnowledgeUrl === 'string' &&
           resolvedSharedKnowledgeUrl !== ''
@@ -266,15 +265,15 @@ export async function initBrainEngine(
 
   // 3. RAG 條目上限與過濾開關解析
   const resolvedLimit =
-    typeof knowledgeLimit === 'number' && Number.isFinite(knowledgeLimit) === true
+    typeof knowledgeLimit === 'number' &&
+    Number.isFinite(knowledgeLimit) === true
       ? Math.max(0, knowledgeLimit)
       : typeof ragTopK === 'number' && Number.isFinite(ragTopK) === true
         ? Math.max(0, ragTopK)
         : 3;
 
   const resolvedFilter:
-    | boolean
-    | ((entry: KnowledgeEntry, question: string) => boolean) =
+    boolean | ((entry: KnowledgeEntry, question: string) => boolean) =
     typeof knowledgeFilter === 'function'
       ? knowledgeFilter
       : typeof knowledgeFilter === 'boolean'
@@ -425,8 +424,7 @@ export async function initBrainEngine(
       return resolvedLimit;
     },
     get knowledgeFilter():
-      | boolean
-      | ((entry: KnowledgeEntry, question: string) => boolean) {
+      boolean | ((entry: KnowledgeEntry, question: string) => boolean) {
       return resolvedFilter;
     },
     get companionFallback() {
@@ -512,7 +510,6 @@ export async function initBrainEngine(
     onToolError: onToolError || null,
     onLlmOomFallback: onLlmOomFallback || null,
     webLlmFallbackModel: resolvedWebLlmFallbackModel,
-    llmFallbackModel: resolvedWebLlmFallbackModel,
     enableOomFallback:
       typeof enableOomFallback === 'boolean' ? enableOomFallback : true,
     reasoning,
@@ -1216,12 +1213,7 @@ export function addChatMessage(
   }
 
   if (typeof engine.onAddChatMessage === 'function') {
-    const callback = engine.onAddChatMessage as (...args: unknown[]) => unknown;
-    if (callback.length <= 1) {
-      callback(item);
-    } else {
-      callback(item.role, item.text, options);
-    }
+    engine.onAddChatMessage(item);
   }
   if (typeof engine.onChatHistoryChanged === 'function') {
     engine.onChatHistoryChanged(engine.chatLog);
@@ -1296,14 +1288,7 @@ export function updateChatMessage(
     };
   }
   if (typeof engine.onUpdateChatMessage === 'function') {
-    const callback = engine.onUpdateChatMessage as (
-      ...args: unknown[]
-    ) => unknown;
-    if (callback.length <= 1) {
-      callback(item);
-    } else {
-      callback(item.id, item.text, item.streaming);
-    }
+    engine.onUpdateChatMessage(item);
   }
   if (typeof engine.onChatHistoryChanged === 'function') {
     engine.onChatHistoryChanged(engine.chatLog);
