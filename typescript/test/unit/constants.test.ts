@@ -6,7 +6,6 @@ import {
   COMPRESSION_STRATEGY_MAP,
   DEFAULT_COMPRESSION_STRATEGY,
   EMOTION_TARGET_MAP,
-  EMO_TARGET_MAP,
   ENGINE_MODE_MAP,
   DEFAULT_START_MODE,
   FIT_MODE_MAP,
@@ -36,11 +35,11 @@ import {
   DEFAULT_FEMALE_2D_MODEL_URL,
   DEFAULT_MALE_2D_MODEL_URL,
   DEFAULT_2D_MODEL_URL,
+  DEFAULT_LIVE2D_URL,
   DEFAULT_FEMALE_3D_MODEL_URL,
   DEFAULT_MALE_3D_MODEL_URL,
   DEFAULT_3D_MODEL_URL,
   DEFAULT_VRM_URL,
-  DEFAULT_MODEL_URL,
   DEFAULT_FEMALE_NEURAL_VOICE,
   DEFAULT_MALE_NEURAL_VOICE,
   DEFAULT_NEURAL_VOICE,
@@ -65,7 +64,6 @@ import {
   REASONING_ALT_START_TAG,
   REASONING_ALT_END_TAG,
   DEFAULT_REASONING_OPTIONS,
-  DEFAULT_REASONING_CONFIG,
   REASONING_MODE_MAP,
   isReasoningSupported,
   DEFAULT_2D_FEMALE_EXPRESSION_MAP,
@@ -143,7 +141,6 @@ describe('Unit Test: core/constants.js (TypeScript)', () => {
         angry: 0.7,
         relaxed: 0.5
       });
-      expect(EMO_TARGET_MAP).toBe(EMOTION_TARGET_MAP);
     });
 
     it('should have correct TOOL maps', () => {
@@ -231,6 +228,7 @@ describe('Unit Test: core/constants.js (TypeScript)', () => {
       expect(getDefault2DModelUrl('female')).toBe(DEFAULT_FEMALE_2D_MODEL_URL);
       expect(getDefault2DModelUrl('male')).toBe(DEFAULT_MALE_2D_MODEL_URL);
       expect(getDefault2DModelUrl()).toBe(DEFAULT_2D_MODEL_URL);
+      expect(DEFAULT_LIVE2D_URL).toBe(DEFAULT_2D_MODEL_URL);
     });
 
     it('getDefault3DModelUrl should return 3D model URL based on gender', () => {
@@ -253,7 +251,7 @@ describe('Unit Test: core/constants.js (TypeScript)', () => {
       expect(getDefaultModelUrl('male', ENGINE_MODE_MAP.threeDimensional)).toBe(
         DEFAULT_MALE_3D_MODEL_URL
       );
-      expect(getDefaultModelUrl()).toBe(DEFAULT_MODEL_URL);
+      expect(getDefaultModelUrl()).toBe(DEFAULT_2D_MODEL_URL);
     });
 
     it('getDefault2DConfig should return correct zoom and anchor based on fitMode', () => {
@@ -317,7 +315,6 @@ describe('Unit Test: core/constants.js (TypeScript)', () => {
         mode: 'auto',
         showThinkingInBubble: true
       });
-      expect(DEFAULT_REASONING_CONFIG).toBe(DEFAULT_REASONING_OPTIONS);
     });
 
     it('isReasoningSupported should return true for reasoning/thinking models and false otherwise', () => {

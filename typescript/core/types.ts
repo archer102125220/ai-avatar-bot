@@ -1,5 +1,9 @@
 import type { BaseStore } from '@/core/store';
 import type { ToolDefinition } from '@/core/tools/types';
+import type { LocaleLabelInfo, SupportedLocale } from '@/core/i18n/types';
+
+// Re-export I18n shared types from `./i18n/types` (二次導出：使 `@ai-avatar-bot/sdk/types` 成為完整型別入口)
+export type { LocaleLabelInfo, SupportedLocale };
 
 // ============================================================================
 // 1. Reactive State & Subscribable Store
@@ -48,9 +52,35 @@ export type Vector3Input = Vector3Coord | Vector3Tuple;
 /** Acceptable 3D scale inputs (vector or uniform scalar multiplier) */
 export type Vector3Scale = Vector3Input | number;
 
+/**
+ * Default 2D Live2D transform configuration interface.
+ */
+export interface Default2DConfig {
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+  anchor: Readonly<{ x: number; y: number }>;
+}
+
+/**
+ * Default 3D VRM camera configuration interface.
+ */
+export interface Default3DCameraConfig {
+  fov: number;
+  near: number;
+  far: number;
+  position: Readonly<{ x: number; y: number; z: number }>;
+  lookAt: Readonly<{ x: number; y: number; z: number }>;
+}
+
 // ============================================================================
-// 3. Literal Unions with Extensible Autocomplete
+// 3. Literal Unions & Shared Constant-Derived Types (SSOT)
 // ============================================================================
+// Note: These types are the Single Source of Truth (SSOT) for constant-derived
+// union types across the SDK, and are re-exported by `core/constants.ts`.
+
+/** Avatar lifecycle state ('idle' | 'loading' | 'ready' | 'error') */
+export type AvatarState = 'idle' | 'loading' | 'ready' | 'error';
 
 /** Avatar personality mode: built-in presets or any custom registered mode */
 export type AvatarMode = 'assistant' | 'companion' | (string & {});
@@ -69,6 +99,60 @@ export type AutoContinueMode = 'stream' | 'buffered' | (string & {});
 
 /** Chat dialogue role */
 export type ChatRole = 'system' | 'user' | 'assistant' | 'tool' | (string & {});
+
+/** Chat message source ('tool' | 'ai' | 'system') */
+export type ChatSource = 'tool' | 'ai' | 'system';
+
+/** Conversation context compression strategy */
+export type CompressionStrategy =
+  | 'sliding-window'
+  | 'rolling-summary'
+  | 'none'
+  | (string & {});
+
+/** Conversation memory clear target ('all' | 'current' | 'global' or custom mode key) */
+export type MemoryClearTarget = 'all' | 'current' | 'global' | (string & {});
+
+/** AI Provider health-check ping strategy ('eager' | 'lazy' | 'manual' | false) */
+export type AiProviderPingStrategy = 'eager' | 'lazy' | 'manual' | false;
+
+/** AI Provider connection status ('idle' | 'connecting' | 'connected' | 'error') */
+export type AiProviderStatus = 'idle' | 'connecting' | 'connected' | 'error';
+
+/** Prompt template placeholder token */
+export type PromptPlaceholder =
+  | '{{rag}}'
+  | '{{persona}}'
+  | '{{style}}'
+  | '{{memory}}'
+  | '{{summary}}'
+  | '{{custom}}';
+
+/** Untrusted external data fence XML tag name */
+export type DataFenceTag = 'reference_data' | 'custom_context';
+
+/** Tool routing decision mode ('client' | 'ai' | 'hybrid') */
+export type ToolRoutingMode = 'client' | 'ai' | 'hybrid';
+
+/** Tool execution result handling mode ('ai_summary' | 'direct') */
+export type ToolResultMode = 'ai_summary' | 'direct';
+
+/** Tool cancellation and expiry reason */
+export type ToolCancelReason =
+  | 'user_cancel'
+  | 'timeout'
+  | 'new_input'
+  | 'consent_declined';
+
+/** LLM inference finish reason (OpenAI / WebLLM standard) */
+export type LlmFinishReason =
+  | 'stop'
+  | 'length'
+  | 'tool_calls'
+  | 'content_filter';
+
+/** Brain inference and fallback engine type ('aiProvider' | 'webLLM' | 'retrieval') */
+export type BrainEngineType = 'aiProvider' | 'webLLM' | 'retrieval';
 
 // ============================================================================
 // 4. Dynamic & Localizable Value Resolvers

@@ -1,9 +1,61 @@
 import type {
+  AvatarState,
   AvatarMode,
   Gender,
+  FitMode,
+  EngineMode,
+  AutoContinueMode,
+  ChatRole,
+  ChatSource,
+  CompressionStrategy,
+  MemoryClearTarget,
+  AiProviderPingStrategy,
+  AiProviderStatus,
+  PromptPlaceholder,
+  DataFenceTag,
+  Default2DConfig,
+  Default3DCameraConfig,
+  ToolRoutingMode,
+  ToolResultMode,
+  ToolCancelReason,
+  LlmFinishReason,
+  BrainEngineType,
   ReasoningMode,
   ReasoningOptions
 } from './types';
+
+// ============================================================================
+// Shared Types Re-export (二次導出：單一真實來源 SSOT 為 ./types)
+// ============================================================================
+// All constant-derived shared union types and config interfaces are centrally
+// defined in `./types` (`@ai-avatar-bot/sdk/types`) as the Single Source of Truth.
+// They are re-exported here so developers importing from `@ai-avatar-bot/sdk/constants`
+// can conveniently access constant maps and their companion types together,
+// while guaranteeing 100% type identity and zero `export *` conflict in `core/index.ts`.
+export type {
+  AvatarState,
+  AvatarMode,
+  Gender,
+  FitMode,
+  EngineMode,
+  AutoContinueMode,
+  ChatRole,
+  ChatSource,
+  CompressionStrategy,
+  MemoryClearTarget,
+  AiProviderPingStrategy,
+  AiProviderStatus,
+  PromptPlaceholder,
+  DataFenceTag,
+  Default2DConfig,
+  Default3DCameraConfig,
+  ToolRoutingMode,
+  ToolResultMode,
+  ToolCancelReason,
+  LlmFinishReason,
+  BrainEngineType,
+  ReasoningMode
+};
 
 /**
  * Avatar lifecycle state mapping enum.
@@ -19,8 +71,6 @@ export const STATE_MAP = {
   ERROR: 'error'
 } as const;
 
-export type AvatarState = (typeof STATE_MAP)[keyof typeof STATE_MAP];
-
 /**
  * Avatar personality role mode mapping enum.
  */
@@ -30,8 +80,6 @@ export const AVATAR_MODE_MAP = {
   /** Assistant mode preset bundle. */
   assistant: 'assistant'
 } as const;
-
-export type { AvatarMode };
 
 /**
  * Default avatar personality role mode.
@@ -59,10 +107,6 @@ export const COMPRESSION_STRATEGY_MAP = {
   /** Pass-through mode (no compression, sends entire raw history). */
   NONE: 'none'
 } as const;
-
-export type CompressionStrategy =
-  | (typeof COMPRESSION_STRATEGY_MAP)[keyof typeof COMPRESSION_STRATEGY_MAP]
-  | (string & {});
 
 /**
  * Default conversation context compression strategy.
@@ -142,10 +186,6 @@ export const MEMORY_CLEAR_TARGET_MAP = {
   GLOBAL: 'global'
 } as const;
 
-export type MemoryClearTarget =
-  | (typeof MEMORY_CLEAR_TARGET_MAP)[keyof typeof MEMORY_CLEAR_TARGET_MAP]
-  | string;
-
 /**
  * Default in-browser LLM model identifier (WebLLM).
  */
@@ -173,10 +213,6 @@ export const AI_PROVIDER_PING_STRATEGY_MAP = {
   MANUAL: 'manual'
 } as const;
 
-export type AiProviderPingStrategy =
-  | (typeof AI_PROVIDER_PING_STRATEGY_MAP)[keyof typeof AI_PROVIDER_PING_STRATEGY_MAP]
-  | false;
-
 /**
  * Default AI Provider health-check ping strategy.
  */
@@ -196,9 +232,6 @@ export const AI_PROVIDER_STATUS_MAP = {
   /** Ping or connection failed. */
   ERROR: 'error'
 } as const;
-
-export type AiProviderStatus =
-  (typeof AI_PROVIDER_STATUS_MAP)[keyof typeof AI_PROVIDER_STATUS_MAP];
 
 /**
  * Default initial AI Provider connection status.
@@ -243,8 +276,6 @@ export const REASONING_MODE_MAP = {
   never: 'never'
 } as const;
 
-export type { ReasoningMode };
-
 /**
  * Default configuration options for AI reasoning and thinking process.
  * @experimental AI reasoning output is currently experimental.
@@ -256,12 +287,6 @@ export const DEFAULT_REASONING_OPTIONS: ReasoningOptions & {
   mode: REASONING_MODE_MAP.auto,
   showThinkingInBubble: true
 };
-
-/**
- * Alias for DEFAULT_REASONING_OPTIONS for naming convenience.
- * @experimental AI reasoning output is currently experimental.
- */
-export const DEFAULT_REASONING_CONFIG = DEFAULT_REASONING_OPTIONS;
 
 /**
  * 提示詞範本占位符常數映射 (Prompt Template Placeholders)
@@ -281,9 +306,6 @@ export const PROMPT_PLACEHOLDER_MAP = {
   CUSTOM: '{{custom}}'
 } as const;
 
-export type PromptPlaceholder =
-  (typeof PROMPT_PLACEHOLDER_MAP)[keyof typeof PROMPT_PLACEHOLDER_MAP];
-
 /**
  * 外部不可信資料圍欄標籤常數映射 (Data Fence Tags)
  */
@@ -293,9 +315,6 @@ export const DATA_FENCE_TAG_MAP = {
   /** 自訂上下文外部資料圍欄標籤 */
   CUSTOM: 'custom_context'
 } as const;
-
-export type DataFenceTag =
-  (typeof DATA_FENCE_TAG_MAP)[keyof typeof DATA_FENCE_TAG_MAP];
 
 /**
  * Default maximum generated tokens for in-browser WebLLM engine.
@@ -327,9 +346,6 @@ export const AUTO_CONTINUE_MODE_MAP = {
   BUFFERED: 'buffered'
 } as const;
 
-export type AutoContinueMode =
-  (typeof AUTO_CONTINUE_MODE_MAP)[keyof typeof AUTO_CONTINUE_MODE_MAP];
-
 /**
  * Default auto-continuation output delivery mode.
  */
@@ -355,12 +371,6 @@ export const EMOTION_TARGET_MAP = {
 } as const;
 
 /**
- * Emotion animation target value mapping enum (compatibility alias).
- * @deprecated Use EMOTION_TARGET_MAP instead.
- */
-export const EMO_TARGET_MAP = EMOTION_TARGET_MAP;
-
-/**
  * Avatar skin rendering engine mode mapping enum.
  */
 export const ENGINE_MODE_MAP = {
@@ -369,8 +379,6 @@ export const ENGINE_MODE_MAP = {
   /** 3D VRM rendering engine mode. */
   threeDimensional: '3d'
 } as const;
-
-export type EngineMode = (typeof ENGINE_MODE_MAP)[keyof typeof ENGINE_MODE_MAP];
 
 /**
  * Default initial skin rendering engine mode.
@@ -496,8 +504,6 @@ export const FIT_MODE_MAP = {
   /** Full-body framing mode. */
   FULL: 'full'
 } as const;
-
-export type FitMode = (typeof FIT_MODE_MAP)[keyof typeof FIT_MODE_MAP];
 
 /**
  * Default screen framing fit mode.
@@ -658,8 +664,6 @@ export const GENDER_MAP = {
   male: 'male'
 } as const;
 
-export type { Gender };
-
 /**
  * Default character gender.
  */
@@ -736,6 +740,16 @@ export const DEFAULT_2D_MODEL_URL: string =
     : DEFAULT_MALE_2D_MODEL_URL;
 
 /**
+ * Default 2D Live2D model descriptor URL (domain-friendly alias for `DEFAULT_2D_MODEL_URL`).
+ *
+ * @remarks
+ * Intentionally retained as a static constant alias to align 1:1 with the `live2dUrl` configuration option
+ * for Live2D / 2D avatar domain developers (symmetric with `DEFAULT_VRM_URL` for `vrmUrl`).
+ * Exported only from the static constants module; not duplicated on runtime controller instances.
+ */
+export const DEFAULT_LIVE2D_URL: string = DEFAULT_2D_MODEL_URL;
+
+/**
  * Default female 3D VRM model URL.
  */
 export const DEFAULT_FEMALE_3D_MODEL_URL =
@@ -755,14 +769,14 @@ export const DEFAULT_3D_MODEL_URL: string =
     : DEFAULT_MALE_3D_MODEL_URL;
 
 /**
- * Default 3D VRM model URL (compatibility alias).
+ * Default 3D VRM model URL (domain-friendly alias for `DEFAULT_3D_MODEL_URL`).
+ *
+ * @remarks
+ * Intentionally retained as a static constant alias to align 1:1 with the `vrmUrl` configuration option
+ * for 3D VRM domain developers (symmetric with `DEFAULT_LIVE2D_URL` for `live2dUrl`).
+ * Exported only from the static constants module; not duplicated on runtime controller instances.
  */
-export const DEFAULT_VRM_URL = DEFAULT_3D_MODEL_URL;
-
-/**
- * Default avatar model URL (linked to default start mode and gender).
- */
-export const DEFAULT_MODEL_URL: string = DEFAULT_2D_MODEL_URL;
+export const DEFAULT_VRM_URL: string = DEFAULT_3D_MODEL_URL;
 
 /**
  * Default flag indicating whether dragging and dropping 3D VRM files onto canvas is enabled.
@@ -852,16 +866,6 @@ export function getDefaultModelUrl(
 }
 
 /**
- * 2D Live2D transform configuration interface.
- */
-export interface Default2DConfig {
-  zoom: number;
-  offsetX: number;
-  offsetY: number;
-  anchor: Readonly<{ x: number; y: number }>;
-}
-
-/**
  * Retrieves default 2D Live2D transform configuration based on fit mode.
  * @param fitMode - Screen framing fit mode ('half' | 'full').
  * @returns Default 2D transform configuration object.
@@ -876,17 +880,6 @@ export function getDefault2DConfig(
     offsetY: DEFAULT_2D_OFFSET_Y,
     anchor: isHalf === true ? DEFAULT_2D_HALF_ANCHOR : DEFAULT_2D_FULL_ANCHOR
   };
-}
-
-/**
- * 3D VRM camera configuration interface.
- */
-export interface Default3DCameraConfig {
-  fov: number;
-  near: number;
-  far: number;
-  position: Readonly<{ x: number; y: number; z: number }>;
-  lookAt: Readonly<{ x: number; y: number; z: number }>;
 }
 
 /**
@@ -926,9 +919,6 @@ export const TOOL_ROUTING_MODE_MAP = {
   HYBRID: 'hybrid'
 } as const;
 
-export type ToolRoutingMode =
-  (typeof TOOL_ROUTING_MODE_MAP)[keyof typeof TOOL_ROUTING_MODE_MAP];
-
 /**
  * Default tool routing decision mode.
  */
@@ -944,9 +934,6 @@ export const TOOL_RESULT_MODE_MAP = {
   /** Directly outputs and displays tool result message without second LLM call. */
   DIRECT: 'direct'
 } as const;
-
-export type ToolResultMode =
-  (typeof TOOL_RESULT_MODE_MAP)[keyof typeof TOOL_RESULT_MODE_MAP];
 
 /**
  * Default tool result handling mode.
@@ -972,9 +959,6 @@ export const TOOL_CANCEL_REASON_MAP = {
   /** User declined consent or terms. */
   CONSENT_DECLINED: 'consent_declined'
 } as const;
-
-export type ToolCancelReason =
-  (typeof TOOL_CANCEL_REASON_MAP)[keyof typeof TOOL_CANCEL_REASON_MAP];
 
 /**
  * Tool lifecycle event names mapping enum.
@@ -1027,8 +1011,6 @@ export const CHAT_ROLE_MAP = {
   TOOL: 'tool'
 } as const;
 
-export type ChatRole = (typeof CHAT_ROLE_MAP)[keyof typeof CHAT_ROLE_MAP];
-
 /**
  * Chat message source mapping enum.
  */
@@ -1037,8 +1019,6 @@ export const CHAT_SOURCE_MAP = {
   AI: 'ai',
   SYSTEM: 'system'
 } as const;
-
-export type ChatSource = (typeof CHAT_SOURCE_MAP)[keyof typeof CHAT_SOURCE_MAP];
 
 /**
  * LLM inference finish reason mapping enum (OpenAI / WebLLM standard).
@@ -1054,11 +1034,14 @@ export const LLM_FINISH_REASON_MAP = {
   CONTENT_FILTER: 'content_filter'
 } as const;
 
-export type LlmFinishReason =
-  (typeof LLM_FINISH_REASON_MAP)[keyof typeof LLM_FINISH_REASON_MAP];
-
 /**
- * LLM inference finish reason mapping enum (compatibility alias).
+ * LLM inference finish reason mapping enum (domain-friendly alias for `LLM_FINISH_REASON_MAP`).
+ *
+ * @remarks
+ * Intentionally retained as a static constant alias to align with the OpenAI / WebLLM industry-standard
+ * `finish_reason` field (and `AiProviderChatResult.finishReason`) for AI / LLM domain developers, while
+ * `LLM_FINISH_REASON_MAP` provides multi-engine namespace clarity at the root level.
+ * Exported only from the static constants module; not duplicated on runtime controller instances.
  */
 export const FINISH_REASON_MAP = LLM_FINISH_REASON_MAP;
 
@@ -1074,11 +1057,13 @@ export const BRAIN_ENGINE_TYPE_MAP = {
   RETRIEVAL: 'retrieval'
 } as const;
 
-export type BrainEngineType =
-  (typeof BRAIN_ENGINE_TYPE_MAP)[keyof typeof BRAIN_ENGINE_TYPE_MAP];
-
 /**
- * Brain fallback engine type mapping enum (alias).
+ * Brain fallback engine type mapping enum (domain-friendly alias for `BRAIN_ENGINE_TYPE_MAP`).
+ *
+ * @remarks
+ * Intentionally retained as a static constant alias for developers writing `onBrainFallback(fromEngine, toEngine)`
+ * fallback handlers, while `BRAIN_ENGINE_TYPE_MAP` aligns with `buildLLMMessages(question, engineType)`.
+ * Exported only from the static constants module; not duplicated on runtime controller instances.
  */
 export const BRAIN_FALLBACK_TYPE_MAP = BRAIN_ENGINE_TYPE_MAP;
 
@@ -1200,6 +1185,9 @@ export const DEFAULT_2D_MOTION_ALIASES: Record<string, string[]> = {
   waiting: ['Waiting', 'waiting', 'Idle', 'idle']
 };
 
+// ============================================================================
+// I18n Constants & Types Re-export (二次導出：單一真實來源為 ./i18n/constants 與 ./i18n/types)
+// ============================================================================
 export {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
