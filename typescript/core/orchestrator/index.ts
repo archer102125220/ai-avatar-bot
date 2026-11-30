@@ -50,7 +50,7 @@ export async function initAvatarBot(
     i18nEngine,
     initialMinimal,
     isModelDropEnabled,
-    isSkinModeToggleEnabled,
+    enableSkinModeToggle,
     safeNeuralVoice
   } = normalizeOptions(rawOptions);
 
@@ -229,7 +229,7 @@ export async function initAvatarBot(
   initSkinModeChangeButton(aiAvatarWidget, {
     has2D: skinEngine?.has2D === true,
     has3D: skinEngine?.has3D === true,
-    isSkinModeToggleEnabled
+    enableSkinModeToggle
   });
   renderSuggestions(aiAvatarWidget);
   bindTyping(aiAvatarWidget);

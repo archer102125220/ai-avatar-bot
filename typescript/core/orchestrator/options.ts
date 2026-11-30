@@ -55,7 +55,7 @@ export interface NormalizedOptionsResult {
   i18nEngine: I18nEngine;
   initialMinimal: boolean;
   isModelDropEnabled: boolean;
-  isSkinModeToggleEnabled: boolean;
+  enableSkinModeToggle: boolean;
   safeGender: string;
   safeNeuralVoice: string;
   targetAvatarMode: string;
@@ -83,7 +83,8 @@ export function normalizeOptions(
     modes = null,
     enableModelDrop = DEFAULT_ENABLE_MODEL_DROP,
     allowModelDrop,
-    enableSkinModeToggle = DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
+    enableSkinModeToggle:
+      rawEnableSkinModeToggle = DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
     isMinimal = false,
     isIframe = false,
     locale = 'zh-TW',
@@ -164,9 +165,9 @@ export function normalizeOptions(
         ? enableModelDrop
         : DEFAULT_ENABLE_MODEL_DROP;
 
-  const isSkinModeToggleEnabled =
-    typeof enableSkinModeToggle === 'boolean'
-      ? enableSkinModeToggle
+  const enableSkinModeToggle =
+    typeof rawEnableSkinModeToggle === 'boolean'
+      ? rawEnableSkinModeToggle
       : DEFAULT_ENABLE_SKIN_MODE_TOGGLE;
 
   const safeReasoning: ReasoningOptions & {
@@ -250,7 +251,7 @@ export function normalizeOptions(
           ? locale
           : 'zh-TW',
     enableModelDrop: isModelDropEnabled,
-    enableSkinModeToggle: isSkinModeToggleEnabled,
+    enableSkinModeToggle,
     reasoning: safeReasoning,
     aiProviderStatus: DEFAULT_AI_PROVIDER_STATUS,
     aiProviderError: null,
@@ -290,7 +291,7 @@ export function normalizeOptions(
     i18nEngine,
     initialMinimal,
     isModelDropEnabled,
-    isSkinModeToggleEnabled,
+    enableSkinModeToggle,
     safeGender,
     safeNeuralVoice,
     targetAvatarMode

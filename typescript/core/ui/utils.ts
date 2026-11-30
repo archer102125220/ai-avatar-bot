@@ -89,16 +89,14 @@ export function initSkinModeChangeButton(
 
   const has2D = options?.has2D === true;
   const has3D = options?.has3D === true;
-  const isSkinModeToggleEnabled = options?.isSkinModeToggleEnabled !== false;
+  const enableSkinModeToggle = options?.enableSkinModeToggle !== false;
 
   const shouldShow =
-    isSkinModeToggleEnabled === true && has2D === true && has3D === true;
+    enableSkinModeToggle === true && has2D === true && has3D === true;
 
   if (shouldShow === true) {
     skinModeButtonEl.style.display = '';
-    if (
-      context?.skinEngine?.engineMode === ENGINE_MODE_MAP.threeDimensional
-    ) {
+    if (context?.skinEngine?.engineMode === ENGINE_MODE_MAP.threeDimensional) {
       skinModeButtonEl.textContent = '3D';
     } else {
       skinModeButtonEl.textContent = '2D';

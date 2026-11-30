@@ -106,7 +106,7 @@ export interface SkinModeToggleOptions {
   /** Whether 3D model rendering is available. */
   has3D?: boolean;
   /** Whether skin mode toggle is enabled in configuration. */
-  isSkinModeToggleEnabled?: boolean;
+  enableSkinModeToggle?: boolean;
 }
 
 /**

@@ -45,8 +45,15 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
     });
 
     it('should do nothing if container or i18nEngine is invalid', () => {
-      expect(() => updateUIStrings(null as unknown as HTMLElement, i18nEngine)).not.toThrow();
-      expect(() => updateUIStrings(container, null as unknown as Parameters<typeof updateUIStrings>[1])).not.toThrow();
+      expect(() =>
+        updateUIStrings(null as unknown as HTMLElement, i18nEngine)
+      ).not.toThrow();
+      expect(() =>
+        updateUIStrings(
+          container,
+          null as unknown as Parameters<typeof updateUIStrings>[1]
+        )
+      ).not.toThrow();
     });
   });
 
@@ -106,11 +113,11 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
       };
     });
 
-    it('should display engine toggle button only when has2D, has3D, and isSkinModeToggleEnabled are all true', () => {
+    it('should display skin mode toggle button only when has2D, has3D, and enableSkinModeToggle are all true', () => {
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
         has2D: true,
         has3D: true,
-        isSkinModeToggleEnabled: true
+        enableSkinModeToggle: true
       });
       expect(skinModeButtonEl.style.display).toBe('');
       expect(skinModeButtonEl.textContent).toBe('2D');
@@ -118,21 +125,21 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
         has2D: true,
         has3D: false,
-        isSkinModeToggleEnabled: true
+        enableSkinModeToggle: true
       });
       expect(skinModeButtonEl.style.display).toBe('none');
 
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
         has2D: false,
         has3D: true,
-        isSkinModeToggleEnabled: true
+        enableSkinModeToggle: true
       });
       expect(skinModeButtonEl.style.display).toBe('none');
 
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
         has2D: true,
         has3D: true,
-        isSkinModeToggleEnabled: false
+        enableSkinModeToggle: false
       });
       expect(skinModeButtonEl.style.display).toBe('none');
     });
@@ -141,17 +148,21 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
         has2D: true,
         has3D: true,
-        isSkinModeToggleEnabled: true
+        enableSkinModeToggle: true
       });
 
       // Current mode is 2D, clicking should switch to 3D
       skinModeButtonEl.click();
-      expect(mockContext.skinEngine.engineMode).toBe(ENGINE_MODE_MAP.threeDimensional);
+      expect(mockContext.skinEngine.engineMode).toBe(
+        ENGINE_MODE_MAP.threeDimensional
+      );
 
       // Now mode is 3D, clicking should switch back to 2D
       mockContext.skinEngine.engineMode = ENGINE_MODE_MAP.threeDimensional;
       skinModeButtonEl.click();
-      expect(mockContext.skinEngine.engineMode).toBe(ENGINE_MODE_MAP.twoDimensional);
+      expect(mockContext.skinEngine.engineMode).toBe(
+        ENGINE_MODE_MAP.twoDimensional
+      );
     });
   });
 });

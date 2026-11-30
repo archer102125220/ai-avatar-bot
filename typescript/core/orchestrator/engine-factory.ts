@@ -1449,7 +1449,7 @@ export async function setupSkinEngine({
         onVrmFileChangeSuccess() {
           const { skinEngine: currentSkin, speechEngine } = getEngines();
           const rootState = rootStore?.getState?.() || {};
-          const isSkinModeToggleEnabled =
+          const enableSkinModeToggle =
             typeof rootState.enableSkinModeToggle === 'boolean'
               ? rootState.enableSkinModeToggle
               : true;
@@ -1457,7 +1457,7 @@ export async function setupSkinEngine({
           initSkinModeChangeButton(widget, {
             has2D: currentSkin?.has2D === true,
             has3D: currentSkin?.has3D === true,
-            isSkinModeToggleEnabled
+            enableSkinModeToggle
           });
 
           if (speechEngine !== null && typeof speechEngine === 'object') {

@@ -87,7 +87,7 @@ describe('Orchestrator Options & Configuration', () => {
       );
       expect(normalized.initialMinimal).toBe(false);
       expect(normalized.isModelDropEnabled).toBe(false);
-      expect(normalized.isSkinModeToggleEnabled).toBe(true);
+      expect(normalized.enableSkinModeToggle).toBe(true);
 
       const state = normalized.rootStore.getState();
       expect(state.gender).toBe(DEFAULT_GENDER);
@@ -148,7 +148,9 @@ describe('Orchestrator Options & Configuration', () => {
           promptDirective: 'Custom directive'
         }
       });
-      expect(normDirective.rawOptions.reasoning?.promptDirective).toBe('Custom directive');
+      expect(normDirective.rawOptions.reasoning?.promptDirective).toBe(
+        'Custom directive'
+      );
     });
 
     it('should sanitize gender and derive default neural voice', () => {
@@ -364,7 +366,9 @@ describe('Orchestrator Options & Configuration', () => {
 
       // Security check: rootStore must NOT hold sensitive headers
       const state = norm.rootStore.getState();
-      expect((state as Record<string, unknown>).aiProviderHeaders).toBeUndefined();
+      expect(
+        (state as Record<string, unknown>).aiProviderHeaders
+      ).toBeUndefined();
       expect(JSON.stringify(state)).not.toContain('secret-bot-token');
     });
   });

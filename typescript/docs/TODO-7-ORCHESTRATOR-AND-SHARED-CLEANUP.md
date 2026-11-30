@@ -22,11 +22,12 @@
 
 | 階段 | 主題範圍 | 核心目標檔案 | 決策狀態 | 實作狀態 | 章節行號區間 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | ⏳ 待本 Session 執行 | L33 – L54 |
-| **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`core/orchestrator/options.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L57 – L76 |
-| **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L79 – L95 |
-| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L98 – L120 |
-| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待下個 Session 討論 | ⏳ 待處理 | L123 – L133 |
+| **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | 🔄 執行中（Step 1~3 已完成） | L34 – L55 |
+| **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`core/orchestrator/options.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L58 – L77 |
+| **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L80 – L96 |
+| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L99 – L121 |
+| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待下個 Session 討論 | ⏳ 待處理 | L124 – L134 |
+| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L138 – L153 |
 
 ---
 
@@ -48,9 +49,9 @@
        - `FINISH_REASON_MAP` ⇄ `LLM_FINISH_REASON_MAP`（對齊 OpenAI/LLM 標準 `finish_reason` / `result.finishReason`）
        - `BRAIN_FALLBACK_TYPE_MAP` ⇄ `BRAIN_ENGINE_TYPE_MAP`（對齊 `onBrainFallback` 回呼攔截情境）
     3. 執行期實例（`AiAvatarWidget` 與 `BrainEngine`）移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`），實例層僅留唯一主名稱。
-- [ ] **1.4 2D/3D 外觀模式切換開關正名（方案 B）**
-  - **位置**：[core/constants.ts#L775](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L775)、[orchestrator/types.ts#L286](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L286)（及 L628, L743）、[orchestrator/options.ts#L58](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L58)（及 L86, L167, L253, L293）、[orchestrator/index.ts#L53](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L53)、[orchestrator/widget.ts#L590-L605](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L590-L605)、[orchestrator/engine-factory.ts#L1452-L1461](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1452-L1461)
-  - **已拍板決策**：採用方案 B，全面正名為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE`、`enableSkinModeToggle` 與 `isSkinModeToggleEnabled`（對齊 UI 引擎已完成的 `skinModeButtonEl` 與 `SkinModeToggleOptions.isSkinModeToggleEnabled`）。
+- [ ] **1.4 2D/3D 外觀模式切換開關正名與單一名稱收斂（方案 B + 徹底統一為 `enableSkinModeToggle`）**
+  - **位置**：[core/constants.ts#L789](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L789)、[orchestrator/types.ts#L286](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L286)（及 L626, L741）、[orchestrator/options.ts#L58](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L58)（及 L86, L168, L253, L293）、[orchestrator/index.ts#L53](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L53)、[orchestrator/widget.ts#L582-L598](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L582-L598)、[orchestrator/engine-factory.ts#L1452-L1461](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1452-L1461)、[core/ui/types.ts#L109](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L109)、[core/ui/utils.ts#L92](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/utils.ts#L92)
+  - **已拍板決策**：採用方案 B 並徹底收斂為單一名稱 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與 `enableSkinModeToggle`（連同 `NormalizedOptionsResult` 與 `SkinModeToggleOptions` 的 `isSkinModeToggleEnabled` 一併統一為 `enableSkinModeToggle`，消除同一布林開關出現兩種命名格式的混亂）。
 
 ---
 
@@ -126,8 +127,27 @@
   - **待同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
     - `pipeline-user.ts` 在非串流（知識庫檢索 `emitAnswer`）路徑下，`skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 的狀態歸位。
     - `core/plugins/emotion-tools.ts` 臉部表情（`setEmotion`）與肢體動作（`playGesture`）分流（對齊 `TODO-1` 耦合點 03）。
-    - `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步，以及階段一已完成的 `enableSkinModeToggle` / `isSkinModeToggleEnabled` 命名對齊。
+    - `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步，以及階段一已完成的 `enableSkinModeToggle` 單一名稱對齊。
   - **待同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
     - `StreamSpeechState` 移除舊縮寫 `buf`（統一用 `sentenceBuffer` 搭配頂層純函式 `drainSentences`），以及頂層 `AvatarBotOptions` 語音回呼正名進度。
   - **待同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
     - 頂層 `AvatarBotOptions` 補齊 `localeLabels` 並轉發至 `i18nEngine`，以及 `customEngines.i18n` 接入 `validateI18nEngine()`。
+
+---
+
+## 🧭 階段六：全套件跨引擎參數、狀態與介面屬性命名一致性總體檢（💬 待後續 Session 討論）
+
+> **背景脈絡**：在階段一處理 `enableSkinModeToggle` vs `isSkinModeToggleEnabled` 時發現，同一個布林開關或設定項在「頂層 `AvatarBotOptions`」、「正規化結果 `NormalizedOptionsResult`」、「Store 狀態」、「引擎 `Options`」與「執行期實例屬性」之間，有時會因為當初分別實作而產生不同命名格式。在 `v1.0.0` 正式版發佈前，應針對全套件所有子引擎（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`）與協調器（`orchestrator`）進行一次跨層級的參數與屬性命名一致性總體檢。
+
+- [ ] **6.1 布林開關與狀態屬性命名規範統一（`enable*` vs `is*Enabled` vs `allow*` vs `*On`）**
+  - **檢查重點**：
+    1. **「功能開關（Feature Flag / Toggle Option）」**：凡是代表「是否啟用某功能」且由設定傳入或可讀寫切換的同一布林值，從 `Options` ➔ `NormalizedOptionsResult` ➔ `StoreState` ➔ `Engine/Widget Instance` 應維持單一名稱（例如 `enableModelDrop` vs `NormalizedOptionsResult.isModelDropEnabled` vs `allowModelDrop`；`enableMemory` vs `memory.enabled`；`enableAiProvider` vs `aiProvider.enabled`）。
+    2. **「執行期衍生狀態（Runtime Derived State）」**：僅在代表執行期動態狀態（非設定開關本身）時使用 `is*`（如 `isSpeaking`、`isListening`、`isProcessing`、`isThinking`、`isSummarizing`、`isAiProviderReady`、`isHistoryOpen`、`isMinimal`），並檢查是否還有舊式命名殘留（如 `convoOn` vs `continuousMode` / `isContinuousMode`）。
+- [ ] **6.2 跨層傳遞參數名對稱性檢查（頂層 `AvatarBotOptions` ⇄ 子引擎 `*EngineOptions` ⇄ 子模組 `*Options`）**
+  - **檢查重點**：
+    1. 盤點同一個設定在頂層與子引擎/子模組之間的命名差異，確認哪些是必要的領域前綴（例如頂層 `aiProviderBaseUrl` 進入 `initAiProvider` 時是否應統一為 `aiProviderBaseUrl` 或維持 `providerBaseUrl`），哪些是不必要的同義異名。
+    2. 檢查各引擎 `normalizeOptions` 或工廠函式回傳的內部正規化欄位（如 `safeGender`、`safeNeuralVoice`、`targetAvatarMode`、`initialMinimal`），是否應與實際欄位名（`gender`、`neuralVoice`、`avatarMode`、`isMinimal`）收斂對齊。
+- [ ] **6.3 型別與設定介面後綴一致性（`*Options` vs `*Config` vs `*Params` vs `*Setting`）**
+  - **檢查重點**：全套件公開匯出的設定型別後綴盤點（例如大部分引擎為 `*EngineOptions`，部分子結構為 `Skin2DConfig` / `CustomModeConfig` / `CreateAvatarWidgetParams` / `fetchSetting`），確認哪些屬於合理語意區隔、哪些應在 `v1.0.0` 前統一為 `*Options`。
+- [ ] **6.4 事件回呼命名時態與格式一致性（`on*Change` vs `on*Changed`、`on*Start/End` vs `on*ing`）**
+  - **檢查重點**：全套件所有 `on*` 事件回呼名稱盤點，確保跨引擎的時態慣例一致（例如現在式 `on*Change` vs 過去式 `on*Changed`、進行式 `onLlmLoading` / `onSpeaking` vs `onSpeakStart` / `onReasoningStart`）。
