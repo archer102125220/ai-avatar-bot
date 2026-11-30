@@ -91,10 +91,10 @@
     1. ~~[`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L151-L159) 讀寫舊名 `speechEngine.ttsRate` 與 `speechEngine.noSpeechRuns`（L90）。~~ *(已於 UI Step 3 遷移為 `playbackRate` 與 `consecutiveNoSpeechCount` ✅)*
     2. [`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L89) 以及 [`core/ui/history.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/history.ts#L32) 仍使用舊口語縮寫 `convoOn`，需隨耦合項 06 對齊語音引擎標準名 `continuousMode`。
     3. [`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L123) 仍讀寫 `speechEngine.ttsMuted`，需隨耦合項 06 對齊標準名 `isMuted`。
-    4. 頂層 `AvatarBotOptions`（`core/orchestrator/types.ts` L416–L431 與 `engine-factory.ts` L819–L901）仍使用舊回呼名稱（`onSpeaking`、`onSpeakingEnd`、`onMicStateChanged`、`onVoiceStatusChanged`、`onLanguageChanged`）。
+    4. ~~頂層 `AvatarBotOptions`（`core/orchestrator/types.ts` 與 `engine-factory.ts`）仍使用舊回呼名稱（`onSpeaking`、`onSpeakingEnd`、`onMicStateChanged`、`onVoiceStatusChanged`、`onLanguageChanged`）。~~ *(已於 [`TODO-7` 階段二 (2.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 全面正名為 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange` ✅)*
   * **已拍板規格**：
-    - `core/ui/dom.ts`、`core/ui/types.ts` 與 `core/ui/events.ts`（`playbackRate` / `consecutiveNoSpeechCount`）已率先完成純淨化。
-    - 剩餘 `convoOn` ➔ `continuousMode`、`ttsMuted` ➔ `isMuted` 與頂層 `AvatarBotOptions` 語音回呼於協調層收網時一併完成。
+    - `core/ui/dom.ts`、`core/ui/types.ts` 與 `core/ui/events.ts`（`playbackRate` / `consecutiveNoSpeechCount`）已率先完成純淨化，頂層 `AvatarBotOptions` 語音與語系回呼亦已於 `TODO-7` 階段二完成正名。
+    - 剩餘 `convoOn` ➔ `continuousMode` 與 `ttsMuted` ➔ `isMuted` 於協調層收網時一併完成。
   * **收集進度**：✅ 已完成 UI 內部遷移與全點位盤點。
 
 ---
@@ -230,7 +230,7 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
 - [ ] `core/ui/` 完整接管字幕氣泡 DOM 生命週期與 6 秒定時器，移除 `UiDom.onTapTimer` 死屬性，並於 `events.ts` 改用 `playbackRate` 與 `consecutiveNoSpeechCount`。
 - [ ] `core/orchestrator/interaction.ts` 自主維護點擊防抖，直接呼叫 `preloadAudio()` 與 `speak()`。
 - [ ] `core/orchestrator/pipeline-*.ts` 全面改用 `speechEngine.speak()`、`isMuted` 與頂層純函式 `import { drainSentences } from '@/core/speech'`。
-- [ ] `core/orchestrator/types.ts`（`AvatarBotOptions`）與 `engine-factory.ts` 全面對齊標準語音回呼命名（`onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange`、`onLanguageChange`）。
+- [x] `core/orchestrator/types.ts`（`AvatarBotOptions`）與 `engine-factory.ts` 全面對齊標準語音回呼命名（`onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange`，以及語系回呼正名為 `onLocaleChange`；已於 `TODO-7` 階段二完成 ✅）。
 - [ ] 單元測試全數通過（`yarn test:unit`）且型別檢查零錯誤（`yarn test:typecheck`）。
 - [ ] `README_ZH.md` 狀態更新為 `✅ TODO 4 (Implemented)`。
 

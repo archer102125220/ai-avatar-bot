@@ -16,7 +16,7 @@
 1. **獨立型別與驗證器**：建立 [`core/i18n/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/types.ts) 與 `validateI18nEngine()`，與其他子引擎目錄結構 100% 對齊。
 2. **常數語意正名與型別 SSOT 二次導出**：建立 [`core/i18n/locales/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/locales/index.ts) 將舊名 `defaultLocales` 正名為 `DEFAULT_I18N_MESSAGES`，並於 `core/i18n/constants.ts` 與頂層 `core/constants.ts` 二次導出；同時配合 [`TODO-7` 階段一 (1.1)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 於 `core/types.ts`（`@ai-avatar-bot/sdk/types`）頂部二次導出 `LocaleLabelInfo` 與 `SupportedLocale` 並附上架構註解。
 3. **拆分純 `BaseStore` 資料訂閱與領域事件**：`i18nEngine.subscribe('locale')` 回歸標準 `BaseStore` 2 參數 `(newLocale, prevLocale)`，並於 `I18nEngineOptions` / `I18nEngine` 新增 `onLocaleChange: LocaleChangeListener`（接收 `(newLocale, labels, prevLocale)`）。
-4. **深層字典合併與實例獨立 `localeLabels`**：支援巢狀字典遞迴合併（`deepMergeDictionary`）、自訂語系標籤擴充（`options.localeLabels` 與 `addMessages` 第 3 參數），並移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`。
+4. **深層字典合併與實例獨立 `localeLabels`**：支援巢狀字典遞迴合併（`deepMergeDictionary`）、自訂語系標籤擴充（`options.localeLabels` 與 `addMessages` 第 3 參數），並移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`；且已配合 [`TODO-7` 階段二 (2.3 & 2.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 於頂層 `AvatarBotOptions` 補齊 `localeLabels` 轉發至 `i18nEngine`，並將頂層語系變更回呼對齊正名為 `onLocaleChange` ✅。
 5. **修正頂層 `AvatarBotOptions.i18nMessages` 型別**：擴展為 `Record<string, TranslationDictionary>`，支援覆寫陣列型翻譯鍵。
 
 ### 1.2 待跨引擎收網之痛點 (Tier 2 - Cross-Engine Scope)

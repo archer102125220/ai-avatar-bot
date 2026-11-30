@@ -374,7 +374,7 @@ const options: AvatarBotOptions = {
   onReady: (widget: AiAvatarWidget) => {
     console.log('AI Avatar Bot 初始化完成！', widget);
   },
-  onSpeaking: (text: string) => {
+  onSpeakStart: (text: string) => {
     console.log('虛擬人正在說話：', text);
   },
   onError: (error: Error) => {
@@ -527,6 +527,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `gender` | `Gender` (`'female' \| 'male' \| string`) | `'female'` | 預設角色性別。 |
 | `locale` | `SupportedLocale` (`'zh-TW' \| 'en-US' \| 'ja-JP' \| 'ko-KR' \| string`) | `'zh-TW'` | UI 介面與語音合成語系（內建 `'zh-TW'`, `'en-US'`, `'ja-JP'`, `'ko-KR'`，亦支援自訂擴充語系）。 |
 | `i18nMessages` | `Record<string, TranslationDictionary>` | `{}` | 自訂多語系覆蓋或新增文字字典（支援平面點記號鍵、字串陣列與巢狀物件深層合併）。 |
+| `localeLabels` | `Record<string, Partial<LocaleLabelInfo>>` | `undefined` | 自訂各語系顯示標籤（`{ label, shortLabel }`），會與內建 `LOCALE_LABELS` 合併並轉發至 `i18nEngine`。 |
 | `isMinimal` | `boolean` | `false` | 是否以極簡/縮小懸浮球模式啟動。 |
 | `isIframe` | `boolean` | `false` | 是否運行於 Iframe 隔離環境。 |
 
@@ -627,6 +628,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | :--- | :--- | :--- | :--- |
 | `tools` | `ToolDefinition[]` | `[]` | 註冊至 Function Calling 引擎的型別化工具清單。 |
 | `enableEmotionTools` | `boolean` | `true` | 是否啟用內建的情緒手勢動作工具外掛。 |
+| `emotionToolsOptions` | `EmotionToolsPluginOptions` | `undefined` | 內建情緒與手勢工具外掛的強型別設定選項。 |
 | `confirmationTimeoutMs` | `number` | `60000` | 使用者授權確認對話框的超時毫秒數。 |
 
 ### 生命週期事件回呼
@@ -634,8 +636,9 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | 回呼函式 | 型別簽章 | 觸發時機 |
 | :--- | :--- | :--- |
 | `onReady` | `(widget: AiAvatarWidget) => void` | 所有子引擎初始化完成且掛載於 DOM 後觸發。 |
-| `onSpeaking` | `(text: string) => void` | 語音合成開始發聲時觸發。 |
-| `onSpeakingEnd` | `() => void` | 語音播放結束時觸發。 |
+| `onTapAvatar` | `(widget: AiAvatarWidget) => void` | 使用者點擊虛擬人化身時觸發。 |
+| `onSpeakStart` | `(text: string) => void` | 語音合成開始發聲時觸發。 |
+| `onSpeakEnd` | `() => void` | 語音播放結束時觸發。 |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | 正式回答文字串流增量抵達時觸發（透傳底層原生 Chunk）。 |
 | `onStreamEnd` | `(fullText: string) => void` | 大腦 LLM 串流生成文字完全結束時觸發。 |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程開始時觸發（靜音軌）。 |
@@ -646,8 +649,11 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onAutoContinueWait` | `(info: AutoContinueStartInfo) => void` | 等待接續串流的空檔（切換至思考姿態）觸發。 |
 | `onAutoContinueResume` | `(info: AutoContinueResumeInfo) => void` | 接續串流抵達並恢復說話時觸發。 |
 | `onAutoContinueEnd` | `(info: AutoContinueEndInfo) => void` | 接續迴圈完全結束時觸發。 |
-| `onAddChatMessage` | `(role: ChatRole, text: string) => void` | 新對話訊息加入面板時觸發。 |
-| `onMicStateChanged` | `(isListening: boolean) => void` | 麥克風錄音狀態切換時觸發。 |
+| `onAddChatMessage` | `(item: ChatLogItem) => void` | 新對話訊息加入面板時觸發。 |
+| `onUpdateChatMessage` | `(item: ChatLogItem) => void` | 既有對話訊息更新時觸發。 |
+| `onMicStateChange` | `(isListening: boolean, continuousMode: boolean) => void` | 麥克風錄音狀態切換時觸發。 |
+| `onVoiceStatusChange` | `(continuousMode: boolean, text?: string, state?: string, level?: number) => void` | 即時語音對話狀態切換時觸發。 |
+| `onLocaleChange` | `(locale: string, label?: string, shortLabel?: string) => void` | 目前啟用語系變更時觸發。 |
 | `onToolCall` | `(pendingToolData: Record<string, unknown>, widget?: AiAvatarWidget) => void` | 當工具觸發執行且未提供內聯 execute 處理函式時觸發。 |
 | `onToolOffer` | `(info: ToolOfferInfo, widget?: AiAvatarWidget) => void` | 向使用者提出工具執行提議（需確認或直接執行）時觸發。 |
 | `onToolInputRequired` | `(info: ToolInputRequiredInfo, widget?: AiAvatarWidget) => void` | 工具缺少必填參數需使用者補充輸入時觸發。 |
@@ -1544,6 +1550,7 @@ export interface AiAvatarWidget {
   locale: string;
   isMinimal: boolean;
   enableMemory: boolean;
+  isolateModeHistory: boolean;
   enableAiProvider: boolean;
   enableAutoContinue: boolean;
   maxAutoContinuations: number;
@@ -1552,8 +1559,6 @@ export interface AiAvatarWidget {
   enableSkinModeToggle: boolean;
   readonly reasoning?: ReasoningOptions;
   webLlmFallbackModel?: string | null | false;
-  /** @deprecated 請改用 webLlmFallbackModel */
-  llmFallbackModel?: string | null | false;
   enableOomFallback?: boolean;
   readonly isSummarizing: boolean;
   resetCompanionFallback(): void;
@@ -1813,7 +1818,7 @@ yarn test:smoke
     - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，並將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`。
   - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除 `onLanguageChanged` 三重觸發與接入 `customEngines.i18n` 非同步驗證。
 
-### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一已完成 ✅ / 階段二～六推進中 📋）
+### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～二已完成 ✅ / 階段三～六推進中 📋）
 - **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)。
 - **背景**：各子引擎本體重構完畢後，針對協調器與引擎外共用層進行全面盤點，分為六個階段逐步討論與收斂。
 - **階段成果與規劃**：
@@ -1821,7 +1826,12 @@ yarn test:smoke
     - 將所有常數衍生共用型別統一收斂至 `core/types.ts` 作為唯一真實來源（SSOT），並於 `core/constants.ts` 頂部集中二次導出（消除 `core/index.ts` 的 `export *` 同名衝突，並補齊 `MemoryClearTarget` 的 `| (string & {})` 彈性提示）。
     - 移除語意模糊的 `DEFAULT_MODEL_URL`、舊縮寫 `EMO_TARGET_MAP` 與 `DEFAULT_REASONING_CONFIG`；補齊與 `DEFAULT_VRM_URL` 對稱的 `DEFAULT_LIVE2D_URL`，並為 4 組跨領域友善常數別名（`DEFAULT_LIVE2D_URL`、`DEFAULT_VRM_URL`、`FINISH_REASON_MAP`、`BRAIN_FALLBACK_TYPE_MAP`）建立完整 JSDoc `@remarks` 與 README 對照表。
     - 自 `AiAvatarWidget` 與 `BrainEngine` 執行期實例移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`），並將 2D/3D 外觀模式切換開關由 `DEFAULT_ENABLE_ENGINE_TOGGLE` / `enableEngineToggle` / `isSkinModeToggleEnabled` 全面統一為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與 `enableSkinModeToggle`。
-  - **階段二～階段六（待後續 Session 逐步推進 📋）**：依序處理頂層初始化參數 `AvatarBotOptions`、控制器實例 `AiAvatarWidget` 與 `rootStore` 單向資料流、協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
+  - **階段二：頂層初始化參數 `AvatarBotOptions` 清理與事件回呼對齊（已完成 ✅）**：
+    - 自 `AvatarBotOptions`、`AiAvatarWidget`、`setupBrainEngine` 及 `BrainEngine` 實例同步移除 WebLLM 舊別名（`llmModel`、`llmFallbackModel`），全套件統一為 `webLlmModel` 與 `webLlmFallbackModel`。
+    - 移除冗餘的 `allowModelDrop` 別名，並將 `NormalizedOptionsResult.isModelDropEnabled` 一併正名為 `enableModelDrop`（全層級單一名稱貫穿）；移除 0 引用舊型別別名 `SpeechEngineSetting`。
+    - 修補頂層漏接與強型別：補齊 `isolateModeHistory` 完整響應式鏈路（`options` ➔ `rootStore` ➔ `setupBrainEngine` ➔ `widget` ➔ `subscribers`）、補齊 `localeLabels` 並轉發至 `i18nEngine`、補宣告 `onTapAvatar(widget)`，並將 `emotionToolsOptions` 強型別化為 `EmotionToolsPluginOptions`。
+    - 將頂層語音與語系回呼正名為 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange`，並將 `AvatarBotOptions` 與 `BrainEngine` 的 `onAddChatMessage` / `onUpdateChatMessage` 統一收斂為單一 `(item: ChatLogItem) => void` 簽名（移除 `fn.length > 1` 參數個數嗅探）。
+  - **階段三～階段六（待後續 Session 逐步推進 📋）**：依序處理控制器實例 `AiAvatarWidget` 與 `rootStore` 單向資料流、協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
 
 ---
 

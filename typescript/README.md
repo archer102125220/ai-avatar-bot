@@ -372,7 +372,7 @@ const options: AvatarBotOptions = {
   onReady: (widget: AiAvatarWidget) => {
     console.log('Avatar Bot ready!', widget);
   },
-  onSpeaking: (text: string) => {
+  onSpeakStart: (text: string) => {
     console.log('Avatar speaking:', text);
   },
   onError: (error: Error) => {
@@ -525,6 +525,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `gender` | `Gender` (`'female' \| 'male' \| string`) | `'female'` | Default character gender. |
 | `locale` | `SupportedLocale` (`'zh-TW' \| 'en-US' \| 'ja-JP' \| 'ko-KR' \| string`) | `'zh-TW'` | UI and speech language code (built-in 4 locales, extensible to custom locales). |
 | `i18nMessages` | `Record<string, TranslationDictionary>` | `{}` | Custom multi-language dictionary override messages (supports flat keys or recursive nested dictionary objects with deep merging). |
+| `localeLabels` | `Record<string, Partial<LocaleLabelInfo>>` | `undefined` | Custom display labels (`{ label, shortLabel }`) mapped by locale code, merged with built-in `LOCALE_LABELS` and forwarded to `i18nEngine`. |
 | `isMinimal` | `boolean` | `false` | Whether to start in minimal/collapsed floating bubble mode. |
 | `isIframe` | `boolean` | `false` | Whether running inside an iframe. |
 
@@ -625,6 +626,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | :--- | :--- | :--- | :--- |
 | `tools` | `ToolDefinition[]` | `[]` | List of typed tools registered for Function Calling. |
 | `enableEmotionTools` | `boolean` | `true` | Whether to enable built-in emotion and gesture tool plugin. |
+| `emotionToolsOptions` | `EmotionToolsPluginOptions` | `undefined` | Strongly typed configuration options for the built-in emotion and gesture tool plugin. |
 | `confirmationTimeoutMs` | `number` | `60000` | Timeout in ms for user authorization confirmations. |
 
 ### Lifecycle Callbacks
@@ -632,8 +634,9 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | Callback | Signature | Description |
 | :--- | :--- | :--- |
 | `onReady` | `(widget: AiAvatarWidget) => void` | Fired when all sub-engines are initialized and mounted. |
-| `onSpeaking` | `(text: string) => void` | Fired when TTS begins speaking. |
-| `onSpeakingEnd` | `() => void` | Fired when TTS finishes speaking. |
+| `onTapAvatar` | `(widget: AiAvatarWidget) => void` | Fired when the user taps or clicks on the avatar. |
+| `onSpeakStart` | `(text: string) => void` | Fired when TTS begins speaking. |
+| `onSpeakEnd` | `() => void` | Fired when TTS finishes speaking. |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | Fired on each incremental answer stream chunk with raw underlying chunk forwarded. |
 | `onStreamEnd` | `(fullText: string) => void` | Fired when brain LLM stream completes. |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[Experimental]** Fired when AI model reasoning/thinking process begins (silent track). |
@@ -644,8 +647,11 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onAutoContinueWait` | `(info: AutoContinueStartInfo) => void` | Fired when waiting for next continuation chunk. |
 | `onAutoContinueResume` | `(info: AutoContinueResumeInfo) => void` | Fired when continuation chunk arrives. |
 | `onAutoContinueEnd` | `(info: AutoContinueEndInfo) => void` | Fired when auto-continuation completes. |
-| `onAddChatMessage` | `(role: ChatRole, text: string) => void` | Fired when a chat message is added. |
-| `onMicStateChanged` | `(isListening: boolean) => void` | Fired when microphone state changes. |
+| `onAddChatMessage` | `(item: ChatLogItem) => void` | Fired when a chat message is added. |
+| `onUpdateChatMessage` | `(item: ChatLogItem) => void` | Fired when an existing chat message is updated. |
+| `onMicStateChange` | `(isListening: boolean, continuousMode: boolean) => void` | Fired when microphone listening state changes. |
+| `onVoiceStatusChange` | `(continuousMode: boolean, text?: string, state?: string, level?: number) => void` | Fired when voice conversation status changes. |
+| `onLocaleChange` | `(locale: string, label?: string, shortLabel?: string) => void` | Fired when active locale changes. |
 | `onToolCall` | `(pendingToolData: Record<string, unknown>, widget?: AiAvatarWidget) => void` | Fired when a tool is triggered for execution without an inline execute handler. |
 | `onToolOffer` | `(info: ToolOfferInfo, widget?: AiAvatarWidget) => void` | Fired when a tool execution is offered to the user. |
 | `onToolInputRequired` | `(info: ToolInputRequiredInfo, widget?: AiAvatarWidget) => void` | Fired when a tool requires missing parameter input from the user. |
@@ -1542,6 +1548,7 @@ export interface AiAvatarWidget {
   locale: string;
   isMinimal: boolean;
   enableMemory: boolean;
+  isolateModeHistory: boolean;
   enableAiProvider: boolean;
   enableAutoContinue: boolean;
   maxAutoContinuations: number;
@@ -1550,8 +1557,6 @@ export interface AiAvatarWidget {
   enableSkinModeToggle: boolean;
   readonly reasoning?: ReasoningOptions;
   webLlmFallbackModel?: string | null | false;
-  /** @deprecated Use webLlmFallbackModel instead */
-  llmFallbackModel?: string | null | false;
   enableOomFallback?: boolean;
   readonly isSummarizing: boolean;
   resetCompanionFallback(): void;
@@ -1811,7 +1816,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, and widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`.
   - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, eliminate `onLanguageChanged` triple-firing, and integrate `validateI18nEngine` into async `customEngines.i18n` verification.
 
-### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stage 1 Completed ✅ / Stages 2–6 Active 📋)
+### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–2 Completed ✅ / Stages 3–6 Active 📋)
 - **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md).
 - **Background**: Following the completion of individual sub-engine audits, a comprehensive 6-stage checklist was established to audit and converge the orchestrator and shared foundation layers ahead of `v1.0.0`.
 - **Delivered Milestones & Next Steps**:
@@ -1819,7 +1824,12 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Centralized all constant-derived shared union types into `core/types.ts` as the Single Source of Truth (SSOT) and re-exported them in a consolidated block at the top of `core/constants.ts` (eliminating `export *` symbol collisions in `core/index.ts` and restoring `| (string & {})` autocomplete hints on `MemoryClearTarget`).
     - Removed ambiguous `DEFAULT_MODEL_URL`, legacy shorthand `EMO_TARGET_MAP`, and `DEFAULT_REASONING_CONFIG`; added `DEFAULT_LIVE2D_URL` symmetric with `DEFAULT_VRM_URL`, and documented the 4 intentionally retained domain-friendly constant aliases (`DEFAULT_LIVE2D_URL`, `DEFAULT_VRM_URL`, `FINISH_REASON_MAP`, `BRAIN_FALLBACK_TYPE_MAP`) with `@remarks` JSDoc and a README reference table.
     - Removed duplicate alias getters (`BRAIN_FALLBACK_TYPE_MAP`, `FINISH_REASON_MAP`) from runtime `AiAvatarWidget` and `BrainEngine` instances, and unified the 2D/3D skin mode toggle option from `DEFAULT_ENABLE_ENGINE_TOGGLE` / `enableEngineToggle` / `isSkinModeToggleEnabled` into `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` and `enableSkinModeToggle`.
-  - **Stages 2–6 (Scheduled for Subsequent Sessions 📋)**: Step-by-step alignment of top-level `AvatarBotOptions`, `AiAvatarWidget` and `rootStore` unidirectional data flow, orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
+  - **Stage 2: Top-Level `AvatarBotOptions` Cleanup & Event Alignment (Completed ✅)**:
+    - Removed deprecated WebLLM aliases (`llmModel`, `llmFallbackModel`) across `AvatarBotOptions`, `AiAvatarWidget`, `setupBrainEngine`, and `BrainEngine`, unifying on `webLlmModel` and `webLlmFallbackModel`.
+    - Removed redundant `allowModelDrop` alias and unified `NormalizedOptionsResult.isModelDropEnabled` to `enableModelDrop` across all layers; removed unused `SpeechEngineSetting` type alias.
+    - Wired missing top-level options: completed the `isolateModeHistory` reactive chain (`options` ➔ `rootStore` ➔ `setupBrainEngine` ➔ `widget` ➔ `subscribers`), forwarded `localeLabels` to `i18nEngine`, declared `onTapAvatar(widget)` on `AvatarBotOptions`, and typed `emotionToolsOptions` as `EmotionToolsPluginOptions`.
+    - Aligned top-level voice & locale callbacks to `onSpeakStart`, `onSpeakEnd`, `onMicStateChange`, `onVoiceStatusChange`, and `onLocaleChange`, and converged `onAddChatMessage` / `onUpdateChatMessage` across both `AvatarBotOptions` and `BrainEngine` to a single `(item: ChatLogItem) => void` signature (removing `fn.length > 1` arity sniffing).
+  - **Stages 3–6 (Scheduled for Subsequent Sessions 📋)**: Step-by-step alignment of `AiAvatarWidget` and `rootStore` unidirectional data flow, orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
 
 ---
 
