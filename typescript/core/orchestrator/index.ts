@@ -49,7 +49,7 @@ export async function initAvatarBot(
     rootStore,
     i18nEngine,
     initialMinimal,
-    isModelDropEnabled,
+    enableModelDrop,
     enableSkinModeToggle,
     safeNeuralVoice
   } = normalizeOptions(rawOptions);
@@ -255,7 +255,7 @@ export async function initAvatarBot(
 
   aiAvatarWidget.speechEngine?.setMic(false);
 
-  if (isModelDropEnabled === true) {
+  if (enableModelDrop === true) {
     updateModelDropListeners(true);
   }
 

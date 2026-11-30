@@ -1,4 +1,8 @@
-import { initI18nEngine, type TranslationDictionary } from '@/core/i18n';
+import {
+  initI18nEngine,
+  type LocaleLabelInfo,
+  type TranslationDictionary
+} from '@/core/i18n';
 import { sanitizeAiProviderHeaders } from '@/core/brain';
 import { createBaseStore } from '@/core/store';
 import {
@@ -14,6 +18,7 @@ import {
   AUTO_CONTINUE_MODE_MAP,
   DEFAULT_AUTO_CONTINUE_MODE,
   DEFAULT_ENABLE_MEMORY,
+  DEFAULT_ISOLATE_MODE_HISTORY,
   DEFAULT_REASONING_OPTIONS,
   REASONING_MODE_MAP,
   DEFAULT_AI_PROVIDER_STATUS,
@@ -54,7 +59,7 @@ export interface NormalizedOptionsResult {
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
   initialMinimal: boolean;
-  isModelDropEnabled: boolean;
+  enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
   safeGender: string;
   safeNeuralVoice: string;
@@ -80,9 +85,9 @@ export function normalizeOptions(
     autoContinuePrompt,
     avatarMode = DEFAULT_AVATAR_MODE,
     enableMemory = DEFAULT_ENABLE_MEMORY,
+    isolateModeHistory = DEFAULT_ISOLATE_MODE_HISTORY,
     modes = null,
-    enableModelDrop = DEFAULT_ENABLE_MODEL_DROP,
-    allowModelDrop,
+    enableModelDrop: rawEnableModelDrop = DEFAULT_ENABLE_MODEL_DROP,
     enableSkinModeToggle:
       rawEnableSkinModeToggle = DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
     isMinimal = false,
@@ -141,6 +146,7 @@ export function normalizeOptions(
       | ((params: {
           locale: string;
           messages?: Record<string, TranslationDictionary>;
+          localeLabels?: Record<string, Partial<LocaleLabelInfo>>;
         }) => I18nEngine)
       | I18nEngine;
     i18nEngine =
@@ -148,22 +154,22 @@ export function normalizeOptions(
         ? i18nFactory({
             locale:
               typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
-            messages: rawOptions.i18nMessages
+            messages: rawOptions.i18nMessages,
+            localeLabels: rawOptions.localeLabels
           })
         : i18nFactory;
   } else {
     i18nEngine = initI18nEngine({
       locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
-      messages: rawOptions.i18nMessages
+      messages: rawOptions.i18nMessages,
+      localeLabels: rawOptions.localeLabels
     });
   }
 
-  const isModelDropEnabled =
-    typeof allowModelDrop === 'boolean'
-      ? allowModelDrop
-      : typeof enableModelDrop === 'boolean'
-        ? enableModelDrop
-        : DEFAULT_ENABLE_MODEL_DROP;
+  const enableModelDrop =
+    typeof rawEnableModelDrop === 'boolean'
+      ? rawEnableModelDrop
+      : DEFAULT_ENABLE_MODEL_DROP;
 
   const enableSkinModeToggle =
     typeof rawEnableSkinModeToggle === 'boolean'
@@ -214,6 +220,10 @@ export function normalizeOptions(
     avatarMode: targetAvatarMode,
     enableMemory:
       typeof enableMemory === 'boolean' ? enableMemory : DEFAULT_ENABLE_MEMORY,
+    isolateModeHistory:
+      typeof isolateModeHistory === 'boolean'
+        ? isolateModeHistory
+        : DEFAULT_ISOLATE_MODE_HISTORY,
     enableAiProvider:
       typeof enableAiProvider === 'boolean'
         ? enableAiProvider
@@ -250,7 +260,7 @@ export function normalizeOptions(
         : typeof locale === 'string' && locale !== ''
           ? locale
           : 'zh-TW',
-    enableModelDrop: isModelDropEnabled,
+    enableModelDrop,
     enableSkinModeToggle,
     reasoning: safeReasoning,
     aiProviderStatus: DEFAULT_AI_PROVIDER_STATUS,
@@ -290,7 +300,7 @@ export function normalizeOptions(
     rootStore,
     i18nEngine,
     initialMinimal,
-    isModelDropEnabled,
+    enableModelDrop,
     enableSkinModeToggle,
     safeGender,
     safeNeuralVoice,

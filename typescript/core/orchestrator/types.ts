@@ -49,8 +49,10 @@ import type { BaseStore } from '@/core/store';
 import type {
   I18nEngine,
   I18nEngineOptions,
+  LocaleLabelInfo,
   TranslationDictionary
 } from '@/core/i18n';
+import type { EmotionToolsPluginOptions } from '@/core/plugins';
 import {
   AI_PROVIDER_PING_STRATEGY_MAP,
   AI_PROVIDER_STATUS_MAP,
@@ -63,7 +65,6 @@ import type {
   FitMode,
   EngineMode,
   AutoContinueMode,
-  ChatRole,
   LocalizableOrResolver,
   DynamicTextOrResolver,
   AutoContinuePromptResolver,
@@ -228,12 +229,8 @@ export interface AvatarBotOptions {
   ttsEndpoint?: string;
   /** In-browser WebGPU LLM model identifier (MLC format). */
   webLlmModel?: string;
-  /** @deprecated 請改用 webLlmModel */
-  llmModel?: string;
   /** Fallback in-browser WebGPU LLM model identifier when OOM occurs. Set to null or false to disable. */
   webLlmFallbackModel?: string | null | false;
-  /** @deprecated 請改用 webLlmFallbackModel */
-  llmFallbackModel?: string | null | false;
   /** Whether to enable automatic WebLLM OOM fallback. Defaults to true. */
   enableOomFallback?: boolean;
   /** Maximum token limit for WebLLM responses. */
@@ -280,8 +277,6 @@ export interface AvatarBotOptions {
   skin3d?: Skin3DConfig;
   /** Whether to allow dragging and dropping .vrm files onto canvas to switch models. */
   enableModelDrop?: boolean;
-  /** Alias for enableModelDrop. */
-  allowModelDrop?: boolean;
   /** Whether to display 2D/3D skin mode toggle button when both models are available. */
   enableSkinModeToggle?: boolean;
   /** Global unified gesture handler interceptor. */
@@ -294,6 +289,8 @@ export interface AvatarBotOptions {
   locale?: string;
   /** Custom translation dictionary messages. */
   i18nMessages?: Record<string, TranslationDictionary>;
+  /** Custom display labels mapped by locale code (merged with built-in LOCALE_LABELS). */
+  localeLabels?: Record<string, Partial<LocaleLabelInfo>>;
   /** Default avatar gender ('female' | 'male'). */
   gender?: Gender;
   /** Brain gender persona override. */
@@ -330,7 +327,7 @@ export interface AvatarBotOptions {
   /** Whether to enable built-in emotion tool plugin. */
   enableEmotionTools?: boolean;
   /** Options for built-in emotion tool plugin. */
-  emotionToolsOptions?: Record<string, unknown>;
+  emotionToolsOptions?: EmotionToolsPluginOptions;
   /** Tool confirmation timeout in milliseconds. */
   confirmationTimeoutMs?: number;
   /** Custom message builder function for LLM inference. */
@@ -376,6 +373,8 @@ export interface AvatarBotOptions {
   ) => void;
   /** Global error callback. */
   onError?: (error: Error, widget: AiAvatarWidget, ...args: unknown[]) => void;
+  /** Callback fired when the user taps/clicks on the avatar. */
+  onTapAvatar?: (widget: AiAvatarWidget, ...args: unknown[]) => void;
   /** Callback fired when WebLLM starts loading. */
   onLlmLoading?: (...args: unknown[]) => void;
   /** Callback fired during WebLLM download/init progress. */
@@ -411,35 +410,40 @@ export interface AvatarBotOptions {
   /** Callback fired when AI Provider connection or ping fails. */
   onAiProviderError?: (error: Error, ...args: unknown[]) => void;
   /** Callback fired when a new chat message is added. */
-  onAddChatMessage?:
-    | ((item: ChatLogItem, ...args: unknown[]) => void)
-    | ((role: ChatRole, text: string, ...args: unknown[]) => void);
+  onAddChatMessage?: (item: ChatLogItem, ...args: unknown[]) => void;
   /** Callback fired when an existing chat message is updated. */
-  onUpdateChatMessage?:
-    | ((item: ChatLogItem, ...args: unknown[]) => void)
-    | ((id: string, text: string, ...args: unknown[]) => void);
+  onUpdateChatMessage?: (item: ChatLogItem, ...args: unknown[]) => void;
   /** Callback fired when conversation history changes. */
   onChatHistoryChanged?: (history: ChatLogItem[], ...args: unknown[]) => void;
   /** Callback fired when spoken subtitle text changes. */
   onSpokenDisplayTextChange?: (text: string, ...args: unknown[]) => void;
   /** Callback fired when spoken subtitle times out. */
   onSpokenDisplayTextTimeout?: (...args: unknown[]) => void;
-  /** Callback fired when microphone state changes. */
-  onMicStateChanged?: (isListening: boolean, ...args: unknown[]) => void;
-  /** Callback fired when voice status changes. */
-  onVoiceStatusChanged?: (
-    convoOn: boolean,
+  /** Callback fired when microphone listening state changes. */
+  onMicStateChange?: (
+    isListening: boolean,
+    continuousMode: boolean,
+    ...args: unknown[]
+  ) => void;
+  /** Callback fired when voice conversation status changes. */
+  onVoiceStatusChange?: (
+    continuousMode: boolean,
     text?: string,
     state?: string,
     level?: number,
     ...args: unknown[]
   ) => void;
-  /** Callback fired when language changes. */
-  onLanguageChanged?: (locale: string, ...args: unknown[]) => void;
+  /** Callback fired when active locale changes. */
+  onLocaleChange?: (
+    locale: string,
+    label?: string,
+    shortLabel?: string,
+    ...args: unknown[]
+  ) => void;
   /** Callback fired when speech synthesis starts speaking. */
-  onSpeaking?: (text: string, ...args: unknown[]) => void;
+  onSpeakStart?: (text: string, ...args: unknown[]) => void;
   /** Callback fired when speech synthesis finishes speaking. */
-  onSpeakingEnd?: (...args: unknown[]) => void;
+  onSpeakEnd?: (...args: unknown[]) => void;
   /** Callback fired when an answer chunk is streamed. */
   onStreamChunk?: (
     chunkDelta: string,
@@ -606,13 +610,13 @@ export interface AiAvatarWidget {
    */
   setAiProviderHeaders: (newHeaders: Record<string, string>) => void;
   enableMemory: boolean;
+  /** Whether mode-scoped memory history isolation is active. */
+  isolateModeHistory: boolean;
   enableAiProvider: boolean;
   preloadWebLLM: boolean;
   autoFallbackWebLLM: boolean;
   /** Fallback in-browser WebGPU LLM model identifier when OOM occurs. Set to null or false to disable. */
   webLlmFallbackModel?: string | null | false;
-  /** @deprecated 請改用 webLlmFallbackModel */
-  llmFallbackModel?: string | null | false;
   enableOomFallback?: boolean;
   enableAutoContinue: boolean;
   maxAutoContinuations: number;
@@ -724,6 +728,7 @@ export interface AvatarBotStoreState {
   skinGender: Gender | null;
   avatarMode: AvatarMode;
   enableMemory: boolean;
+  isolateModeHistory: boolean;
   enableAiProvider: boolean;
   preloadWebLLM: boolean;
   autoFallbackWebLLM: boolean;
@@ -764,12 +769,12 @@ export type {
   PersonaProfile,
   ModeMemoryBucket,
   SpeechEngine,
-  SpeechEngineOptions as SpeechEngineSetting,
   SpeechEngineOptions,
   SkinEngine,
   SkinEngineOptions,
   ToolsEngine,
   ToolsEngineOptions,
+  EmotionToolsPluginOptions,
   ToolDefinition,
   ToolEventName,
   ToolOfferInfo,
@@ -783,6 +788,7 @@ export type {
   UiContext,
   BaseStore,
   I18nEngine,
+  LocaleLabelInfo,
   AutoContinueMode,
   ReasoningStartInfo,
   ReasoningChunkInfo,
