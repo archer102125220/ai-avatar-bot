@@ -25,6 +25,7 @@ interface MockEngines {
   brainEngine: {
     avatarMode: string;
     modes?: Record<string, unknown>;
+    isolateModeHistory: boolean;
     enableAiProvider: boolean;
     preloadWebLLM: boolean;
     autoFallbackWebLLM: boolean;
@@ -67,6 +68,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       skinGender: null,
       avatarMode: 'assistant',
       enableMemory: true,
+      isolateModeHistory: false,
       enableAiProvider: false,
       preloadWebLLM: false,
       autoFallbackWebLLM: true,
@@ -91,6 +93,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
     mockEngines = {
       brainEngine: {
         avatarMode: 'assistant',
+        isolateModeHistory: false,
         enableAiProvider: false,
         preloadWebLLM: false,
         autoFallbackWebLLM: true,
@@ -320,13 +323,17 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       rootStore.setState({ locale: 'ja-JP' });
       expect(mockEngines.brainEngine.setLocale).toHaveBeenCalledWith('ja-JP');
       expect(mockEngines.speechEngine.setLocale).toHaveBeenCalledWith('ja-JP');
+
+      // Test store isolateModeHistory subscriber
+      rootStore.setState({ isolateModeHistory: true });
+      expect(mockEngines.brainEngine.isolateModeHistory).toBe(true);
     });
   });
 
   describe('setupI18nSubscribers', () => {
     it('should update locale and UI when i18n locale changes', () => {
       const options = {
-        onLanguageChanged: vi.fn()
+        onLocaleChange: vi.fn()
       };
 
       setupI18nSubscribers({
@@ -345,7 +352,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       expect(mockEngines.brainEngine.setLocale).toHaveBeenCalledWith('en-US');
       expect(mockEngines.speechEngine.setLocale).toHaveBeenCalledWith('en-US');
       expect(mockUiDom.langButtonEl?.textContent).toBe('EN');
-      expect(options.onLanguageChanged).toHaveBeenCalledWith(
+      expect(options.onLocaleChange).toHaveBeenCalledWith(
         'en-US',
         'English (US)',
         'EN'

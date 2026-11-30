@@ -70,6 +70,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       skinGender: null,
       avatarMode: 'assistant',
       enableMemory: true,
+      isolateModeHistory: false,
       enableAiProvider: false,
       preloadWebLLM: false,
       autoFallbackWebLLM: true,
@@ -863,7 +864,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
 
     const widget = createAvatarWidget({
       options: {
-        llmFallbackModel: 'Qwen2.5-1.5B',
+        webLlmFallbackModel: 'Qwen2.5-1.5B',
         enableOomFallback: true,
         onLlmOomFallback,
         onReasoningStart,
@@ -881,8 +882,11 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       updateModelDropListeners: mockUpdateModelDropListeners
     });
 
-    expect(widget.llmFallbackModel).toBe('Qwen2.5-1.5B');
     expect(widget.webLlmFallbackModel).toBe('Qwen2.5-1.5B');
+    expect(widget.isolateModeHistory).toBe(false);
+    widget.isolateModeHistory = true;
+    expect(rootStore.getState().isolateModeHistory).toBe(true);
+    expect(widget.isolateModeHistory).toBe(true);
     expect(widget.isSummarizing).toBe(false);
     expect(typeof widget.resetCompanionFallback).toBe('function');
     widget.resetCompanionFallback();

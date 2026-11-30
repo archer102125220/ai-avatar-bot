@@ -266,15 +266,17 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
           throw new Error('Motion error');
         });
 
+      const onTapAvatarMock = vi.fn();
       const onTap = createTapAvatarHandler({
         widget: mockWidget as unknown as AiAvatarWidget,
-        options: { onTapAvatar: vi.fn() } as unknown as AvatarBotOptions,
+        options: { onTapAvatar: onTapAvatarMock } as AvatarBotOptions,
         rootStore,
         i18nEngine,
         getEngines: getEngines as unknown as GetEnginesFn
       });
 
       onTap();
+      expect(onTapAvatarMock).toHaveBeenCalledWith(mockWidget);
       expect(mockEngines.speechEngine.onTapTimer).toBe(true);
 
       // Subsequent tap within timer should return early

@@ -399,8 +399,9 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
   });
 
   describe('addChatMessage & updateChatMessage', () => {
-    it('should record messages into chatLog and notify listeners', () => {
-      const onAddChatMessage = vi.fn();
+    it('should record messages into chatLog and notify listeners with unified ChatLogItem', () => {
+      const onAddChatMessage = vi.fn((_item: unknown, _extra?: unknown) => {});
+      const onUpdateChatMessage = vi.fn((_item: unknown, _extra?: unknown) => {});
       const onChatHistoryChanged = vi.fn();
 
       interface ChatLogItem {
@@ -412,11 +413,13 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         chatLog: ChatLogItem[];
         chatSeq: number;
         onAddChatMessage: ReturnType<typeof vi.fn>;
+        onUpdateChatMessage: ReturnType<typeof vi.fn>;
         onChatHistoryChanged: ReturnType<typeof vi.fn>;
       } = {
         chatLog: [],
         chatSeq: 0,
         onAddChatMessage,
+        onUpdateChatMessage,
         onChatHistoryChanged
       };
 
@@ -424,6 +427,13 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(brainEngine.chatLog).toHaveLength(1);
       expect(brainEngine.chatLog[0].text).toBe('哈囉！');
       expect(onAddChatMessage).toHaveBeenCalledOnce();
+      expect(onAddChatMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: messageId,
+          role: 'user',
+          text: '哈囉！'
+        })
+      );
       expect(onChatHistoryChanged).toHaveBeenCalledOnce();
 
       updateChatMessage(brainEngine, messageId, '哈囉～更新版！', {
@@ -431,6 +441,13 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       });
       expect(brainEngine.chatLog[0].text).toBe('哈囉～更新版！');
       expect(brainEngine.chatLog[0].streaming).toBe(false);
+      expect(onUpdateChatMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: messageId,
+          text: '哈囉～更新版！',
+          streaming: false
+        })
+      );
     });
 
     it('should shift oldest message when chatLog exceeds 80 messages and fallback to addChatMessage on unknown id update', () => {

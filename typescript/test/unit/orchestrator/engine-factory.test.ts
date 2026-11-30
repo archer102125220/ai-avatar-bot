@@ -54,13 +54,13 @@ interface MockCapturedBrainOptions {
 }
 
 interface MockCapturedSpeechOptions {
-  onSpeaking: (text: string) => void;
-  onSpeakingEnd: () => void;
-  onMicStateChanged: (...args: unknown[]) => void;
-  onVoiceStatusChanged: (...args: unknown[]) => void;
+  onSpeakStart: (text: string) => void;
+  onSpeakEnd: () => void;
+  onMicStateChange: (...args: unknown[]) => void;
+  onVoiceStatusChange: (...args: unknown[]) => void;
   onSpokenDisplayTextChange: (text: string) => void;
   onSpokenDisplayTextTimeout: () => void;
-  onLanguageChanged: (...args: unknown[]) => void;
+  onLanguageChange: (...args: unknown[]) => void;
   onUserInput: (text: string) => void;
   onTapAvatar: () => void;
   onInterrupt: () => void;
@@ -178,6 +178,7 @@ describe('Orchestrator Engine Factory', () => {
       skinGender: null,
       avatarMode: 'assistant',
       enableMemory: true,
+      isolateModeHistory: false,
       enableAiProvider: false,
       preloadWebLLM: false,
       autoFallbackWebLLM: true,
@@ -289,6 +290,7 @@ describe('Orchestrator Engine Factory', () => {
 
   describe('setupBrainEngine', () => {
     it('should create default brain engine with resolved options', async () => {
+      rootStore.setState({ isolateModeHistory: true });
       const brainEngine = await setupBrainEngine({
         options: { llmMaxTokens: 256 },
         widget: mockWidget,
@@ -301,6 +303,7 @@ describe('Orchestrator Engine Factory', () => {
 
       expect(brainEngine).toBeDefined();
       expect(brainEngine?.llm?.maxTokens).toBe(256);
+      expect(brainEngine?.isolateModeHistory).toBe(true);
       expect(typeof brainEngine?.answerQuestion).toBe('function');
     });
 
@@ -308,6 +311,7 @@ describe('Orchestrator Engine Factory', () => {
       const customFilter = (entry: KnowledgeEntry) => entry.q !== '';
       const testKnowledge = [{ q: '工廠提問', a: '工廠回答' }];
 
+      rootStore.setState({ isolateModeHistory: true });
       const brainEngine = await setupBrainEngine({
         options: {
           sharedKnowledge: testKnowledge,
@@ -324,6 +328,7 @@ describe('Orchestrator Engine Factory', () => {
       });
 
       expect(brainEngine).toBeDefined();
+      expect(brainEngine?.isolateModeHistory).toBe(true);
       expect(brainEngine?.sharedKnowledge).toEqual(testKnowledge);
       expect(brainEngine?.knowledge).toEqual(testKnowledge);
       expect(brainEngine?.sharedKnowledgeUrl).toBe(
@@ -799,11 +804,11 @@ describe('Orchestrator Engine Factory', () => {
       expect(typeof brainEngine?.answerQuestion).toBe('function');
     });
 
-    it('should support both item object and positional signatures for onAddChatMessage and onUpdateChatMessage', async () => {
+    it('should forward unified ChatLogItem object for onAddChatMessage and onUpdateChatMessage regardless of callback arity', async () => {
       const singleArgAdd = vi.fn((_item: unknown) => {});
-      const multiArgAdd = vi.fn((_role: string, _text: string) => {});
+      const multiArgAdd = vi.fn((_item: unknown, _extra?: unknown) => {});
       const singleArgUpdate = vi.fn((_item: unknown) => {});
-      const multiArgUpdate = vi.fn((_id: string, _text: string) => {});
+      const multiArgUpdate = vi.fn((_item: unknown, _extra?: unknown) => {});
 
       let capturedBrainOptions!: MockCapturedBrainOptions;
       const validBrain = {
@@ -820,7 +825,7 @@ describe('Orchestrator Engine Factory', () => {
         chatLog: []
       } as unknown as BrainEngine;
 
-      // 1. Test multi-arg positional invocation (fn.length > 1)
+      // 1. Multi-parameter callback still receives ChatLogItem as first argument
       await setupBrainEngine({
         options: {
           customEngines: {
@@ -841,19 +846,20 @@ describe('Orchestrator Engine Factory', () => {
       });
 
       capturedBrainOptions.onAddChatMessage({ id: 'm1', role: 'user', text: '你好' });
-      expect(multiArgAdd).toHaveBeenCalledWith('user', '你好', {
+      expect(multiArgAdd).toHaveBeenCalledWith({
         id: 'm1',
         role: 'user',
         text: '你好'
       });
 
-      capturedBrainOptions.onUpdateChatMessage({ id: 'm1', text: '更新你好' });
-      expect(multiArgUpdate).toHaveBeenCalledWith('m1', '更新你好', {
+      capturedBrainOptions.onUpdateChatMessage({ id: 'm1', role: 'user', text: '更新你好' });
+      expect(multiArgUpdate).toHaveBeenCalledWith({
         id: 'm1',
+        role: 'user',
         text: '更新你好'
       });
 
-      // 2. Test single-arg object invocation (fn.length <= 1)
+      // 2. Single-parameter callback receives ChatLogItem
       await setupBrainEngine({
         options: {
           customEngines: {
@@ -880,9 +886,10 @@ describe('Orchestrator Engine Factory', () => {
         text: '回覆'
       });
 
-      capturedBrainOptions.onUpdateChatMessage({ id: 'm2', text: '更新回覆' });
+      capturedBrainOptions.onUpdateChatMessage({ id: 'm2', role: 'assistant', text: '更新回覆' });
       expect(singleArgUpdate).toHaveBeenCalledWith({
         id: 'm2',
+        role: 'assistant',
         text: '更新回覆'
       });
     });
@@ -1036,11 +1043,11 @@ describe('Orchestrator Engine Factory', () => {
           } as unknown as SpeechEngine;
         });
 
-      const onSpeaking = vi.fn();
-      const onSpeakingEnd = vi.fn();
-      const onLanguageChanged = vi.fn();
-      const onMicStateChanged = vi.fn();
-      const onVoiceStatusChanged = vi.fn();
+      const onSpeakStart = vi.fn();
+      const onSpeakEnd = vi.fn();
+      const onLocaleChange = vi.fn();
+      const onMicStateChange = vi.fn();
+      const onVoiceStatusChange = vi.fn();
       const onSpokenDisplayTextChange = vi.fn();
       const onSpokenDisplayTextTimeout = vi.fn();
       const handleUser = vi.fn();
@@ -1048,11 +1055,11 @@ describe('Orchestrator Engine Factory', () => {
 
       await setupSpeechEngine({
         options: {
-          onSpeaking,
-          onSpeakingEnd,
-          onLanguageChanged,
-          onMicStateChanged,
-          onVoiceStatusChanged,
+          onSpeakStart,
+          onSpeakEnd,
+          onLocaleChange,
+          onMicStateChange,
+          onVoiceStatusChange,
           onSpokenDisplayTextChange,
           onSpokenDisplayTextTimeout
         },
@@ -1080,15 +1087,20 @@ describe('Orchestrator Engine Factory', () => {
       expect(mockUiDom.bubbleEl.hasAttribute('css-is-show')).toBe(false);
       expect(onSpokenDisplayTextTimeout).toHaveBeenCalled();
 
-      // onMicStateChanged
-      capturedSpeechOptions.onMicStateChanged(true, true);
+      // onMicStateChange
+      capturedSpeechOptions.onMicStateChange(true, true);
       expect(mockUiDom.updateMicState).toHaveBeenCalled();
-      expect(onMicStateChanged).toHaveBeenCalledWith(true, true);
+      expect(onMicStateChange).toHaveBeenCalledWith(true, true);
 
-      // onVoiceStatusChanged
-      capturedSpeechOptions.onVoiceStatusChanged(true, 'Ready', 'standby', 0);
+      // onVoiceStatusChange
+      capturedSpeechOptions.onVoiceStatusChange(true, 'Ready', 'standby', 0);
       expect(mockUiDom.updateVoiceStatus).toHaveBeenCalled();
-      expect(onVoiceStatusChanged).toHaveBeenCalled();
+      expect(onVoiceStatusChange).toHaveBeenCalledWith(
+        true,
+        'Ready',
+        'standby',
+        0
+      );
 
       // onUserInput, onTapAvatar, onInterrupt, onSpeechWait
       capturedSpeechOptions.onUserInput('Hello AI');
@@ -1103,22 +1115,22 @@ describe('Orchestrator Engine Factory', () => {
       capturedSpeechOptions.onSpeechWait('seq_123');
       expect(mockStreamPipeline.onSpeechWait).toHaveBeenCalledWith('seq_123');
 
-      // onLanguageChanged
-      capturedSpeechOptions.onLanguageChanged('zh-TW', '繁體中文', '繁中');
+      // onLanguageChange -> top-level onLocaleChange
+      capturedSpeechOptions.onLanguageChange('zh-TW', '繁體中文', '繁中');
       expect(mockUiDom.langButtonEl.textContent).toBe('繁中');
-      expect(onLanguageChanged).toHaveBeenCalledWith(
+      expect(onLocaleChange).toHaveBeenCalledWith(
         'zh-TW',
         '繁體中文',
         '繁中'
       );
 
-      // onSpeaking & onSpeakingEnd
-      capturedSpeechOptions.onSpeaking('Speaking text');
-      expect(onSpeaking).toHaveBeenCalledWith('Speaking text');
+      // onSpeakStart & onSpeakEnd
+      capturedSpeechOptions.onSpeakStart('Speaking text');
+      expect(onSpeakStart).toHaveBeenCalledWith('Speaking text');
 
-      capturedSpeechOptions.onSpeakingEnd();
+      capturedSpeechOptions.onSpeakEnd();
       expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith('neutral');
-      expect(onSpeakingEnd).toHaveBeenCalled();
+      expect(onSpeakEnd).toHaveBeenCalled();
 
       initSpeechSpy.mockRestore();
     });
@@ -1454,19 +1466,30 @@ describe('Orchestrator Engine Factory', () => {
       );
       expect(onUpdateChatMessage).not.toHaveBeenCalled();
 
-      // 2. Without brainEngine: triggers options and returns undefined
+      // 2. Without brainEngine: constructs unified ChatLogItem and returns message ID
       mockEngines.brainEngine = null as unknown as typeof mockEngines.brainEngine;
-      const fallbackRes = capturedToolsOptions.onAddChatMessage('user', 'User msg', {});
-      expect(fallbackRes).toBeUndefined();
-      expect(onAddChatMessage).toHaveBeenCalledWith('user', 'User msg', {});
+      const fallbackRes = capturedToolsOptions.onAddChatMessage('user', 'User msg', {
+        id: 'fallback_1'
+      });
+      expect(fallbackRes).toBe('fallback_1');
+      expect(onAddChatMessage).toHaveBeenCalledWith({
+        id: 'fallback_1',
+        role: 'user',
+        text: 'User msg'
+      });
 
       const fallbackUpdateRes = capturedToolsOptions.onUpdateChatMessage(
         'm_1',
         'Fallback update',
         true
       );
-      expect(fallbackUpdateRes).toBeUndefined();
-      expect(onUpdateChatMessage).toHaveBeenCalledWith('m_1', 'Fallback update', true);
+      expect(fallbackUpdateRes).toBe('m_1');
+      expect(onUpdateChatMessage).toHaveBeenCalledWith({
+        id: 'm_1',
+        role: 'assistant',
+        text: 'Fallback update',
+        streaming: true
+      });
     });
   });
 

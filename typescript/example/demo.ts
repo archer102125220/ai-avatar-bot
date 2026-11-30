@@ -985,7 +985,7 @@ async function bootstrapDemo(): Promise<void> {
         window.aiAvatarWidget?.skinEngine?.engineMode === '2d' ? '2d' : '3d';
       updateTelemetryEngine(activeMode);
     },
-    onSpeaking(text) {
+    onSpeakStart(text) {
       console.log('[avatar] speaking:', text);
       if (typeof text === 'string' && text !== '') {
         appendPlaygroundLog(`🔊 語音播報: ${text}`);

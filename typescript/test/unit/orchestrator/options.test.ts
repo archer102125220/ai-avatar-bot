@@ -86,7 +86,7 @@ describe('Orchestrator Options & Configuration', () => {
         getDefaultNeuralVoice(DEFAULT_GENDER)
       );
       expect(normalized.initialMinimal).toBe(false);
-      expect(normalized.isModelDropEnabled).toBe(false);
+      expect(normalized.enableModelDrop).toBe(false);
       expect(normalized.enableSkinModeToggle).toBe(true);
 
       const state = normalized.rootStore.getState();
@@ -96,6 +96,7 @@ describe('Orchestrator Options & Configuration', () => {
       expect(state.skinGender).toBeNull();
       expect(state.avatarMode).toBe(DEFAULT_AVATAR_MODE);
       expect(state.enableMemory).toBe(true);
+      expect(state.isolateModeHistory).toBe(false);
       expect(state.enableAiProvider).toBe(false);
       expect(state.preloadWebLLM).toBe(false);
       expect(state.autoFallbackWebLLM).toBe(true);
@@ -221,6 +222,9 @@ describe('Orchestrator Options & Configuration', () => {
       const normWithFactory = normalizeOptions({
         container,
         locale: 'en-US',
+        localeLabels: {
+          'fr-FR': { label: 'Français', shortLabel: 'FR' }
+        },
         customEngines: {
           i18n: customI18nFactory as unknown as CustomEnginesConfig['i18n']
         }
@@ -228,7 +232,10 @@ describe('Orchestrator Options & Configuration', () => {
 
       expect(customI18nFactory).toHaveBeenCalledWith({
         locale: 'en-US',
-        messages: undefined
+        messages: undefined,
+        localeLabels: {
+          'fr-FR': { label: 'Français', shortLabel: 'FR' }
+        }
       });
       expect(normWithFactory.i18nEngine.locale).toBe('en-US');
       expect(normWithFactory.i18nEngine.t('hello')).toBe('custom:hello');
@@ -324,8 +331,12 @@ describe('Orchestrator Options & Configuration', () => {
         container,
         preloadWebLLM: true,
         autoFallbackWebLLM: false,
+        isolateModeHistory: true,
         autoContinuePrompt: promptFn,
-        locale: 'en-US',
+        locale: 'fr-FR',
+        localeLabels: {
+          'fr-FR': { label: 'Français', shortLabel: 'FR' }
+        },
         enableModelDrop: true,
         enableSkinModeToggle: false,
         skinGender: 'male',
@@ -336,8 +347,14 @@ describe('Orchestrator Options & Configuration', () => {
       const state = norm.rootStore.getState();
       expect(state.preloadWebLLM).toBe(true);
       expect(state.autoFallbackWebLLM).toBe(false);
+      expect(state.isolateModeHistory).toBe(true);
       expect(state.autoContinuePrompt).toBe(promptFn);
-      expect(state.locale).toBe('en-US');
+      expect(state.locale).toBe('fr-FR');
+      expect(norm.i18nEngine.localeLabels['fr-FR']).toEqual({
+        label: 'Français',
+        shortLabel: 'FR'
+      });
+      expect(norm.enableModelDrop).toBe(true);
       expect(state.enableModelDrop).toBe(true);
       expect(state.enableSkinModeToggle).toBe(false);
       expect(state.skinGender).toBe('male');
