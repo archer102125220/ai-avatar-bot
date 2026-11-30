@@ -218,27 +218,59 @@ import {
   type UiEngineState 
 } from '@ai-avatar-bot/sdk/ui';
 
-// 8. Constants and Maps (also re-exports i18n constants such as DEFAULT_LOCALE and DEFAULT_I18N_MESSAGES)
+// 8. Constants and Maps (also re-exports constant-derived shared types and i18n constants such as DEFAULT_LOCALE and DEFAULT_I18N_MESSAGES)
 import { 
   GENDER_MAP, 
   AVATAR_MODE_MAP, 
   REASONING_MODE_MAP, 
   EMOTION_TARGET_MAP, 
   STATE_MAP,
+  DEFAULT_2D_MODEL_URL,
+  DEFAULT_LIVE2D_URL,
+  DEFAULT_3D_MODEL_URL,
+  DEFAULT_VRM_URL,
+  LLM_FINISH_REASON_MAP,
+  FINISH_REASON_MAP,
+  BRAIN_ENGINE_TYPE_MAP,
+  BRAIN_FALLBACK_TYPE_MAP,
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   LOCALE_LABELS,
   DEFAULT_I18N_MESSAGES
 } from '@ai-avatar-bot/sdk/constants';
 
-// 9. Type Definitions only
+// 9. Type Definitions only (Single Source of Truth SSOT for all shared types)
 import type { 
   AvatarBotOptions, 
   AiAvatarWidget, 
   ReasoningOptions, 
-  ToolDefinition 
+  ToolDefinition,
+  AvatarState,
+  AvatarMode,
+  EngineMode,
+  FitMode,
+  CompressionStrategy,
+  MemoryClearTarget,
+  LlmFinishReason,
+  BrainEngineType
 } from '@ai-avatar-bot/sdk/types';
 ```
+
+#### 💡 Shared Types Single Source of Truth (SSOT) & Domain-Friendly Constant Aliases
+
+1. **Shared Types SSOT & Re-export Architecture**:
+   - All cross-engine shared types and constant-derived union types (`AvatarState`, `EngineMode`, `FitMode`, `CompressionStrategy`, `MemoryClearTarget`, `LlmFinishReason`, `BrainEngineType`, etc.) are centrally defined in `@ai-avatar-bot/sdk/types` (`core/types.ts`) as the **Single Source of Truth (SSOT)**.
+   - `@ai-avatar-bot/sdk/constants` (`core/constants.ts`) **re-exports** these constant-derived companion types in a consolidated block at the top of the module, allowing developers importing constant maps from `/constants` to import their companion union types from the same entry point while maintaining 100% type identity (including `| (string & {})` autocomplete hints) and zero `export *` symbol collisions.
+
+2. **Domain-Friendly Constant Aliases (Static Constants vs. Runtime Controller Purity)**:
+   To provide intuitive ergonomics across **AI / LLM developers**, **2D Live2D / 3D VRM avatar developers**, and **full-stack integrators**, `@ai-avatar-bot/sdk/constants` intentionally retains **4 pairs of equivalent static constant aliases**. Following modern SDK instance purity principles, **runtime controller instances (`AiAvatarWidget` and `BrainEngine`) expose only the canonical primary names without duplicate alias getters**:
+
+| Canonical Constant Name | Domain-Friendly Static Alias | Target Domain & Design Rationale | Runtime Instances (`widget` / `brainEngine`) |
+| :--- | :--- | :--- | :--- |
+| `DEFAULT_2D_MODEL_URL` | `DEFAULT_LIVE2D_URL` | **2D Live2D Domain Symmetry**: Aligns with `getDefault2DModelUrl()`, while the alias maps 1:1 to the `live2dUrl` option. | Static export only |
+| `DEFAULT_3D_MODEL_URL` | `DEFAULT_VRM_URL` | **3D VRM Domain Symmetry**: Aligns with `getDefault3DModelUrl()`, while the alias maps 1:1 to the `vrmUrl` option. | Static export only |
+| `LLM_FINISH_REASON_MAP` | `FINISH_REASON_MAP` | **AI / LLM Standard**: Primary name scopes to `LLM_` at root; alias aligns with OpenAI / WebLLM `finish_reason` and `result.finishReason`. | Exposes `LLM_FINISH_REASON_MAP` only |
+| `BRAIN_ENGINE_TYPE_MAP` | `BRAIN_FALLBACK_TYPE_MAP` | **Brain Routing & Fallback**: Primary name aligns with `buildLLMMessages(q, engineType)`; alias fits `onBrainFallback(from, to)` handlers. | Exposes `BRAIN_ENGINE_TYPE_MAP` only |
 
 ---
 
@@ -568,7 +600,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `pointerLook` | `boolean` | `true` | Whether to enable 3D eye gaze tracking the pointer. |
 | `vrmUrl` | `string` | Built-in | URL to 3D VRM `.vrm` file. |
 | `enableModelDrop` | `boolean` | `false` | Allow drag-and-drop `.vrm` hot swapping (disabled by default). |
-| `enableEngineToggle` | `boolean` | `true` | Show 2D/3D toggle button when both models are available. |
+| `enableSkinModeToggle` | `boolean` | `true` | Show 2D/3D skin mode toggle button when both models are available. |
 | `gesture` | `SkinUnifiedGestureHandler` | `undefined` | Global unified gesture interceptor `(engine, gestureName, context) => Promise<void> \| void`, allowing custom gesture routing and safe delegation via `context.gesture2D` / `context.gesture3D`. |
 | `tapGestures` | `string[] \| Skin3DActionItem[]` | `['goodbye', 'bow', 'waiting']` (3D) | List of gestures picked randomly when the avatar is clicked/tapped. Available across 2D/3D, supporting objects like `{ action: 'waiting', pointerLook: false }`. |
 | `tapMotions` | `string[]` | `undefined` | 2D Live2D specific list of motion group names triggered randomly on tap. |
@@ -1515,7 +1547,7 @@ export interface AiAvatarWidget {
   maxAutoContinuations: number;
   autoContinueMode: AutoContinueMode;
   enableModelDrop: boolean;
-  enableEngineToggle: boolean;
+  enableSkinModeToggle: boolean;
   readonly reasoning?: ReasoningOptions;
   webLlmFallbackModel?: string | null | false;
   /** @deprecated Use webLlmFallbackModel instead */
@@ -1764,7 +1796,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
 - **Background**: The UI module (`core/ui`) was previously the only engine without its own `createBaseStore`, and both silent brain display text and UI button toasts routed through `speechEngine.spokenDisplayText`.
 - **Delivered Milestones & Next Steps**:
   - **UI Internal Purification & Reactive Store (Completed ✅)**:
-    - Converged multi-argument positional signatures (`updateVoiceStatus`, `updateMicState`, `updateBubble`, `initSkinModeChangeButton`) to pure Options objects, removed the dead `onTapTimer` property, and renamed `engineButtonEl` / `isEngineToggleEnabled` to `skinModeButtonEl` / `isSkinModeToggleEnabled`.
+    - Converged multi-argument positional signatures (`updateVoiceStatus`, `updateMicState`, `updateBubble`, `initSkinModeChangeButton`) to pure Options objects, removed the dead `onTapTimer` property, and renamed `engineButtonEl` / `isEngineToggleEnabled` to `skinModeButtonEl` / `enableSkinModeToggle`.
     - Created `createUiStore` (`createBaseStore<UiEngineState>`), implemented UI-owned 6-second `bubbleTimer` (`DEFAULT_BUBBLE_DISMISS_MS` in `core/constants.ts`) and `uiDom.toast()`, decoupled `events.ts` and `history.ts` from `speechEngine.spokenDisplayText`, and migrated to `playbackRate` and `consecutiveNoSpeechCount`.
     - Added the `@ai-avatar-bot/sdk/ui` subpath export, `CustomEnginesConfig.ui` custom engine replacement, and automatic default `#stage` creation in `initUi(container)`.
   - **Cross-Engine Dual-Track & Brain Encapsulation Convergence (Pending with TODO 1 & TODO 4 📋)**: Wire up subscription to Brain's visual `displayText` track, migrate `isMuted` / `continuousMode`, align `i18nEngine` parameter names and `langButtonEl` label SSOT, add 5 brain status i18n dictionary keys, and replace white-box brain memory access with `brainEngine.clearHistory()`.
@@ -1778,6 +1810,16 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Separated pure `BaseStore` data subscription (`i18nEngine.subscribe('locale')` aligned with the standard 2-argument `(newLocale, prevLocale)` contract) from the dedicated domain event `onLocaleChange(newLocale, labels, prevLocale)`; preserved both `t` and `translate` aliases.
     - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, and widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`.
   - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, eliminate `onLanguageChanged` triple-firing, and integrate `validateI18nEngine` into async `customEngines.i18n` verification.
+
+### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stage 1 Completed ✅ / Stages 2–6 Active 📋)
+- **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md).
+- **Background**: Following the completion of individual sub-engine audits, a comprehensive 6-stage checklist was established to audit and converge the orchestrator and shared foundation layers ahead of `v1.0.0`.
+- **Delivered Milestones & Next Steps**:
+  - **Stage 1: Shared Constants & Types Layer Convergence (Completed ✅)**:
+    - Centralized all constant-derived shared union types into `core/types.ts` as the Single Source of Truth (SSOT) and re-exported them in a consolidated block at the top of `core/constants.ts` (eliminating `export *` symbol collisions in `core/index.ts` and restoring `| (string & {})` autocomplete hints on `MemoryClearTarget`).
+    - Removed ambiguous `DEFAULT_MODEL_URL`, legacy shorthand `EMO_TARGET_MAP`, and `DEFAULT_REASONING_CONFIG`; added `DEFAULT_LIVE2D_URL` symmetric with `DEFAULT_VRM_URL`, and documented the 4 intentionally retained domain-friendly constant aliases (`DEFAULT_LIVE2D_URL`, `DEFAULT_VRM_URL`, `FINISH_REASON_MAP`, `BRAIN_FALLBACK_TYPE_MAP`) with `@remarks` JSDoc and a README reference table.
+    - Removed duplicate alias getters (`BRAIN_FALLBACK_TYPE_MAP`, `FINISH_REASON_MAP`) from runtime `AiAvatarWidget` and `BrainEngine` instances, and unified the 2D/3D skin mode toggle option from `DEFAULT_ENABLE_ENGINE_TOGGLE` / `enableEngineToggle` / `isSkinModeToggleEnabled` into `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` and `enableSkinModeToggle`.
+  - **Stages 2–6 (Scheduled for Subsequent Sessions 📋)**: Step-by-step alignment of top-level `AvatarBotOptions`, `AiAvatarWidget` and `rootStore` unidirectional data flow, orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
 
 ---
 

@@ -22,7 +22,7 @@
 
 | 階段 | 主題範圍 | 核心目標檔案 | 決策狀態 | 實作狀態 | 章節行號區間 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | 🔄 執行中（Step 1~3 已完成） | L34 – L55 |
+| **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | ✅ 已完成 | L34 – L55 |
 | **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`core/orchestrator/options.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L58 – L77 |
 | **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L80 – L96 |
 | **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L99 – L121 |
@@ -31,16 +31,16 @@
 
 ---
 
-## 🔍 階段一：共用常數與型別層（✅ 已拍板定案 — 本 Session 執行範圍）
+## 🔍 階段一：共用常數與型別層（✅ 已完成）
 
-- [ ] **1.1 同名型別單一來源收斂與 `@ai-avatar-bot/sdk/types` 補齊**
-  - **位置**：[core/types.ts#L56-L71](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/types.ts#L56-L71)、[core/constants.ts#L330-L1030](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L330-L1030)、[core/index.ts#L15-L31](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/index.ts#L15-L31)
-  - **已拍板決策**：全專案 231 個導出型別中唯一重名的 `EngineMode`、`FitMode`、`AutoContinueMode`、`ChatRole` 語意完全相同無需拆分；連同 `constants.ts` 內 15 個衍生型別（`AvatarState`、`CompressionStrategy`、`AiProviderStatus`、`ToolRoutingMode` 等）統一由 `core/types.ts` 定義、`core/constants.ts` 從 `./types` 匯入並重新導出；修正 `MemoryClearTarget` 為 `| (string & {})` 保留自動完成；移除 `core/index.ts` 手寫壓制衝突的重複 `export type`。
-- [ ] **1.2 模型預設路徑常數與頂層參數（`live2dUrl` / `vrmUrl`）對齊**
-  - **位置**：[core/constants.ts#L718-L766](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L718-L766)
+- [x] **1.1 同名型別單一來源收斂與 `@ai-avatar-bot/sdk/types` 補齊**
+  - **位置**：[core/types.ts#L56-L71](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/types.ts#L56-L71)、[core/constants.ts#L27-L58](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L27-L58)、[core/index.ts#L3-L7](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/index.ts#L3-L7)
+  - **已拍板決策**：全專案 231 個導出型別中唯一重名的 `EngineMode`、`FitMode`、`AutoContinueMode`、`ChatRole` 語意完全相同無需拆分；連同 `constants.ts` 內 15 個衍生型別（`AvatarState`、`CompressionStrategy`、`AiProviderStatus`、`ToolRoutingMode` 等）統一由 `core/types.ts` 定義、`core/constants.ts` 於檔案頂部自 `./types` 集中二次導出並附上架構註解；修正 `MemoryClearTarget` 為 `| (string & {})` 保留自動完成；移除 `core/index.ts` 手寫壓制衝突的重複 `export type`。
+- [x] **1.2 模型預設路徑常數與頂層參數（`live2dUrl` / `vrmUrl`）對齊**
+  - **位置**：[core/constants.ts#L738-L795](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L738-L795)
   - **已拍板決策**：移除跨領域易與 LLM Model 混淆的 `DEFAULT_MODEL_URL`；保留 `DEFAULT_VRM_URL`（對齊 `vrmUrl`）並新增對稱的 `DEFAULT_LIVE2D_URL = DEFAULT_2D_MODEL_URL`（對齊 `live2dUrl`），同時保留 `DEFAULT_2D_MODEL_URL` / `DEFAULT_3D_MODEL_URL` 家族。
-- [ ] **1.3 常數別名與執行期實例重複 Getter 清理（「靜態領域別名保留 vs 執行期實例單一純淨」規範）**
-  - **位置**：[core/constants.ts#L264-L1083](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L264-L1083)、[orchestrator/types.ts#L583-L586](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L583-L586)、[orchestrator/widget.ts#L100-L111](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L100-L111)、[brain/types.ts#L942-L944](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts#L942-L944)、[brain/index.ts#L382-L389](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts#L382-L389)
+- [x] **1.3 常數別名與執行期實例重複 Getter 清理（「靜態領域別名保留 vs 執行期實例單一純淨」規範）**
+  - **位置**：[core/constants.ts#L283-L1083](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L283-L1083)、[orchestrator/types.ts#L581-L586](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L581-L586)、[orchestrator/widget.ts#L94-L105](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L94-L105)、[brain/types.ts#L940-L944](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts#L940-L944)、[brain/index.ts#L377-L384](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts#L377-L384)
   - **已拍板決策**：
     1. `constants.ts` 移除 `DEFAULT_REASONING_CONFIG`（全套件統一用 `*Options`）與 `EMO_TARGET_MAP`（統一用 `EMOTION_TARGET_MAP`）。
     2. `constants.ts` 靜態匯出層**刻意保留 4 組跨領域直覺對稱別名**，並於 `constants.ts` JSDoc 及 `README.md` / `README_ZH.md` 明確標註對照表與設計脈絡：
@@ -49,7 +49,7 @@
        - `FINISH_REASON_MAP` ⇄ `LLM_FINISH_REASON_MAP`（對齊 OpenAI/LLM 標準 `finish_reason` / `result.finishReason`）
        - `BRAIN_FALLBACK_TYPE_MAP` ⇄ `BRAIN_ENGINE_TYPE_MAP`（對齊 `onBrainFallback` 回呼攔截情境）
     3. 執行期實例（`AiAvatarWidget` 與 `BrainEngine`）移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`），實例層僅留唯一主名稱。
-- [ ] **1.4 2D/3D 外觀模式切換開關正名與單一名稱收斂（方案 B + 徹底統一為 `enableSkinModeToggle`）**
+- [x] **1.4 2D/3D 外觀模式切換開關正名與單一名稱收斂（方案 B + 徹底統一為 `enableSkinModeToggle`）**
   - **位置**：[core/constants.ts#L789](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L789)、[orchestrator/types.ts#L286](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L286)（及 L626, L741）、[orchestrator/options.ts#L58](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L58)（及 L86, L168, L253, L293）、[orchestrator/index.ts#L53](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L53)、[orchestrator/widget.ts#L582-L598](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L582-L598)、[orchestrator/engine-factory.ts#L1452-L1461](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1452-L1461)、[core/ui/types.ts#L109](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L109)、[core/ui/utils.ts#L92](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/utils.ts#L92)
   - **已拍板決策**：採用方案 B 並徹底收斂為單一名稱 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與 `enableSkinModeToggle`（連同 `NormalizedOptionsResult` 與 `SkinModeToggleOptions` 的 `isSkinModeToggleEnabled` 一併統一為 `enableSkinModeToggle`，消除同一布林開關出現兩種命名格式的混亂）。
 

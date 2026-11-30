@@ -220,27 +220,59 @@ import {
   type UiEngineState 
 } from '@ai-avatar-bot/sdk/ui';
 
-// 8. 僅引入常數與對應表 (亦二次導出 DEFAULT_LOCALE、DEFAULT_I18N_MESSAGES 等 i18n 常數)
+// 8. 僅引入常數與對應表 (亦二次導出常數衍生共用型別與 DEFAULT_LOCALE、DEFAULT_I18N_MESSAGES 等 i18n 常數)
 import { 
   GENDER_MAP, 
   AVATAR_MODE_MAP, 
   REASONING_MODE_MAP, 
   EMOTION_TARGET_MAP, 
   STATE_MAP,
+  DEFAULT_2D_MODEL_URL,
+  DEFAULT_LIVE2D_URL,
+  DEFAULT_3D_MODEL_URL,
+  DEFAULT_VRM_URL,
+  LLM_FINISH_REASON_MAP,
+  FINISH_REASON_MAP,
+  BRAIN_ENGINE_TYPE_MAP,
+  BRAIN_FALLBACK_TYPE_MAP,
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   LOCALE_LABELS,
   DEFAULT_I18N_MESSAGES
 } from '@ai-avatar-bot/sdk/constants';
 
-// 9. 僅引入型別定義
+// 9. 僅引入型別定義 (全套件共用型別單一真實來源 SSOT)
 import type { 
   AvatarBotOptions, 
   AiAvatarWidget, 
   ReasoningOptions, 
-  ToolDefinition 
+  ToolDefinition,
+  AvatarState,
+  AvatarMode,
+  EngineMode,
+  FitMode,
+  CompressionStrategy,
+  MemoryClearTarget,
+  LlmFinishReason,
+  BrainEngineType
 } from '@ai-avatar-bot/sdk/types';
 ```
+
+#### 💡 共用型別單一真實來源（SSOT）與跨領域常數別名設計說明
+
+1. **共用型別 SSOT 與二次導出架構**：
+   - 所有跨引擎共用型別與常數衍生聯合型別（如 `AvatarState`、`EngineMode`、`FitMode`、`CompressionStrategy`、`MemoryClearTarget`、`LlmFinishReason`、`BrainEngineType` 等）均集中定義於 `@ai-avatar-bot/sdk/types`（`core/types.ts`）作為**唯一真實來源（SSOT）**。
+   - `@ai-avatar-bot/sdk/constants`（`core/constants.ts`）於檔案頂部自 `./types` **集中二次導出（Re-export）** 常數衍生型別，讓從 `/constants` 引入常數映射表的開發者可順手於同一路徑取得對應型別，同時保證與 `/types` 型別 100% 一致（均保留 `| (string & {})` 自動完成擴充提示）且零匯出衝突。
+
+2. **常數領域友善別名對照表（靜態常數層保留 vs 執行期實例單一純淨原則）**：
+   為兼顧 **「AI / LLM 領域」、「2D Live2D / 3D VRM 虛擬人像領域」與「跨領域全端整合」** 開發者的命名直覺，`@ai-avatar-bot/sdk/constants` 靜態常數層刻意保留了 **4 組完全等價的領域友善別名**；同時遵循近代套件實例純淨原則，**執行期控制器實例（`AiAvatarWidget`、`BrainEngine`）上僅掛載唯一主名稱，不重複掛載別名 Getter**：
+
+| 靜態常數主名稱 (Canonical Name) | 領域友善靜態別名 (Domain Alias) | 適用開發者領域與保留設計原因 | 執行期實例 (`widget` / `brainEngine`) |
+| :--- | :--- | :--- | :--- |
+| `DEFAULT_2D_MODEL_URL` | `DEFAULT_LIVE2D_URL` | **2D Live2D 領域對稱**：與 `getDefault2DModelUrl()` 家族一致，別名則 1:1 對齊頂層設定參數 `live2dUrl`。 | 僅靜態常數導出 |
+| `DEFAULT_3D_MODEL_URL` | `DEFAULT_VRM_URL` | **3D VRM 領域對稱**：與 `getDefault3DModelUrl()` 家族一致，別名則 1:1 對齊頂層設定參數 `vrmUrl`。 | 僅靜態常數導出 |
+| `LLM_FINISH_REASON_MAP` | `FINISH_REASON_MAP` | **AI / LLM 領域標準**：主名於多引擎頂層標明 `LLM_` 命名空間；別名對齊 OpenAI / WebLLM 標準 `finish_reason` 與 `result.finishReason`。 | 實例僅保留 `LLM_FINISH_REASON_MAP` |
+| `BRAIN_ENGINE_TYPE_MAP` | `BRAIN_FALLBACK_TYPE_MAP` | **大腦路由與降級情境**：主名對齊 `buildLLMMessages(q, engineType)`；別名貼合 `onBrainFallback(from, to)` 降級攔截語意。 | 實例僅保留 `BRAIN_ENGINE_TYPE_MAP` |
 
 ---
 
@@ -570,7 +602,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `pointerLook` | `boolean` | `true` | 是否啟用 3D 眼神注視隨滑鼠游標追蹤。 |
 | `vrmUrl` | `string` | 內建預設 | 3D VRM `.vrm` 模型檔案路徑或 URL。 |
 | `enableModelDrop` | `boolean` | `false` | 是否允許拖曳 `.vrm` 檔案換裝（基於安全考量預設關閉）。 |
-| `enableEngineToggle` | `boolean` | `true` | 當同時具備 2D 與 3D 模型時是否顯示切換按鈕。 |
+| `enableSkinModeToggle` | `boolean` | `true` | 當同時具備 2D 與 3D 模型時是否顯示 2D/3D 外觀模式切換按鈕。 |
 | `gesture` | `SkinUnifiedGestureHandler` | `undefined` | 全域統一動作攔截器 `(engine, gestureName, context) => Promise<void> \| void`，可自訂動作邏輯或委派至 `context.gesture2D` / `context.gesture3D`。 |
 | `tapGestures` | `string[] \| Skin3DActionItem[]` | `['goodbye', 'bow', 'waiting']` (3D) | 點擊虛擬人時隨機播放的動作清單。3D 與 2D 皆可作為點擊動作來源，亦支援物件設定如 `{ action: 'waiting', pointerLook: false }`。 |
 | `tapMotions` | `string[]` | `undefined` | Live2D 2D 專屬的隨機點擊動作群組名稱陣列。 |
@@ -1517,7 +1549,7 @@ export interface AiAvatarWidget {
   maxAutoContinuations: number;
   autoContinueMode: AutoContinueMode;
   enableModelDrop: boolean;
-  enableEngineToggle: boolean;
+  enableSkinModeToggle: boolean;
   readonly reasoning?: ReasoningOptions;
   webLlmFallbackModel?: string | null | false;
   /** @deprecated 請改用 webLlmFallbackModel */
@@ -1766,7 +1798,7 @@ yarn test:smoke
 - **背景**：UI 介面模組（`core/ui`）過去為全專案唯一缺乏專屬 `createBaseStore` 的模組；且過去大腦不發聲文字與 UI 按鈕視覺 Toast 皆繞道借用 `speechEngine.spokenDisplayText`。
 - **階段成果與規劃**：
   - **UI 內部純淨化與 Store 化（已完成 ✅）**：
-    - 將多位置參數之 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 全面收斂為純淨 Options 物件簽名（移除舊多載），刪除 `onTapTimer` 死屬性，並將 `engineButtonEl` / `isEngineToggleEnabled` 正名為 `skinModeButtonEl` / `isSkinModeToggleEnabled`。
+    - 將多位置參數之 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 全面收斂為純淨 Options 物件簽名（移除舊多載），刪除 `onTapTimer` 死屬性，並將 `engineButtonEl` / `isEngineToggleEnabled` 正名為 `skinModeButtonEl` / `enableSkinModeToggle`。
     - 建立 `createUiStore`（`createBaseStore<UiEngineState>`），實作 UI 自主 6 秒 `bubbleTimer`（`DEFAULT_BUBBLE_DISMISS_MS` 集中於 `core/constants.ts`）與 `uiDom.toast()`，`events.ts` 與 `history.ts` 徹底脫離 `speechEngine.spokenDisplayText`，並遷移至 `playbackRate` 與 `consecutiveNoSpeechCount`。
     - 補齊 `@ai-avatar-bot/sdk/ui` 獨立子路徑匯出、`CustomEnginesConfig.ui` 整顆引擎取代支援與 `initUi(container)` 自動建立預設 `#stage`。
   - **跨引擎雙軌與大腦封裝收網（待與 TODO 1 & TODO 4 一併執行 📋）**：接上大腦視覺軌 `displayText` 訂閱、遷移 `isMuted` / `continuousMode`、對齊 `i18nEngine` 參數名與 `langButtonEl` 顯示文字單一來源、補齊 5 處大腦狀態 i18n 字典，並改由大腦公開方法 `clearHistory()` 與狀態門面取代白箱存取。
@@ -1780,6 +1812,16 @@ yarn test:smoke
     - 拆分純 `BaseStore` 資料訂閱（`i18nEngine.subscribe('locale')` 對齊標準 2 參數 `(newLocale, prevLocale)`）與專屬領域事件 `onLocaleChange(newLocale, labels, prevLocale)`；保留 `t` 與 `translate` 雙方法。
     - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，並將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`。
   - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除 `onLanguageChanged` 三重觸發與接入 `customEngines.i18n` 非同步驗證。
+
+### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一已完成 ✅ / 階段二～六推進中 📋）
+- **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)。
+- **背景**：各子引擎本體重構完畢後，針對協調器與引擎外共用層進行全面盤點，分為六個階段逐步討論與收斂。
+- **階段成果與規劃**：
+  - **階段一：共用常數與型別層收斂（已完成 ✅）**：
+    - 將所有常數衍生共用型別統一收斂至 `core/types.ts` 作為唯一真實來源（SSOT），並於 `core/constants.ts` 頂部集中二次導出（消除 `core/index.ts` 的 `export *` 同名衝突，並補齊 `MemoryClearTarget` 的 `| (string & {})` 彈性提示）。
+    - 移除語意模糊的 `DEFAULT_MODEL_URL`、舊縮寫 `EMO_TARGET_MAP` 與 `DEFAULT_REASONING_CONFIG`；補齊與 `DEFAULT_VRM_URL` 對稱的 `DEFAULT_LIVE2D_URL`，並為 4 組跨領域友善常數別名（`DEFAULT_LIVE2D_URL`、`DEFAULT_VRM_URL`、`FINISH_REASON_MAP`、`BRAIN_FALLBACK_TYPE_MAP`）建立完整 JSDoc `@remarks` 與 README 對照表。
+    - 自 `AiAvatarWidget` 與 `BrainEngine` 執行期實例移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`），並將 2D/3D 外觀模式切換開關由 `DEFAULT_ENABLE_ENGINE_TOGGLE` / `enableEngineToggle` / `isSkinModeToggleEnabled` 全面統一為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與 `enableSkinModeToggle`。
+  - **階段二～階段六（待後續 Session 逐步推進 📋）**：依序處理頂層初始化參數 `AvatarBotOptions`、控制器實例 `AiAvatarWidget` 與 `rootStore` 單向資料流、協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
 
 ---
 
