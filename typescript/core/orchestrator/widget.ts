@@ -14,7 +14,7 @@ import {
   DEFAULT_MAX_AUTO_CONTINUATIONS,
   DEFAULT_AUTO_CONTINUE_MODE,
   DEFAULT_ENABLE_MODEL_DROP,
-  DEFAULT_ENABLE_ENGINE_TOGGLE,
+  DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   AI_PROVIDER_STATUS_MAP,
   AI_PROVIDER_PING_STRATEGY_MAP
 } from '@/core/constants';
@@ -579,19 +579,20 @@ export function createAvatarWidget({
       }
     },
 
-    get enableEngineToggle(): boolean {
+    get enableSkinModeToggle(): boolean {
       return (
-        rootStore.getState().enableEngineToggle ?? DEFAULT_ENABLE_ENGINE_TOGGLE
+        rootStore.getState().enableSkinModeToggle ??
+        DEFAULT_ENABLE_SKIN_MODE_TOGGLE
       );
     },
-    set enableEngineToggle(newEnableEngineToggle: boolean) {
-      if (typeof newEnableEngineToggle === 'boolean') {
-        rootStore.setState({ enableEngineToggle: newEnableEngineToggle });
+    set enableSkinModeToggle(newEnableSkinModeToggle: boolean) {
+      if (typeof newEnableSkinModeToggle === 'boolean') {
+        rootStore.setState({ enableSkinModeToggle: newEnableSkinModeToggle });
         const { skinEngine } = getEngines();
         initSkinModeChangeButton(aiAvatarWidget, {
           has2D: skinEngine?.has2D === true,
           has3D: skinEngine?.has3D === true,
-          isSkinModeToggleEnabled: newEnableEngineToggle
+          isSkinModeToggleEnabled: newEnableSkinModeToggle
         });
       }
     },

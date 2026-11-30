@@ -8,7 +8,7 @@ import {
   DEFAULT_GENDER,
   getDefaultNeuralVoice,
   DEFAULT_ENABLE_MODEL_DROP,
-  DEFAULT_ENABLE_ENGINE_TOGGLE,
+  DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   DEFAULT_ENABLE_AUTO_CONTINUE,
   DEFAULT_MAX_AUTO_CONTINUATIONS,
   AUTO_CONTINUE_MODE_MAP,
@@ -55,7 +55,7 @@ export interface NormalizedOptionsResult {
   i18nEngine: I18nEngine;
   initialMinimal: boolean;
   isModelDropEnabled: boolean;
-  isEngineToggleEnabled: boolean;
+  isSkinModeToggleEnabled: boolean;
   safeGender: string;
   safeNeuralVoice: string;
   targetAvatarMode: string;
@@ -83,7 +83,7 @@ export function normalizeOptions(
     modes = null,
     enableModelDrop = DEFAULT_ENABLE_MODEL_DROP,
     allowModelDrop,
-    enableEngineToggle = DEFAULT_ENABLE_ENGINE_TOGGLE,
+    enableSkinModeToggle = DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
     isMinimal = false,
     isIframe = false,
     locale = 'zh-TW',
@@ -164,10 +164,10 @@ export function normalizeOptions(
         ? enableModelDrop
         : DEFAULT_ENABLE_MODEL_DROP;
 
-  const isEngineToggleEnabled =
-    typeof enableEngineToggle === 'boolean'
-      ? enableEngineToggle
-      : DEFAULT_ENABLE_ENGINE_TOGGLE;
+  const isSkinModeToggleEnabled =
+    typeof enableSkinModeToggle === 'boolean'
+      ? enableSkinModeToggle
+      : DEFAULT_ENABLE_SKIN_MODE_TOGGLE;
 
   const safeReasoning: ReasoningOptions & {
     mode: ReasoningMode;
@@ -250,7 +250,7 @@ export function normalizeOptions(
           ? locale
           : 'zh-TW',
     enableModelDrop: isModelDropEnabled,
-    enableEngineToggle: isEngineToggleEnabled,
+    enableSkinModeToggle: isSkinModeToggleEnabled,
     reasoning: safeReasoning,
     aiProviderStatus: DEFAULT_AI_PROVIDER_STATUS,
     aiProviderError: null,
@@ -290,7 +290,7 @@ export function normalizeOptions(
     i18nEngine,
     initialMinimal,
     isModelDropEnabled,
-    isEngineToggleEnabled,
+    isSkinModeToggleEnabled,
     safeGender,
     safeNeuralVoice,
     targetAvatarMode

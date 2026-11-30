@@ -282,8 +282,8 @@ export interface AvatarBotOptions {
   enableModelDrop?: boolean;
   /** Alias for enableModelDrop. */
   allowModelDrop?: boolean;
-  /** Whether to display 2D/3D toggle button when both models are available. */
-  enableEngineToggle?: boolean;
+  /** Whether to display 2D/3D skin mode toggle button when both models are available. */
+  enableSkinModeToggle?: boolean;
   /** Global unified gesture handler interceptor. */
   gesture?: SkinUnifiedGestureHandler;
   /** Whether to start in minimal UI mode. */
@@ -623,7 +623,7 @@ export interface AiAvatarWidget {
   /** Resets companion fallback phrase counter to 0. */
   resetCompanionFallback(): void;
   enableModelDrop: boolean;
-  enableEngineToggle: boolean;
+  enableSkinModeToggle: boolean;
   /** Mounted root HTML container. */
   readonly container: HTMLElement;
   /** Root reactive store instance for the AI Avatar Bot. */
@@ -738,7 +738,7 @@ export interface AvatarBotStoreState {
   modes: Record<string, CustomModeConfig>;
   locale: string;
   enableModelDrop: boolean;
-  enableEngineToggle: boolean;
+  enableSkinModeToggle: boolean;
   /** @experimental AI reasoning output is currently an experimental feature. */
   reasoning?: ReasoningOptions;
   suggestedQuestions?: LocalizableOrResolver<string[]>;

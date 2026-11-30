@@ -79,7 +79,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       autoContinuePrompt: null,
       locale: 'zh-TW',
       enableModelDrop: false,
-      enableEngineToggle: true,
+      enableSkinModeToggle: true,
       modes: { customMode: {} },
       suggestedQuestions: ['Q1'],
       companionSuggestedQuestions: ['CQ1'],
@@ -397,9 +397,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(widget.enableModelDrop).toBe(true);
     expect(mockUpdateModelDropListeners).toHaveBeenCalledWith(true);
 
-    // enableEngineToggle
-    widget.enableEngineToggle = false;
-    expect(widget.enableEngineToggle).toBe(false);
+    // enableSkinModeToggle
+    widget.enableSkinModeToggle = false;
+    expect(widget.enableSkinModeToggle).toBe(false);
   });
 
   it('should handle all suggestion getters and setters and batch setSuggestedQuestions', () => {
@@ -473,9 +473,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     widget.hiddenMinimalEl();
     expect(mockUiDom.minimalEl.style.display).toBe('none');
 
-    // enableEngineToggle
-    widget.enableEngineToggle = false;
-    expect(rootStore.getState().enableEngineToggle).toBe(false);
+    // enableSkinModeToggle
+    widget.enableSkinModeToggle = false;
+    expect(rootStore.getState().enableSkinModeToggle).toBe(false);
 
     // Test gender setters with valid and invalid values
     widget.gender = 'invalid_gender';

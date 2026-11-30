@@ -784,9 +784,9 @@ export const DEFAULT_VRM_URL: string = DEFAULT_3D_MODEL_URL;
 export const DEFAULT_ENABLE_MODEL_DROP = false;
 
 /**
- * Default flag indicating whether the 2D/3D engine switch button is displayed when both models exist.
+ * Default flag indicating whether the 2D/3D skin mode switch button is displayed when both models exist.
  */
-export const DEFAULT_ENABLE_ENGINE_TOGGLE = true;
+export const DEFAULT_ENABLE_SKIN_MODE_TOGGLE = true;
 
 /**
  * Default auto-dismiss duration for dialogue bubble and toast notifications (in milliseconds).

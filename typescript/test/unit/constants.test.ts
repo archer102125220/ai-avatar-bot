@@ -40,6 +40,7 @@ import {
   DEFAULT_MALE_3D_MODEL_URL,
   DEFAULT_3D_MODEL_URL,
   DEFAULT_VRM_URL,
+  DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   DEFAULT_FEMALE_NEURAL_VOICE,
   DEFAULT_MALE_NEURAL_VOICE,
   DEFAULT_NEURAL_VOICE,
@@ -236,6 +237,7 @@ describe('Unit Test: core/constants.js (TypeScript)', () => {
       expect(getDefault3DModelUrl('male')).toBe(DEFAULT_MALE_3D_MODEL_URL);
       expect(getDefault3DModelUrl()).toBe(DEFAULT_3D_MODEL_URL);
       expect(DEFAULT_VRM_URL).toBe(DEFAULT_3D_MODEL_URL);
+      expect(DEFAULT_ENABLE_SKIN_MODE_TOGGLE).toBe(true);
     });
 
     it('getDefaultModelUrl should return URL based on gender and engineMode', () => {

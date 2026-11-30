@@ -87,7 +87,7 @@ describe('Orchestrator Options & Configuration', () => {
       );
       expect(normalized.initialMinimal).toBe(false);
       expect(normalized.isModelDropEnabled).toBe(false);
-      expect(normalized.isEngineToggleEnabled).toBe(true);
+      expect(normalized.isSkinModeToggleEnabled).toBe(true);
 
       const state = normalized.rootStore.getState();
       expect(state.gender).toBe(DEFAULT_GENDER);
@@ -325,7 +325,7 @@ describe('Orchestrator Options & Configuration', () => {
         autoContinuePrompt: promptFn,
         locale: 'en-US',
         enableModelDrop: true,
-        enableEngineToggle: false,
+        enableSkinModeToggle: false,
         skinGender: 'male',
         brainGender: 'female',
         speechGender: 'male'
@@ -337,7 +337,7 @@ describe('Orchestrator Options & Configuration', () => {
       expect(state.autoContinuePrompt).toBe(promptFn);
       expect(state.locale).toBe('en-US');
       expect(state.enableModelDrop).toBe(true);
-      expect(state.enableEngineToggle).toBe(false);
+      expect(state.enableSkinModeToggle).toBe(false);
       expect(state.skinGender).toBe('male');
       expect(state.brainGender).toBe('female');
       expect(state.speechGender).toBe('male');
