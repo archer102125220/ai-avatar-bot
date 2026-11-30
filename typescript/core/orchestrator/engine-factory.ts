@@ -19,6 +19,7 @@ import type { I18nEngine } from '@/core/i18n';
 import type {
   BrainEngine,
   BrainCompressionOptions,
+  ChatLogItem,
   UpdateChatMessageOptions
 } from '@/core/brain';
 import type { SpeechEngine, SpeechEngineOptions } from '@/core/speech';
@@ -68,9 +69,7 @@ export async function setupBrainEngine({
 }: SetupBrainParams): Promise<BrainEngine | null> {
   const {
     webLlmModel,
-    llmModel,
     webLlmFallbackModel,
-    llmFallbackModel,
     enableOomFallback = options.enableOomFallback,
     llmMaxTokens,
     maxHistoryTurns,
@@ -109,18 +108,12 @@ export async function setupBrainEngine({
   } = options;
 
   const resolvedWebLlmModel =
-    (typeof webLlmModel === 'string' && webLlmModel !== ''
+    typeof webLlmModel === 'string' && webLlmModel !== ''
       ? webLlmModel
-      : undefined) ||
-    (typeof llmModel === 'string' && llmModel !== '' ? llmModel : undefined) ||
-    DEFAULT_LLM_MODEL;
+      : DEFAULT_LLM_MODEL;
 
   const resolvedWebLlmFallbackModel =
-    webLlmFallbackModel !== undefined
-      ? webLlmFallbackModel
-      : llmFallbackModel !== undefined
-        ? llmFallbackModel
-        : undefined;
+    webLlmFallbackModel !== undefined ? webLlmFallbackModel : undefined;
 
   const resolvedLlmMaxTokens =
     typeof llmMaxTokens === 'number' &&
@@ -163,6 +156,7 @@ export async function setupBrainEngine({
     autoContinuePrompt: rootStore.getState().autoContinuePrompt,
     avatarMode: rootStore.getState().avatarMode,
     enableMemory: rootStore.getState().enableMemory,
+    isolateModeHistory: rootStore.getState().isolateModeHistory,
     enableAiProvider: rootStore.getState().enableAiProvider,
     onBrainFallback:
       options.onBrainFallback ||
@@ -601,24 +595,6 @@ export async function setupBrainEngine({
       if (uiDom?.historyPanelEl?.getAttribute('css-is-open') === 'true') {
         renderHistory(widget);
       }
-      const rawCallback = options.onAddChatMessage;
-      if (
-        typeof rawCallback === 'function' &&
-        rawCallback.length > 1 &&
-        typeof chatMessageItem === 'object' &&
-        chatMessageItem !== null
-      ) {
-        const item = chatMessageItem as { role?: string; text?: string };
-        return callOptionEvent(
-          options,
-          widget,
-          'onAddChatMessage',
-          item.role,
-          item.text,
-          chatMessageItem,
-          ...args
-        );
-      }
       return callOptionEvent(
         options,
         widget,
@@ -631,24 +607,6 @@ export async function setupBrainEngine({
       const uiDom = getUiDom();
       if (uiDom?.historyPanelEl?.getAttribute('css-is-open') === 'true') {
         renderHistory(widget);
-      }
-      const rawCallback = options.onUpdateChatMessage;
-      if (
-        typeof rawCallback === 'function' &&
-        rawCallback.length > 1 &&
-        typeof chatMessageItem === 'object' &&
-        chatMessageItem !== null
-      ) {
-        const item = chatMessageItem as { id?: string; text?: string };
-        return callOptionEvent(
-          options,
-          widget,
-          'onUpdateChatMessage',
-          item.id,
-          item.text,
-          chatMessageItem,
-          ...args
-        );
       }
       return callOptionEvent(
         options,
@@ -850,13 +808,13 @@ export async function setupSpeechEngine({
       }
       callOptionEvent(options, widget, 'onSpokenDisplayTextTimeout');
     },
-    onMicStateChanged(isListening: boolean, convoOn: boolean) {
+    onMicStateChange(isListening: boolean, continuousMode: boolean) {
       const uiDom = getUiDom();
       if (typeof uiDom?.updateMicState === 'function') {
         const currentAvatarMode = rootStore.getState().avatarMode || avatarMode;
         uiDom.updateMicState({
           isListening,
-          continuousMode: convoOn,
+          continuousMode,
           avatarMode: currentAvatarMode as AvatarMode,
           i18n: i18nEngine
         });
@@ -864,13 +822,13 @@ export async function setupSpeechEngine({
       callOptionEvent(
         options,
         widget,
-        'onMicStateChanged',
+        'onMicStateChange',
         isListening,
-        convoOn
+        continuousMode
       );
     },
-    onVoiceStatusChanged(
-      convoOn: boolean,
+    onVoiceStatusChange(
+      continuousMode: boolean,
       text?: string,
       state?: string,
       level?: number
@@ -878,7 +836,7 @@ export async function setupSpeechEngine({
       const uiDom = getUiDom();
       if (typeof uiDom?.updateVoiceStatus === 'function') {
         uiDom.updateVoiceStatus({
-          continuousMode: convoOn,
+          continuousMode,
           text,
           state,
           level,
@@ -888,8 +846,8 @@ export async function setupSpeechEngine({
       callOptionEvent(
         options,
         widget,
-        'onVoiceStatusChanged',
-        convoOn,
+        'onVoiceStatusChange',
+        continuousMode,
         text,
         state,
         level
@@ -907,7 +865,7 @@ export async function setupSpeechEngine({
     onSpeechWait: (speechSequenceId?: string | number) => {
       streamPipeline.onSpeechWait(speechSequenceId);
     },
-    onLanguageChanged(
+    onLanguageChange(
       locale: string,
       localeLabel: string,
       shortLabel?: string
@@ -922,16 +880,16 @@ export async function setupSpeechEngine({
       callOptionEvent(
         options,
         widget,
-        'onLanguageChanged',
+        'onLocaleChange',
         locale,
         localeLabel,
         shortLabel
       );
     },
-    onSpeaking: (text: string) => {
-      callOptionEvent(options, widget, 'onSpeaking', text);
+    onSpeakStart: (text: string) => {
+      callOptionEvent(options, widget, 'onSpeakStart', text);
     },
-    onSpeakingEnd: () => {
+    onSpeakEnd: () => {
       const { skinEngine } = getEngines();
       if (
         typeof skinEngine === 'object' &&
@@ -940,7 +898,7 @@ export async function setupSpeechEngine({
       ) {
         skinEngine.setEmotion('neutral');
       }
-      callOptionEvent(options, widget, 'onSpeakingEnd');
+      callOptionEvent(options, widget, 'onSpeakEnd');
     }
   };
 
@@ -1139,16 +1097,27 @@ export function setupToolsEngine({
           >[2]
         );
       }
+      const safeOptions =
+        typeof messageOptions === 'object' && messageOptions !== null
+          ? (messageOptions as Record<string, unknown>)
+          : {};
+      const fallbackItem: ChatLogItem = {
+        ...safeOptions,
+        id:
+          typeof safeOptions.id === 'string' && safeOptions.id !== ''
+            ? safeOptions.id
+            : `tool-${Date.now()}`,
+        role: role === 'user' ? 'user' : 'assistant',
+        text
+      };
       callOptionEvent(
         options,
         widget,
         'onAddChatMessage',
-        role,
-        text,
-        messageOptions,
+        fallbackItem,
         ...args
       );
-      return undefined;
+      return fallbackItem.id;
     },
     onUpdateChatMessage(
       messageId: string,
@@ -1166,16 +1135,26 @@ export function setupToolsEngine({
               : updateOptions;
         return brainEngine.updateChatMessage(messageId, text, resolvedOptions);
       }
+      const safeUpdateOptions =
+        typeof updateOptions === 'object' && updateOptions !== null
+          ? updateOptions
+          : typeof updateOptions === 'boolean'
+            ? { streaming: updateOptions }
+            : {};
+      const fallbackItem: ChatLogItem = {
+        ...safeUpdateOptions,
+        id: messageId,
+        role: 'assistant',
+        text
+      };
       callOptionEvent(
         options,
         widget,
         'onUpdateChatMessage',
-        messageId,
-        text,
-        updateOptions,
+        fallbackItem,
         ...args
       );
-      return undefined;
+      return messageId;
     },
     onSetHistoryOpen(isOpen: boolean, ...args: unknown[]) {
       const uiDom = getUiDom();

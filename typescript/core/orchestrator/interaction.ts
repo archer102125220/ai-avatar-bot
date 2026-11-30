@@ -37,8 +37,9 @@ export function createTapAvatarHandler({
 
   return function onTapAvatar(): void {
     const { brainEngine, speechEngine, skinEngine } = getEngines();
+    const resolvedWidget = resolveWidget();
 
-    callOptionEvent(options, resolveWidget(), 'onTapAvatar');
+    callOptionEvent(options, resolvedWidget, 'onTapAvatar', resolvedWidget);
     if (speechEngine?.onTapTimer === true) {
       return;
     }

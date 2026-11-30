@@ -86,6 +86,20 @@ export function setupStoreSubscribers({
     }
   });
 
+  rootStore.subscribe(
+    'isolateModeHistory',
+    (newIsolateModeHistory: unknown) => {
+      const { brainEngine } = getEngines();
+      if (
+        typeof brainEngine === 'object' &&
+        brainEngine !== null &&
+        typeof newIsolateModeHistory === 'boolean'
+      ) {
+        brainEngine.isolateModeHistory = newIsolateModeHistory;
+      }
+    }
+  );
+
   rootStore.subscribe('enableAiProvider', (newEnableAiProvider: unknown) => {
     const { brainEngine } = getEngines();
     if (
@@ -355,7 +369,7 @@ export function setupI18nSubscribers({
       callOptionEvent(
         options,
         widget,
-        'onLanguageChanged',
+        'onLocaleChange',
         newLocale,
         label,
         shortLabel

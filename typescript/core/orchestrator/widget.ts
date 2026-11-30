@@ -10,6 +10,7 @@ import {
   LLM_FINISH_REASON_MAP,
   GENDER_MAP,
   DEFAULT_ENABLE_MEMORY,
+  DEFAULT_ISOLATE_MODE_HISTORY,
   DEFAULT_ENABLE_AUTO_CONTINUE,
   DEFAULT_MAX_AUTO_CONTINUATIONS,
   DEFAULT_AUTO_CONTINUE_MODE,
@@ -388,6 +389,20 @@ export function createAvatarWidget({
       }
     },
 
+    get isolateModeHistory(): boolean {
+      const brain = getEngines().brainEngine;
+      return (
+        brain?.isolateModeHistory ??
+        rootStore.getState().isolateModeHistory ??
+        DEFAULT_ISOLATE_MODE_HISTORY
+      );
+    },
+    set isolateModeHistory(newIsolateModeHistory: boolean) {
+      if (typeof newIsolateModeHistory === 'boolean') {
+        rootStore.setState({ isolateModeHistory: newIsolateModeHistory });
+      }
+    },
+
     get enableAiProvider(): boolean {
       const brain = getEngines().brainEngine;
       return (
@@ -526,12 +541,7 @@ export function createAvatarWidget({
     },
 
     get webLlmFallbackModel(): string | null | false | undefined {
-      return options?.webLlmFallbackModel !== undefined
-        ? options.webLlmFallbackModel
-        : options?.llmFallbackModel;
-    },
-    get llmFallbackModel(): string | null | false | undefined {
-      return this.webLlmFallbackModel;
+      return options?.webLlmFallbackModel;
     },
     get enableOomFallback(): boolean {
       return typeof options?.enableOomFallback === 'boolean'
