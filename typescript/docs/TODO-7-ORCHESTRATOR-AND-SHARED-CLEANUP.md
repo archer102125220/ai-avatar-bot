@@ -10,97 +10,124 @@
 
 ## ⚡ 跨 Session 快速索引與讀取指南 (Cross-Session AI Reading Guide)
 
-> **🤖 AI 讀取守則（節省 Context 負擔）**：
-> 1. **分段讀取**：跨 Session 接手時，請先用 `read_file` 讀取本文件 **第 1 ～ 50 行** 掌握各階段進度，再依下表「行號區間」僅讀取當前要處理的階段。
-> 2. **計畫分離原則**：本文件僅記錄**「問題清單、討論決策結論與完成狀態」**。**嚴禁**將冗長的程式碼 Diff 或逐步實作細節塞入本文件；每個階段準備動手前，應另行建立獨立的單一階段實作計畫（Artifact Plan）。
+> **🤖 AI 跨 Session 接手守則（必讀）**：
+> 1. **分段精準讀取**：新 Session 接手時，請先用 `read_file` 讀取本文件 **第 1 ～ 32 行** 掌握各階段進度與設計原則，再依下表「章節行號區間」僅讀取當前要討論或處理的階段。
+> 2. **標準推進流程（先討論 ➔ 建獨立計畫 ➔ 後實作）**：
+>    - 每次僅聚焦一個階段與開發者討論確認（不擅自跳階段或一次全改）。
+>    - 該階段討論拍板後，**必須另行建立獨立的單一階段實作計畫（Artifact Plan）**（切勿將冗長程式碼 Diff 塞入本追蹤文件），且計畫最後一步**必須包含同步更新 `package/typescript/README.md`、`package/typescript/README_ZH.md`（並檢查外層 `package/README*.md` 是否受影響）以及回寫本文件進度**。
+> 3. **已確立之跨階段命名與設計原則**：
+>    - **跨領域開發者視角 (Domain DX)**：兼顧「AI / LLM」、「2D / 3D 虛擬人像」、「TTS / STT 語音」與「全端多領域整合」開發者直覺；具有跨領域對稱或業界標準價值的靜態常數別名予以保留並於 `README` 與 JSDoc 明確標註對照表，非業界慣例的隨手縮寫則果斷移除。
+>    - **近代套件實例純淨原則**：靜態常數匯出層（`@ai-avatar-bot/sdk/constants`）可保留領域友善別名，但執行期控制器實例（`AiAvatarWidget`、`BrainEngine`）上僅保留唯一主名稱，不重複掛載別名 Getter。
+>    - **引擎邊界約束**：各子引擎本體先前已整理完畢，本次邊界為「各子引擎以外的共用層與協調器」；若發現需進子引擎大改的項目，先與開發者討論或歸入 `TODO-1` / `TODO-4` / `TODO-5` / `TODO-6` 最終收網。
 
-| 階段 | 主題範圍 | 核心目標檔案 | 決策狀態 | 實作狀態 | 章節行號參考 |
+| 階段 | 主題範圍 | 核心目標檔案 | 決策狀態 | 實作狀態 | 章節行號區間 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | ⏳ 待執行（已建立獨立實作計畫） | L55 – L105 |
-| **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`core/orchestrator/options.ts` | 💬 待討論 | ⏳ 待處理 | L107 – L145 |
-| **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts` | 💬 待討論 | ⏳ 待處理 | L147 – L180 |
-| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待討論 | ⏳ 待處理 | L182 – L225 |
-| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待討論 | ⏳ 待處理 | L227 – L245 |
+| **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | ⏳ 待本 Session 執行 | L33 – L54 |
+| **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`core/orchestrator/options.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L57 – L76 |
+| **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L79 – L95 |
+| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L98 – L120 |
+| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待下個 Session 討論 | ⏳ 待處理 | L123 – L133 |
 
 ---
 
-## 🔍 階段一：共用常數與型別層（✅ 已拍板定案）
+## 🔍 階段一：共用常數與型別層（✅ 已拍板定案 — 本 Session 執行範圍）
 
 - [ ] **1.1 同名型別單一來源收斂與 `@ai-avatar-bot/sdk/types` 補齊**
-  - **問題**：全專案 231 個導出型別中，`EngineMode`、`FitMode`、`AutoContinueMode`、`ChatRole` 在 `core/types.ts`（含 `| (string & {})`）與 `core/constants.ts`（不含 `| (string & {})`）雙重宣告；且 `constants.ts` 內 15 個衍生型別（`AvatarState`、`CompressionStrategy`、`AiProviderStatus` 等）未從 `core/types.ts` 導出。
-  - **已拍板決策**：該 4 個同名型別語意完全相同無需拆分；統一由 `core/types.ts` 定義所有共用型別，`core/constants.ts` 改自 `./types` 匯入並重新導出；修正 `MemoryClearTarget` 為 `| (string & {})` 保留自動完成；移除 `core/index.ts` 手寫壓制衝突的重複 `export type`。
+  - **位置**：[core/types.ts#L56-L71](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/types.ts#L56-L71)、[core/constants.ts#L330-L1030](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L330-L1030)、[core/index.ts#L15-L31](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/index.ts#L15-L31)
+  - **已拍板決策**：全專案 231 個導出型別中唯一重名的 `EngineMode`、`FitMode`、`AutoContinueMode`、`ChatRole` 語意完全相同無需拆分；連同 `constants.ts` 內 15 個衍生型別（`AvatarState`、`CompressionStrategy`、`AiProviderStatus`、`ToolRoutingMode` 等）統一由 `core/types.ts` 定義、`core/constants.ts` 從 `./types` 匯入並重新導出；修正 `MemoryClearTarget` 為 `| (string & {})` 保留自動完成；移除 `core/index.ts` 手寫壓制衝突的重複 `export type`。
 - [ ] **1.2 模型預設路徑常數與頂層參數（`live2dUrl` / `vrmUrl`）對齊**
-  - **問題**：`DEFAULT_MODEL_URL` 語意過於模糊（在 AI + 2D + 3D 跨領域下易與 LLM Model 混淆）；`DEFAULT_VRM_URL` 則貼近 3D 領域與 `vrmUrl` 參數但缺乏 2D 對稱常數。
-  - **已拍板決策**：移除 `DEFAULT_MODEL_URL`；保留 `DEFAULT_VRM_URL` 並新增對稱的 `DEFAULT_LIVE2D_URL = DEFAULT_2D_MODEL_URL`（同時保留 `DEFAULT_2D_MODEL_URL` / `DEFAULT_3D_MODEL_URL` 家族）。
-- [ ] **1.3 常數別名與執行期實例重複 Getter 清理（建立「靜態領域別名保留 vs 執行期實例單一純淨」規範）**
-  - **問題**：存在 `*Options` vs `*Config`（`DEFAULT_REASONING_CONFIG`）、隨手縮寫（`EMO_TARGET_MAP`）、AI 領域別名（`FINISH_REASON_MAP`、`BRAIN_FALLBACK_TYPE_MAP`），且執行期實例 `widget` / `brainEngine` 重複掛載了雙份別名 Getter。
+  - **位置**：[core/constants.ts#L718-L766](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L718-L766)
+  - **已拍板決策**：移除跨領域易與 LLM Model 混淆的 `DEFAULT_MODEL_URL`；保留 `DEFAULT_VRM_URL`（對齊 `vrmUrl`）並新增對稱的 `DEFAULT_LIVE2D_URL = DEFAULT_2D_MODEL_URL`（對齊 `live2dUrl`），同時保留 `DEFAULT_2D_MODEL_URL` / `DEFAULT_3D_MODEL_URL` 家族。
+- [ ] **1.3 常數別名與執行期實例重複 Getter 清理（「靜態領域別名保留 vs 執行期實例單一純淨」規範）**
+  - **位置**：[core/constants.ts#L264-L1083](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L264-L1083)、[orchestrator/types.ts#L583-L586](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L583-L586)、[orchestrator/widget.ts#L100-L111](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L100-L111)、[brain/types.ts#L942-L944](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts#L942-L944)、[brain/index.ts#L382-L389](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts#L382-L389)
   - **已拍板決策**：
-    1. `constants.ts` 移除 `DEFAULT_REASONING_CONFIG`（統一用 `*Options`）與 `EMO_TARGET_MAP`（統一用 `EMOTION_TARGET_MAP`）。
-    2. `constants.ts` 靜態匯出層**刻意保留 4 組跨領域直覺對稱別名**（須於 `constants.ts` JSDoc 與 `README.md` / `README_ZH.md` 明確標註對照表與設計原因，避免外部開發者或未來維護者/AI 誤認）：
+    1. `constants.ts` 移除 `DEFAULT_REASONING_CONFIG`（全套件統一用 `*Options`）與 `EMO_TARGET_MAP`（統一用 `EMOTION_TARGET_MAP`）。
+    2. `constants.ts` 靜態匯出層**刻意保留 4 組跨領域直覺對稱別名**，並於 `constants.ts` JSDoc 及 `README.md` / `README_ZH.md` 明確標註對照表與設計脈絡：
        - `DEFAULT_LIVE2D_URL` ⇄ `DEFAULT_2D_MODEL_URL`（對齊 `live2dUrl` 參數與 Live2D 領域直覺）
        - `DEFAULT_VRM_URL` ⇄ `DEFAULT_3D_MODEL_URL`（對齊 `vrmUrl` 參數與 3D VRM 領域直覺）
        - `FINISH_REASON_MAP` ⇄ `LLM_FINISH_REASON_MAP`（對齊 OpenAI/LLM 標準 `finish_reason` / `result.finishReason`）
        - `BRAIN_FALLBACK_TYPE_MAP` ⇄ `BRAIN_ENGINE_TYPE_MAP`（對齊 `onBrainFallback` 回呼攔截情境）
     3. 執行期實例（`AiAvatarWidget` 與 `BrainEngine`）移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`），實例層僅留唯一主名稱。
 - [ ] **1.4 2D/3D 外觀模式切換開關正名（方案 B）**
-  - **問題**：UI 引擎（`TODO-5`）已正名為 `skinModeButtonEl` 與 `isSkinModeToggleEnabled`，但常數與協調器仍為 `DEFAULT_ENABLE_ENGINE_TOGGLE` / `enableEngineToggle` / `isEngineToggleEnabled`。
-  - **已拍板決策**：採用方案 B，全面正名為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE`、`enableSkinModeToggle` 與 `isSkinModeToggleEnabled`。
+  - **位置**：[core/constants.ts#L775](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L775)、[orchestrator/types.ts#L286](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L286)（及 L628, L743）、[orchestrator/options.ts#L58](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L58)（及 L86, L167, L253, L293）、[orchestrator/index.ts#L53](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L53)、[orchestrator/widget.ts#L590-L605](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L590-L605)、[orchestrator/engine-factory.ts#L1452-L1461](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1452-L1461)
+  - **已拍板決策**：採用方案 B，全面正名為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE`、`enableSkinModeToggle` 與 `isSkinModeToggleEnabled`（對齊 UI 引擎已完成的 `skinModeButtonEl` 與 `SkinModeToggleOptions.isSkinModeToggleEnabled`）。
 
 ---
 
-## 🛠️ 階段二：頂層初始化參數 `AvatarBotOptions`（💬 待討論）
+## 🛠️ 階段二：頂層初始化參數 `AvatarBotOptions`（💬 待下個 Session 討論）
 
-- [ ] **2.1 WebLLM 模型參數 `@deprecated` 舊別名清理**
-  - **標的**：`AvatarBotOptions`、`AiAvatarWidget`、`setupBrainEngine` 中的 `llmModel` 與 `llmFallbackModel`（及 `BrainEngine.llmFallbackModel`）。
-  - **待討論方向**：是否對齊 `BrainEngineOptions`，於正式版前移除舊名，統一保留 `webLlmModel` 與 `webLlmFallbackModel`。
-- [ ] **2.2 VRM 拖放開關重複別名清理**
-  - **標的**：`AvatarBotOptions` 與 `options.ts` 中的 `allowModelDrop` vs `enableModelDrop`。
-  - **待討論方向**：是否移除 `allowModelDrop`，與全專案 `enable*` 布林開關統一為 `enableModelDrop`。
-- [ ] **2.3 頂層漏接參數與強型別修補**
-  - **標的**：
-    1. `isolateModeHistory`（`AvatarBotOptions` 已定義，但 `options.ts`、`setupBrainEngine`、`widget.ts`、`subscribers.ts` 漏接）。
-    2. `localeLabels`（`I18nEngineOptions` 已支援，但 `AvatarBotOptions` 與 `options.ts` 漏接）。
-    3. `onTapAvatar`（`interaction.ts` 已觸發，但 `AvatarBotOptions` 漏宣告）。
-    4. `emotionToolsOptions`（`AvatarBotOptions` 目前為 `Record<string, unknown>`，可改為強型別 `EmotionToolsPluginOptions`）。
+- [ ] **2.1 WebLLM 模型參數 `@deprecated` 舊別名清理（`llmModel` / `llmFallbackModel`）**
+  - **位置**：[orchestrator/types.ts#L230-L236](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L230-L236)、[orchestrator/types.ts#L615-L617](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L615-L617)、[orchestrator/widget.ts#L536-L543](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L536-L543)、[orchestrator/engine-factory.ts#L70-L73](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L70-L73)（及 [brain/types.ts#L957](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts#L957)、[brain/index.ts#L454](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts#L454)）
+  - **討論重點**：`BrainEngineOptions` 先前已移除 `llmModel` 與 `llmFallbackModel`（統一為 `webLlmModel` 與 `webLlmFallbackModel` 以和 `aiProviderModel` 區隔），待確認是否於頂層 `AvatarBotOptions`、`AiAvatarWidget` 及 `BrainEngine` 實例同步移除這兩個 `@deprecated` 舊別名。
+- [ ] **2.2 VRM 拖放開關重複別名清理（`allowModelDrop` vs `enableModelDrop`）**
+  - **位置**：[orchestrator/types.ts#L282-L284](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L282-L284)、[orchestrator/options.ts#L84-L85](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L84-L85)（及 L160–L165）
+  - **討論重點**：頂層所有功能開關皆以 `enable*` 命名（且 `widget` 與 `rootStore` 僅有 `enableModelDrop`），待確認是否移除多餘別名 `allowModelDrop`。
+- [ ] **2.3 頂層漏接參數與強型別修補（`isolateModeHistory`、`localeLabels`、`onTapAvatar`、`emotionToolsOptions`）**
+  - **位置與問題**：
+    1. `isolateModeHistory`：[orchestrator/types.ts#L260](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L260) 與 `BrainEngineOptions` 已定義，但 `options.ts`、`setupBrainEngine`（`engine-factory.ts`）、`widget.ts`、`subscribers.ts` 完全漏接，導致頂層設定無效。
+    2. `localeLabels`：`I18nEngineOptions`（[i18n/types.ts#L53](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/types.ts#L53)）已支援自訂語系顯示標籤，但 `AvatarBotOptions` 與 `options.ts`（L147–L157）漏接。
+    3. `onTapAvatar`：[orchestrator/interaction.ts#L41](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L41) 已執行 `callOptionEvent(options, resolveWidget(), 'onTapAvatar')`，但 `AvatarBotOptions` 漏宣告。
+    4. `emotionToolsOptions`：[orchestrator/types.ts#L333](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L333) 目前為 `Record<string, unknown>`，可對齊 [core/plugins/emotion-tools.ts#L14](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/emotion-tools.ts#L14) 的強型別 `EmotionToolsPluginOptions`。
 - [ ] **2.4 頂層事件回呼名稱與簽名對齊**
-  - **標的**：
-    1. 語音回呼：`AvatarBotOptions` 的 `onSpeaking`、`onSpeakingEnd`、`onMicStateChanged`、`onVoiceStatusChanged` 對齊 `SpeechEngineOptions` 的 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange`（及參數 `convoOn` ➔ `continuousMode`）。
-    2. 對話歷史回呼：`onAddChatMessage` / `onUpdateChatMessage` 在 `engine-factory.ts` 中的 `rawCallback.length > 1` 舊版多位置參數嗅探是否移除，統一收斂為 `(item: ChatLogItem) => void`。
-    3. 移除 `orchestrator/types.ts` 底部 0 引用的 `SpeechEngineOptions as SpeechEngineSetting`。
+  - **位置與問題**：
+    1. 語音回呼：[orchestrator/types.ts#L428-L442](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L428-L442) 與 [engine-factory.ts#L853-L944](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L853-L944) 仍使用舊名 `onSpeaking`、`onSpeakingEnd`、`onMicStateChanged`、`onVoiceStatusChanged`（及參數 `convoOn`），待確認對齊 `SpeechEngineOptions` 標準名 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange`（及 `continuousMode`，對齊 `TODO-4` 耦合項 08）。
+    2. 對話歷史回呼：[orchestrator/types.ts#L414-L420](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L414-L420) 與 [engine-factory.ts#L599-L660](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L599-L660) 的 `onAddChatMessage` / `onUpdateChatMessage` 仍保留 `rawCallback.length > 1` 舊版位置參數嗅探，待討論是否收斂為單一 `(item: ChatLogItem) => void`。
+    3. 0 引用舊型別別名：[orchestrator/types.ts#L769](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L769) 的 `SpeechEngineOptions as SpeechEngineSetting` 全專案 0 引用，待確認移除。
 
 ---
 
-## 🎛️ 階段三：控制器實例 `AiAvatarWidget` 與 `rootStore`（💬 待討論）
+## 🎛️ 階段三：控制器實例 `AiAvatarWidget` 與 `rootStore`（💬 待下個 Session 討論）
 
 - [ ] **3.1 `AiAvatarWidget` 實例上的唯讀 `on*` 回呼 Getter 與常數 Getter 範圍檢視**
-  - **標的**：`widget.ts` L536–576 額外暴露的 8 個 `on*` 唯讀 Getter（`onLlmOomFallback`、`onAiProvider*`、`onReasoning*`、`onStreamChunk`）與 3 個設定 Getter（`webLlmFallbackModel`、`enableOomFallback`、`reasoning`），以及實例上掛載的大寫常數 Getter。
-- [ ] **3.2 消除 `widget.ts` Setter 與 `subscribers.ts` 雙重賦值，補齊 Store 訂閱**
-  - **標的**：`enableMemory`、`enableAiProvider` 等 8 個屬性在 `widget.ts` Setter 與 `subscribers.ts` 重複寫入 `brainEngine`；而 `enableModelDrop` 與 `enableSkinModeToggle` 則缺少 `subscribers.ts` 訂閱。
+  - **位置**：[orchestrator/types.ts#L576-L588](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L576-L588)、[orchestrator/types.ts#L615-L618](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L615-L618)、[orchestrator/types.ts#L697-L716](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L697-L716)、[orchestrator/widget.ts#L79-L117](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L79-L117)、[orchestrator/widget.ts#L536-L576](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L536-L576)
+  - **討論重點**：
+    1. `widget` 實例除了 `widget.options` 外，又單獨將 8 個回呼（`onLlmOomFallback`、`onAiProviderConnecting/Connected/Error`、`onReasoningStart/Chunk/End`、`onStreamChunk`）與 3 個設定（`webLlmFallbackModel`、`enableOomFallback`、`reasoning`）做成唯讀 Getter（全專案 `core/` 與 `example/` 0 引用，且其他回呼未掛載，造成介面不對稱）。
+    2. 延續階段一「近代套件不在執行期實例掛載靜態常數」的討論，確認 `widget`（與 `brainEngine`）實例上的大寫常數 Getter（`STATE_MAP`、`ENGINE_MODE_MAP`、`DEFAULT_LLM_MODEL` 等）要保留主常數或一併從實例層精簡。
+- [ ] **3.2 消除 `widget.ts` Setter 與 `subscribers.ts` 雙重賦值，並補齊 Store 訂閱**
+  - **位置**：[orchestrator/widget.ts#L389-L534](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L389-L534)、[orchestrator/widget.ts#L578-L605](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L578-L605)、[orchestrator/subscribers.ts#L78-L179](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L78-L179)
+  - **討論重點**：`enableMemory`、`enableAiProvider`、`preloadWebLLM`、`autoFallbackWebLLM`、`enableAutoContinue`、`maxAutoContinuations`、`autoContinueMode`、`autoContinuePrompt` 在 `widget.ts` Setter 先呼叫 `rootStore.setState`（同步觸發 `subscribers.ts` 寫入 `brainEngine`），Setter 內又寫第二次 `brainEngine`；反之 `enableModelDrop` 與 `enableSkinModeToggle` 的副作用只寫在 `widget.ts` Setter 而未在 `subscribers.ts` 訂閱 `rootStore`。應統一由 `rootStore` 單向驅動。
 - [ ] **3.3 `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）狀態同步**
-  - **標的**：`widget.ts` L238–256 的 `_isMinimal` 切換時未同步更新 `uiDom.isMinimal`。
-- [ ] **3.4 `options.onError` 全域錯誤回呼漏綁定與 `onReady` 綁定時機修正**
-  - **標的**：`orchestrator/index.ts` L220 漏綁 `options.onError`（導致 `setupSkinEngine` 內 `widget.onError` 永不觸發），且 `onReady` / `onMinimalTrigger` 在 `await setupSkinEngine` 後才綁定。
+  - **位置**：[orchestrator/widget.ts#L238-L280](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L238-L280)、[core/ui/dom.ts#L332-L338](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L332-L338)
+  - **討論重點**：`widget.ts` 以私有 `_isMinimal` 管理最小化，切換時未同步更新 `TODO-5` 建立的 `uiDom.isMinimal`（`UiEngineStore`）。
+- [ ] **3.4 `options.onError` 全域錯誤回呼漏綁定與 `onReady` / `onMinimalTrigger` 綁定時機修正**
+  - **位置**：[orchestrator/index.ts#L220-L227](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L220-L227)、[orchestrator/engine-factory.ts#L1394-L1440](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1394-L1440)
+  - **討論重點**：`setupSkinEngine` 發生錯誤時會檢查 `if (typeof widget.onError === 'function')`，但 `initAvatarBot` 完全漏綁 `options.onError`，且 `onReady` / `onMinimalTrigger` 在 `await setupSkinEngine` 之後才綁定；應移至 `createAvatarWidget` 建立實例時立即綁定。
 
 ---
 
-## ⚙️ 階段四：協調器內部管線、工廠與內建插件 Bug 修復（💬 待討論）
+## ⚙️ 階段四：協調器內部管線、工廠與內建插件 Bug 修復（💬 待下個 Session 討論）
 
 - [ ] **4.1 `onLlmOomFallback` 傳參結構錯位與 `onReasoningChunk/End` 多餘位置參數修正（含 `brainOptions` 強型別化）**
-  - **標的**：`engine-factory.ts` L132 `brainOptions` 標註為 `Record<string, unknown>`，導致 L138 `onLlmOomFallback` 將大腦傳入的 `LlmOomFallbackInfo` 物件誤當作第 1 位置字串參數 `primaryModel` 二次包裝；`pipeline-stream.ts` 的 `onReasoningChunk/End` 在 `safeInfo` 後多傳了拆解位置參數。
+  - **位置**：[orchestrator/engine-factory.ts#L132-L156](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L132-L156)、[orchestrator/pipeline-stream.ts#L154-L193](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L154-L193)
+  - **問題**：
+    1. `setupBrainEngine` 的 `brainOptions` 標註為 `Record<string, unknown>` 而非 `BrainEngineOptions`；大腦引擎已改傳單一物件 `info: LlmOomFallbackInfo`，但 L138 仍用舊版 `(primaryModel, fallbackModel, error)` 接收並二次包裝為 `{ failedModel: primaryModel, ... }`，導致 `failedModel` 變成整包物件。
+    2. `pipeline-stream.ts` 的 `onReasoningChunk` 與 `onReasoningEnd` 在 `safeInfo` 物件後多傳了拆開的位置參數。
 - [ ] **4.2 `CustomEnginesConfig`（`skin`、`tools`、`i18n`、`ui`）自訂引擎工廠傳參、非同步 `await` 與驗證統一**
-  - **標的**：`customEngines.skin` 工廠未收到完整 `SkinEngineOptions`；`setupToolsEngine` 未設為 `async` / `await`；`customEngines.i18n` 未支援 `async` 與 `validateI18nEngine`。
+  - **位置**：[orchestrator/engine-factory.ts#L992](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L992)（及 L1244, L1330–L1341）、[orchestrator/options.ts#L134-L158](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L134-L158)、[orchestrator/index.ts#L59-L68](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L59-L68)
+  - **問題**：
+    1. `customEngines.skin` 型別宣告接收 `SkinEngineOptions`，但 `setupSkinEngine` 僅傳入 `{ stageEl, aiAvatarWidget, speechEngine }`。
+    2. `CustomEnginesConfig.tools` 型別支援 `Promise<ToolsEngine>`，但 `setupToolsEngine` 為同步函式未 `await`。
+    3. `customEngines.i18n` 在同步的 `normalizeOptions` 執行，未支援 `await` 與 `validateI18nEngine()`（關聯 `TODO-6`）。
 - [ ] **4.3 `setupBrainEngine` 13 處解構自我預設冗餘與隱藏 `options.brain?.compression` 清理**
-  - **標的**：`engine-factory.ts` L74–98 的 `foo = options.foo` 與 L356 的 `options.brain?.compression`。
+  - **位置**：[orchestrator/engine-factory.ts#L74-L98](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L74-L98)、[orchestrator/engine-factory.ts#L353-L360](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L353-L360)
 - [ ] **4.4 `StreamSpeechState` 雙緩衝欄位（`sentenceBuffer` vs `buf`）與內部 `AvatarBotStore` / `GetEnginesFn` 型別收斂**
-  - **標的**：`pipeline-stream.ts` 同時維護 `sentenceBuffer` 與舊縮寫 `buf`；`subscribers.ts`、`interaction.ts`、`pipeline-user.ts` 的 `rootStore` 使用無泛型 `BaseStore`。
+  - **位置**：[orchestrator/index.ts#L83](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L83)、[orchestrator/pipeline-stream.ts#L16-L19](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L16-L19)（及 L208–L224）、[orchestrator/subscribers.ts#L17](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L17)、[orchestrator/interaction.ts#L17](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L17)、[orchestrator/pipeline-user.ts#L12](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L12)
 - [ ] **4.5 非串流模式（知識庫檢索 `emitAnswer`）下 `skinEngine.gestureName = 'thinking'` 未重置問題**
-  - **標的**：`pipeline-user.ts` L165 在呼叫 `answerQuestion` 前設為 `'thinking'`，但走檢索回答時未觸發 `onStreamEnd` 導致手勢未歸位 `'neutral'`。
+  - **位置**：[orchestrator/pipeline-user.ts#L160-L176](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L160-L176)
 - [ ] **4.6 內建情緒插件 `core/plugins/emotion-tools.ts` 型別與 3D 肢體動作（`playGesture` vs `setEmotion`）分流修復**
-  - **標的**：`emotion-tools.ts` L24–26 未使用 `ToolRoutingMode` / `ToolResultMode`；L126–132 因 `if (setEmotion) ... else if (gesture)` 且方法名誤寫為 `gesture`（應為 `playGesture`），導致 3D 模式下 `'bow'`、`'goodbye'` 等肢體動作無法觸發。
+  - **位置**：[core/plugins/emotion-tools.ts#L24-L26](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/emotion-tools.ts#L24-L26)、[core/plugins/emotion-tools.ts#L125-L133](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/emotion-tools.ts#L125-L133)
+  - **問題**：`routingMode` / `resultMode` 應使用 `ToolRoutingMode` / `ToolResultMode`；執行時 `if (setEmotion) ... else if (gesture)` 永遠只進 `setEmotion`（且 `SkinEngine` 的動作方法名為 `playGesture` 而非 `gesture`），導致 3D 模式下 `'bow'`、`'goodbye'` 等肢體動作無法播放。
 
 ---
 
-## 📄 階段五：跨引擎規格書（`TODO-1`、`TODO-4`、`TODO-5`、`TODO-6`）同步更新（💬 待討論）
+## 📄 階段五：跨引擎規格書（`TODO-1`、`TODO-4`、`TODO-5`、`TODO-6`）同步更新（💬 待下個 Session 討論）
 
-- [ ] **5.1 同步更新 4 份 TODO 文件**
-  - 將上述各階段涉及跨引擎最終收網的項目同步更新至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)。
+- [ ] **5.1 同步更新 4 份 TODO 文件的跨引擎收網清單**
+  - **待同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
+    - `pipeline-user.ts` 在非串流（知識庫檢索 `emitAnswer`）路徑下，`skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 的狀態歸位。
+    - `core/plugins/emotion-tools.ts` 臉部表情（`setEmotion`）與肢體動作（`playGesture`）分流（對齊 `TODO-1` 耦合點 03）。
+    - `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步，以及階段一已完成的 `enableSkinModeToggle` / `isSkinModeToggleEnabled` 命名對齊。
+  - **待同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
+    - `StreamSpeechState` 移除舊縮寫 `buf`（統一用 `sentenceBuffer` 搭配頂層純函式 `drainSentences`），以及頂層 `AvatarBotOptions` 語音回呼正名進度。
+  - **待同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
+    - 頂層 `AvatarBotOptions` 補齊 `localeLabels` 並轉發至 `i18nEngine`，以及 `customEngines.i18n` 接入 `validateI18nEngine()`。
