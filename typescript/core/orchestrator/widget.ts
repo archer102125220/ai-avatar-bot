@@ -6,10 +6,8 @@ import {
   AVATAR_MODE_MAP,
   FIT_MODE_MAP,
   BRAIN_ENGINE_TYPE_MAP,
-  BRAIN_FALLBACK_TYPE_MAP,
   AUTO_CONTINUE_MODE_MAP,
   LLM_FINISH_REASON_MAP,
-  FINISH_REASON_MAP,
   GENDER_MAP,
   DEFAULT_ENABLE_MEMORY,
   DEFAULT_ENABLE_AUTO_CONTINUE,
@@ -97,17 +95,11 @@ export function createAvatarWidget({
     get BRAIN_ENGINE_TYPE_MAP(): Record<string, string> {
       return BRAIN_ENGINE_TYPE_MAP;
     },
-    get BRAIN_FALLBACK_TYPE_MAP(): Record<string, string> {
-      return BRAIN_FALLBACK_TYPE_MAP;
-    },
     get AUTO_CONTINUE_MODE_MAP(): Record<string, string> {
       return AUTO_CONTINUE_MODE_MAP;
     },
     get LLM_FINISH_REASON_MAP(): Record<string, string> {
       return LLM_FINISH_REASON_MAP;
-    },
-    get FINISH_REASON_MAP(): Record<string, string> {
-      return FINISH_REASON_MAP;
     },
     get AI_PROVIDER_STATUS_MAP(): typeof AI_PROVIDER_STATUS_MAP {
       return AI_PROVIDER_STATUS_MAP;

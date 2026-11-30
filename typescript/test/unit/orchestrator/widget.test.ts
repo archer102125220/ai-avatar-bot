@@ -11,10 +11,8 @@ import {
   AVATAR_MODE_MAP,
   FIT_MODE_MAP,
   BRAIN_ENGINE_TYPE_MAP,
-  BRAIN_FALLBACK_TYPE_MAP,
   AUTO_CONTINUE_MODE_MAP,
   LLM_FINISH_REASON_MAP,
-  FINISH_REASON_MAP,
   GENDER_MAP
 } from '@/core/constants';
 import type {
@@ -181,10 +179,8 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(widget.AVATAR_MODE_MAP).toBe(AVATAR_MODE_MAP);
     expect(widget.FIT_MODE_MAP).toBe(FIT_MODE_MAP);
     expect(widget.BRAIN_ENGINE_TYPE_MAP).toBe(BRAIN_ENGINE_TYPE_MAP);
-    expect(widget.BRAIN_FALLBACK_TYPE_MAP).toBe(BRAIN_FALLBACK_TYPE_MAP);
     expect(widget.AUTO_CONTINUE_MODE_MAP).toBe(AUTO_CONTINUE_MODE_MAP);
     expect(widget.LLM_FINISH_REASON_MAP).toBe(LLM_FINISH_REASON_MAP);
-    expect(widget.FINISH_REASON_MAP).toBe(FINISH_REASON_MAP);
     expect(widget.availableModes).toContain('assistant');
     expect(widget.availableModes).toContain('companion');
     expect(widget.availableModes).toContain('customMode');

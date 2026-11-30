@@ -939,9 +939,7 @@ export interface BrainEngine {
   readonly DEFAULT_LLM_FALLBACK_MODEL?: string;
   readonly DEFAULT_AI_PROVIDER_MODEL: string;
   readonly BRAIN_ENGINE_TYPE_MAP: Record<string, string>;
-  readonly BRAIN_FALLBACK_TYPE_MAP: Record<string, string>;
   readonly LLM_FINISH_REASON_MAP: Record<string, string>;
-  readonly FINISH_REASON_MAP: Record<string, string>;
   avatarMode?: AvatarMode;
   modes: Record<string, CustomModeConfig>;
   readonly availableModes: string[];

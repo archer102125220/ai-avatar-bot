@@ -17,13 +17,11 @@ import {
   DEFAULT_MAX_HISTORY_TURNS,
   DEFAULT_MEMORY_KEY,
   BRAIN_ENGINE_TYPE_MAP,
-  BRAIN_FALLBACK_TYPE_MAP,
   DEFAULT_ENABLE_AUTO_CONTINUE,
   DEFAULT_MAX_AUTO_CONTINUATIONS,
   AUTO_CONTINUE_MODE_MAP,
   DEFAULT_AUTO_CONTINUE_MODE,
-  LLM_FINISH_REASON_MAP,
-  FINISH_REASON_MAP
+  LLM_FINISH_REASON_MAP
 } from '@/core/constants';
 import { normalizeTool, type ToolDefinition } from '@/core/tools';
 import type {
@@ -379,14 +377,8 @@ export async function initBrainEngine(
     get BRAIN_ENGINE_TYPE_MAP() {
       return BRAIN_ENGINE_TYPE_MAP;
     },
-    get BRAIN_FALLBACK_TYPE_MAP() {
-      return BRAIN_FALLBACK_TYPE_MAP;
-    },
     get LLM_FINISH_REASON_MAP() {
       return LLM_FINISH_REASON_MAP;
-    },
-    get FINISH_REASON_MAP() {
-      return FINISH_REASON_MAP;
     },
 
     get isSummarizing(): boolean {

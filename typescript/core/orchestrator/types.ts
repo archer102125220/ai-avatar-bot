@@ -580,10 +580,8 @@ export interface AiAvatarWidget {
   readonly AVATAR_MODE_MAP: Record<string, string>;
   readonly FIT_MODE_MAP: Record<string, string>;
   readonly BRAIN_ENGINE_TYPE_MAP: Record<string, string>;
-  readonly BRAIN_FALLBACK_TYPE_MAP: Record<string, string>;
   readonly AUTO_CONTINUE_MODE_MAP: Record<string, string>;
   readonly LLM_FINISH_REASON_MAP: Record<string, string>;
-  readonly FINISH_REASON_MAP: Record<string, string>;
   readonly AI_PROVIDER_STATUS_MAP: typeof AI_PROVIDER_STATUS_MAP;
   readonly AI_PROVIDER_PING_STRATEGY_MAP: typeof AI_PROVIDER_PING_STRATEGY_MAP;
   /** Available persona modes list. */
