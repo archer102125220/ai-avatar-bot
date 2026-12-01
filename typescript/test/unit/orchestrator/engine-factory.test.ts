@@ -55,6 +55,7 @@ interface MockCapturedBrainOptions {
 
 interface MockCapturedSpeechOptions {
   onSpeakStart: (text: string) => void;
+  onSpeaking: (text: string) => void;
   onSpeakEnd: () => void;
   onMicStateChange: (...args: unknown[]) => void;
   onVoiceStatusChange: (...args: unknown[]) => void;
@@ -1044,6 +1045,7 @@ describe('Orchestrator Engine Factory', () => {
         });
 
       const onSpeakStart = vi.fn();
+      const onSpeaking = vi.fn();
       const onSpeakEnd = vi.fn();
       const onLocaleChange = vi.fn();
       const onMicStateChange = vi.fn();
@@ -1056,6 +1058,7 @@ describe('Orchestrator Engine Factory', () => {
       await setupSpeechEngine({
         options: {
           onSpeakStart,
+          onSpeaking,
           onSpeakEnd,
           onLocaleChange,
           onMicStateChange,
@@ -1124,9 +1127,12 @@ describe('Orchestrator Engine Factory', () => {
         '繁中'
       );
 
-      // onSpeakStart & onSpeakEnd
-      capturedSpeechOptions.onSpeakStart('Speaking text');
-      expect(onSpeakStart).toHaveBeenCalledWith('Speaking text');
+      // onSpeakStart, onSpeaking & onSpeakEnd
+      capturedSpeechOptions.onSpeakStart('First sentence');
+      expect(onSpeakStart).toHaveBeenCalledWith('First sentence');
+
+      capturedSpeechOptions.onSpeaking('Second sentence');
+      expect(onSpeaking).toHaveBeenCalledWith('Second sentence');
 
       capturedSpeechOptions.onSpeakEnd();
       expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith('neutral');

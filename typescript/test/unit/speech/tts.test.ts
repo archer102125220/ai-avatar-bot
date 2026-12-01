@@ -808,5 +808,163 @@ describe('Unit Test: core/speech/tts.js', () => {
       }
       expect(tts.isSpeaking).toBe(false);
     });
+
+    it('should fire onSpeakStart once and onSpeaking for every sentence in multi-sentence browser TTS (Mode A)', async () => {
+      class SequenceUtterance {
+        static latest: SequenceUtterance | null = null;
+        text: string;
+        onend: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        onboundary: (() => void) | null = null;
+        constructor(text: string) {
+          this.text = text;
+          SequenceUtterance.latest = this;
+        }
+      }
+      (
+        window as unknown as { SpeechSynthesisUtterance: unknown }
+      ).SpeechSynthesisUtterance = SequenceUtterance;
+
+      const events: string[] = [];
+      const onSpeakStart = vi.fn((text?: string) => {
+        events.push(`start:${text}`);
+      });
+      const onSpeaking = vi.fn((text?: string) => {
+        events.push(`speaking:${text}`);
+      });
+      const onSpeakEnd = vi.fn(() => {
+        events.push('end');
+      });
+
+      const tts: TTSEngine = initDefaultTTSEngine({
+        ttsEndpoint: '',
+        onSpeakStart,
+        onSpeaking,
+        onSpeakEnd
+      });
+
+      const seq = tts.beginSpeech?.() ?? 1;
+      tts.pushSpeech?.(seq, '第一句。');
+      tts.pushSpeech?.(seq, '第二句。');
+      tts.endSpeech?.(seq);
+
+      await new Promise((r) => setTimeout(r, 60));
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeakStart).toHaveBeenCalledWith('第一句。');
+      expect(onSpeaking).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledWith('第一句。');
+
+      SequenceUtterance.latest?.onend?.();
+      await new Promise((r) => setTimeout(r, 60));
+
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledTimes(2);
+      expect(onSpeaking).toHaveBeenNthCalledWith(2, '第二句。');
+
+      SequenceUtterance.latest?.onend?.();
+      expect(onSpeakEnd).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([
+        'start:第一句。',
+        'speaking:第一句。',
+        'speaking:第二句。',
+        'end'
+      ]);
+    });
+
+    it('should fire onSpeakStart once and onSpeaking for every sentence in multi-sentence neural TTS (Mode A)', async () => {
+      const createdSources: Array<{
+        buffer: unknown;
+        playbackRate: { value: number };
+        connect: ReturnType<typeof vi.fn>;
+        start: ReturnType<typeof vi.fn>;
+        stop: ReturnType<typeof vi.fn>;
+        onended: (() => void) | null;
+      }> = [];
+
+      const mockAnalyser = {
+        fftSize: 128,
+        smoothingTimeConstant: 0,
+        connect: vi.fn(),
+        getByteTimeDomainData: vi.fn()
+      };
+      const mockAudioBuffer = { duration: 1.0 };
+
+      (window as unknown as { AudioContext: unknown }).AudioContext =
+        class MockMultiAudioContext {
+          state = 'running';
+          destination = {};
+          createBufferSource() {
+            const source = {
+              buffer: null as unknown,
+              playbackRate: { value: 1 },
+              connect: vi.fn(),
+              start: vi.fn(),
+              stop: vi.fn(),
+              onended: null as (() => void) | null
+            };
+            createdSources.push(source);
+            return source;
+          }
+          createAnalyser() {
+            return mockAnalyser;
+          }
+          decodeAudioData() {
+            return Promise.resolve(mockAudioBuffer);
+          }
+          resume() {
+            return Promise.resolve();
+          }
+        };
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(1024)
+      });
+
+      const events: string[] = [];
+      const onSpeakStart = vi.fn((text?: string) => {
+        events.push(`start:${text}`);
+      });
+      const onSpeaking = vi.fn((text?: string) => {
+        events.push(`speaking:${text}`);
+      });
+      const onSpeakEnd = vi.fn(() => {
+        events.push('end');
+      });
+
+      const tts: TTSEngine = initDefaultTTSEngine({
+        ttsEndpoint: 'https://tts.example.com/api',
+        onSpeakStart,
+        onSpeaking,
+        onSpeakEnd
+      });
+
+      const seq = tts.beginSpeech?.() ?? 1;
+      tts.pushSpeech?.(seq, '神經第一句。');
+      tts.pushSpeech?.(seq, '神經第二句。');
+      tts.endSpeech?.(seq);
+
+      await new Promise((r) => setTimeout(r, 60));
+      expect(createdSources).toHaveLength(1);
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledTimes(1);
+
+      createdSources[0].onended?.();
+      await new Promise((r) => setTimeout(r, 60));
+
+      expect(createdSources).toHaveLength(2);
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledTimes(2);
+      expect(onSpeaking).toHaveBeenNthCalledWith(2, '神經第二句。');
+
+      createdSources[1].onended?.();
+      expect(onSpeakEnd).toHaveBeenCalledTimes(1);
+      expect(events).toEqual([
+        'start:神經第一句。',
+        'speaking:神經第一句。',
+        'speaking:神經第二句。',
+        'end'
+      ]);
+    });
   });
 });

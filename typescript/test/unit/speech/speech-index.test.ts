@@ -759,14 +759,16 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       vi.useRealTimers();
     });
 
-    it('should trigger ttsSetting callbacks onSpeaking, onSpeakEnd, and onSpeechWait (lines 258-271)', async () => {
+    it('should independently forward ttsSetting callbacks onSpeakStart, onSpeaking, onSpeakEnd, and onSpeechWait (Mode A)', async () => {
       interface CapturedTtsOptions {
         onSpeakStart?: (t: string) => void;
+        onSpeaking?: (t: string) => void;
         onSpeakEnd?: () => void;
         onSpeechWait?: (seq?: number) => void;
       }
       let capturedTtsOptions: CapturedTtsOptions | undefined;
 
+      const onSpeakStart = vi.fn();
       const onSpeaking = vi.fn();
       const onSpeechWait = vi.fn();
 
@@ -783,7 +785,8 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
         };
       };
 
-      await initSpeechEngine({
+      const engine = await initSpeechEngine({
+        onSpeakStart,
         onSpeaking,
         onSpeechWait,
         customEngines: {
@@ -793,10 +796,35 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
         }
       });
 
-      // Invoke internal callbacks
+      // Invoke internal callbacks independently
       const ttsOpts = capturedTtsOptions as CapturedTtsOptions;
-      ttsOpts?.onSpeakStart?.('自訂音訊');
-      expect(onSpeaking).toHaveBeenCalledWith('自訂音訊');
+      ttsOpts?.onSpeakStart?.('第一句音訊');
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeakStart).toHaveBeenCalledWith('第一句音訊');
+      expect(onSpeaking).not.toHaveBeenCalled();
+
+      ttsOpts?.onSpeaking?.('第一句音訊');
+      ttsOpts?.onSpeaking?.('第二句音訊');
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledTimes(2);
+      expect(onSpeaking).toHaveBeenNthCalledWith(1, '第一句音訊');
+      expect(onSpeaking).toHaveBeenNthCalledWith(2, '第二句音訊');
+
+      // Verify spokenAudioText deduplicates only the first chunk, allowing subsequent chunks to fire onSpeaking
+      onSpeakStart.mockClear();
+      onSpeaking.mockClear();
+      engine.spokenAudioText = '第一句。第二句。';
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledTimes(1);
+
+      ttsOpts?.onSpeakStart?.('第一句。');
+      ttsOpts?.onSpeaking?.('第一句。');
+      expect(onSpeakStart).toHaveBeenCalledTimes(1);
+      expect(onSpeaking).toHaveBeenCalledTimes(1);
+
+      ttsOpts?.onSpeaking?.('第二句。');
+      expect(onSpeaking).toHaveBeenCalledTimes(2);
+      expect(onSpeaking).toHaveBeenNthCalledWith(2, '第二句。');
 
       ttsOpts?.onSpeechWait?.(123);
       expect(onSpeechWait).toHaveBeenCalledWith(123);
