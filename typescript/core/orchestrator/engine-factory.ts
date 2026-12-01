@@ -889,6 +889,9 @@ export async function setupSpeechEngine({
     onSpeakStart: (text: string) => {
       callOptionEvent(options, widget, 'onSpeakStart', text);
     },
+    onSpeaking: (text: string) => {
+      callOptionEvent(options, widget, 'onSpeaking', text);
+    },
     onSpeakEnd: () => {
       const { skinEngine } = getEngines();
       if (

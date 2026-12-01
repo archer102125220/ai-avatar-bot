@@ -440,8 +440,10 @@ export interface AvatarBotOptions {
     shortLabel?: string,
     ...args: unknown[]
   ) => void;
-  /** Callback fired when speech synthesis starts speaking. */
+  /** Callback fired once when speech synthesis begins speaking its first audio chunk. */
   onSpeakStart?: (text: string, ...args: unknown[]) => void;
+  /** Callback fired each time a speech sentence/chunk begins playing (including continuous/streaming sentences). */
+  onSpeaking?: (text: string, ...args: unknown[]) => void;
   /** Callback fired when speech synthesis finishes speaking. */
   onSpeakEnd?: (...args: unknown[]) => void;
   /** Callback fired when an answer chunk is streamed. */

@@ -986,6 +986,9 @@ async function bootstrapDemo(): Promise<void> {
       updateTelemetryEngine(activeMode);
     },
     onSpeakStart(text) {
+      console.log('[avatar] speak start:', text);
+    },
+    onSpeaking(text) {
       console.log('[avatar] speaking:', text);
       if (typeof text === 'string' && text !== '') {
         appendPlaygroundLog(`🔊 語音播報: ${text}`);
