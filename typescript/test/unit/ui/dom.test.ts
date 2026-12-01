@@ -144,7 +144,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBeNull();
     expect(uiDom.micButtonEl.getAttribute('aria-pressed')).toBe('false');
-    expect(uiDom.suggestionsEl.style.display).toBe('flex');
+    expect(uiDom.suggestionsEl.style.display).toBe('');
   });
 
   it('should handle static container positioning and fallback mic/voice translations without i18nEngine', () => {

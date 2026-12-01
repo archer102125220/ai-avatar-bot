@@ -87,7 +87,7 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBeNull();
       expect(uiDom.historyPanelEl.inert).toBe(true);
       expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('false');
-      expect(uiDom.suggestionsEl.style.display).toBe('flex');
+      expect(uiDom.suggestionsEl.style.display).toBe('');
       expect(uiDom.bubbleEl.style.opacity).toBe('');
     });
   });

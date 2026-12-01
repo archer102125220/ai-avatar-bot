@@ -48,7 +48,7 @@ describe('UI Suggestions (renderSuggestions)', () => {
       mockContext as unknown as Parameters<typeof renderSuggestions>[0]
     );
 
-    const titleEl = uiDom.suggestionsEl.querySelector('.sg-label');
+    const titleEl = uiDom.suggestionsEl.querySelector('.suggestions-title');
     expect(titleEl).toBeDefined();
     expect(titleEl?.textContent).toContain('你可以問我');
 
@@ -68,7 +68,7 @@ describe('UI Suggestions (renderSuggestions)', () => {
       mockContext as unknown as Parameters<typeof renderSuggestions>[0]
     );
 
-    const titleEl = uiDom.suggestionsEl.querySelector('.sg-label');
+    const titleEl = uiDom.suggestionsEl.querySelector('.suggestions-title');
     expect(titleEl?.textContent).toContain('可以跟我聊');
 
     const suggestionButtons =
@@ -87,7 +87,7 @@ describe('UI Suggestions (renderSuggestions)', () => {
       mockContext as unknown as Parameters<typeof renderSuggestions>[0]
     );
 
-    const titleEl = uiDom.suggestionsEl.querySelector('.sg-label');
+    const titleEl = uiDom.suggestionsEl.querySelector('.suggestions-title');
     expect(titleEl?.textContent).toBe('🌟 自訂推薦問答：');
 
     const suggestionButtons =
