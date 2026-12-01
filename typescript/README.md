@@ -373,7 +373,10 @@ const options: AvatarBotOptions = {
     console.log('Avatar Bot ready!', widget);
   },
   onSpeakStart: (text: string) => {
-    console.log('Avatar speaking:', text);
+    console.log('Avatar started speaking:', text);
+  },
+  onSpeaking: (text: string) => {
+    console.log('Avatar speaking sentence:', text);
   },
   onError: (error: Error) => {
     console.error('Runtime error:', error);
@@ -635,8 +638,9 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | :--- | :--- | :--- |
 | `onReady` | `(widget: AiAvatarWidget) => void` | Fired when all sub-engines are initialized and mounted. |
 | `onTapAvatar` | `(widget: AiAvatarWidget) => void` | Fired when the user taps or clicks on the avatar. |
-| `onSpeakStart` | `(text: string) => void` | Fired when TTS begins speaking. |
-| `onSpeakEnd` | `() => void` | Fired when TTS finishes speaking. |
+| `onSpeakStart` | `(text: string) => void` | Fired once when a speech utterance or stream begins speaking its first audio chunk. |
+| `onSpeaking` | `(text: string) => void` | Fired each time a spoken sentence/chunk begins playing (fires for both the first sentence and every subsequent sentence in continuous/streaming speech). |
+| `onSpeakEnd` | `() => void` | Fired once when the entire speech queue finishes speaking. |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | Fired on each incremental answer stream chunk with raw underlying chunk forwarded. |
 | `onStreamEnd` | `(fullText: string) => void` | Fired when brain LLM stream completes. |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[Experimental]** Fired when AI model reasoning/thinking process begins (silent track). |
@@ -1828,7 +1832,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Removed deprecated WebLLM aliases (`llmModel`, `llmFallbackModel`) across `AvatarBotOptions`, `AiAvatarWidget`, `setupBrainEngine`, and `BrainEngine`, unifying on `webLlmModel` and `webLlmFallbackModel`.
     - Removed redundant `allowModelDrop` alias and unified `NormalizedOptionsResult.isModelDropEnabled` to `enableModelDrop` across all layers; removed unused `SpeechEngineSetting` type alias.
     - Wired missing top-level options: completed the `isolateModeHistory` reactive chain (`options` ➔ `rootStore` ➔ `setupBrainEngine` ➔ `widget` ➔ `subscribers`), forwarded `localeLabels` to `i18nEngine`, declared `onTapAvatar(widget)` on `AvatarBotOptions`, and typed `emotionToolsOptions` as `EmotionToolsPluginOptions`.
-    - Aligned top-level voice & locale callbacks to `onSpeakStart`, `onSpeakEnd`, `onMicStateChange`, `onVoiceStatusChange`, and `onLocaleChange`, and converged `onAddChatMessage` / `onUpdateChatMessage` across both `AvatarBotOptions` and `BrainEngine` to a single `(item: ChatLogItem) => void` signature (removing `fn.length > 1` arity sniffing).
+    - Established the Mode A three-stage speech lifecycle (`onSpeakStart` once on first audio chunk ➔ `onSpeaking` per spoken sentence in continuous/streaming speech ➔ `onSpeakEnd` on queue completion), aligned remaining voice & locale callbacks to `onMicStateChange`, `onVoiceStatusChange`, and `onLocaleChange`, and converged `onAddChatMessage` / `onUpdateChatMessage` across both `AvatarBotOptions` and `BrainEngine` to a single `(item: ChatLogItem) => void` signature (removing `fn.length > 1` arity sniffing).
   - **Stages 3–6 (Scheduled for Subsequent Sessions 📋)**: Step-by-step alignment of `AiAvatarWidget` and `rootStore` unidirectional data flow, orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
 
 ---

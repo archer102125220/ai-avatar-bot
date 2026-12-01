@@ -71,7 +71,7 @@
     4. `emotionToolsOptions`：於 `core/orchestrator/types.ts` 匯入並二次導出 `EmotionToolsPluginOptions`，將 `AvatarBotOptions.emotionToolsOptions` 強型別化。
 - [x] **2.4 頂層事件回呼名稱與簽名對齊**
   - **已拍板決策**：
-    1. 語音與語系回呼：頂層 `AvatarBotOptions` 與 `setupSpeechEngine` / `setupI18nSubscribers` 直接正名為 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`（補齊第二參數 `continuousMode`）、`onVoiceStatusChange`（參數正名 `continuousMode`）與 **`onLocaleChange`**（對齊頂層 `locale` / `localeLabels` 與 `I18nEngine.onLocaleChange`；`SpeechEngine` 移除 `onLanguageChange` 消除三重觸發仍依 `TODO-6` 收網）。
+    1. 語音與語系回呼：頂層 `AvatarBotOptions`、`core/speech` 與 `setupSpeechEngine` / `setupI18nSubscribers` 確立模式 A 三段式語音生命週期 **`onSpeakStart`**（初次開口 1 次）➔ **`onSpeaking`**（逐句連續播報，正式自 `@deprecated` 轉正）➔ **`onSpeakEnd`**（全部結束 1 次），並正名為 `onMicStateChange`（補齊第二參數 `continuousMode`）、`onVoiceStatusChange`（參數正名 `continuousMode`）與 **`onLocaleChange`**（對齊頂層 `locale` / `localeLabels` 與 `I18nEngine.onLocaleChange`；`SpeechEngine` 移除 `onLanguageChange` 消除三重觸發仍依 `TODO-6` 收網）。
     2. 對話歷史回呼：`AvatarBotOptions` 與 `BrainEngineOptions` / `BrainEngine` 100% 同步收斂為單一 `(item: ChatLogItem, ...args: unknown[]) => void` 簽名，徹底移除 `engine-factory.ts` 與 `core/brain/index.ts` 中的 `fn.length > 1` 參數個數嗅探（含 `setupToolsEngine` 無 `brainEngine` fallback 分支亦組裝 `ChatLogItem` 物件傳遞）。
     3. 0 引用舊型別別名：已移除 `SpeechEngineOptions as SpeechEngineSetting`。
 
@@ -150,4 +150,4 @@
 - [ ] **6.3 型別與設定介面後綴一致性（`*Options` vs `*Config` vs `*Params` vs `*Setting`）**
   - **檢查重點**：全套件公開匯出的設定型別後綴盤點（例如大部分引擎為 `*EngineOptions`，部分子結構為 `Skin2DConfig` / `CustomModeConfig` / `CreateAvatarWidgetParams` / `fetchSetting`），確認哪些屬於合理語意區隔、哪些應在 `v1.0.0` 前統一為 `*Options`。
 - [ ] **6.4 事件回呼命名時態與格式一致性（`on*Change` vs `on*Changed`、`on*Start/End` vs `on*ing`）**
-  - **檢查重點**：全套件所有 `on*` 事件回呼名稱盤點，確保跨引擎的時態慣例一致（例如現在式 `on*Change` vs 過去式 `on*Changed`、進行式 `onLlmLoading` / `onSpeaking` vs `onSpeakStart` / `onReasoningStart`）。
+  - **檢查重點**：全套件所有 `on*` 事件回呼名稱盤點，確保跨引擎的時態慣例一致（例如現在式 `on*Change` vs 過去式 `on*Changed`、進行式 `onLlmLoading` vs `on*Start` / `on*End`；*註：語音事件已確立模式 A 三段式 `onSpeakStart` / `onSpeaking` / `onSpeakEnd` ✅*）。

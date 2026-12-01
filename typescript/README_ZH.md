@@ -375,7 +375,10 @@ const options: AvatarBotOptions = {
     console.log('AI Avatar Bot 初始化完成！', widget);
   },
   onSpeakStart: (text: string) => {
-    console.log('虛擬人正在說話：', text);
+    console.log('虛擬人初次開口說話：', text);
+  },
+  onSpeaking: (text: string) => {
+    console.log('虛擬人正在朗讀句段：', text);
   },
   onError: (error: Error) => {
     console.error('發生運行時錯誤：', error);
@@ -637,8 +640,9 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | :--- | :--- | :--- |
 | `onReady` | `(widget: AiAvatarWidget) => void` | 所有子引擎初始化完成且掛載於 DOM 後觸發。 |
 | `onTapAvatar` | `(widget: AiAvatarWidget) => void` | 使用者點擊虛擬人化身時觸發。 |
-| `onSpeakStart` | `(text: string) => void` | 語音合成開始發聲時觸發。 |
-| `onSpeakEnd` | `() => void` | 語音播放結束時觸發。 |
+| `onSpeakStart` | `(text: string) => void` | 單次發言或串流朗讀初次開口（第一句發聲）時觸發 1 次。 |
+| `onSpeaking` | `(text: string) => void` | 每一句語音實際開始播報時觸發（含單句與多句／串流連續朗讀之每一句）。 |
+| `onSpeakEnd` | `() => void` | 整段語音佇列全部播放結束時觸發 1 次。 |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | 正式回答文字串流增量抵達時觸發（透傳底層原生 Chunk）。 |
 | `onStreamEnd` | `(fullText: string) => void` | 大腦 LLM 串流生成文字完全結束時觸發。 |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程開始時觸發（靜音軌）。 |
@@ -1830,7 +1834,7 @@ yarn test:smoke
     - 自 `AvatarBotOptions`、`AiAvatarWidget`、`setupBrainEngine` 及 `BrainEngine` 實例同步移除 WebLLM 舊別名（`llmModel`、`llmFallbackModel`），全套件統一為 `webLlmModel` 與 `webLlmFallbackModel`。
     - 移除冗餘的 `allowModelDrop` 別名，並將 `NormalizedOptionsResult.isModelDropEnabled` 一併正名為 `enableModelDrop`（全層級單一名稱貫穿）；移除 0 引用舊型別別名 `SpeechEngineSetting`。
     - 修補頂層漏接與強型別：補齊 `isolateModeHistory` 完整響應式鏈路（`options` ➔ `rootStore` ➔ `setupBrainEngine` ➔ `widget` ➔ `subscribers`）、補齊 `localeLabels` 並轉發至 `i18nEngine`、補宣告 `onTapAvatar(widget)`，並將 `emotionToolsOptions` 強型別化為 `EmotionToolsPluginOptions`。
-    - 將頂層語音與語系回呼正名為 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange`，並將 `AvatarBotOptions` 與 `BrainEngine` 的 `onAddChatMessage` / `onUpdateChatMessage` 統一收斂為單一 `(item: ChatLogItem) => void` 簽名（移除 `fn.length > 1` 參數個數嗅探）。
+    - 確立模式 A 三段式語音生命週期（`onSpeakStart` 初次開口 1 次 ➔ `onSpeaking` 逐句連續播報 ➔ `onSpeakEnd` 全部結束 1 次），將其餘語音與語系回呼正名為 `onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange`，並將 `AvatarBotOptions` 與 `BrainEngine` 的 `onAddChatMessage` / `onUpdateChatMessage` 統一收斂為單一 `(item: ChatLogItem) => void` 簽名（移除 `fn.length > 1` 參數個數嗅探）。
   - **階段三～階段六（待後續 Session 逐步推進 📋）**：依序處理控制器實例 `AiAvatarWidget` 與 `rootStore` 單向資料流、協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
 
 ---

@@ -91,9 +91,9 @@
     1. ~~[`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L151-L159) 讀寫舊名 `speechEngine.ttsRate` 與 `speechEngine.noSpeechRuns`（L90）。~~ *(已於 UI Step 3 遷移為 `playbackRate` 與 `consecutiveNoSpeechCount` ✅)*
     2. [`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L89) 以及 [`core/ui/history.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/history.ts#L32) 仍使用舊口語縮寫 `convoOn`，需隨耦合項 06 對齊語音引擎標準名 `continuousMode`。
     3. [`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L123) 仍讀寫 `speechEngine.ttsMuted`，需隨耦合項 06 對齊標準名 `isMuted`。
-    4. ~~頂層 `AvatarBotOptions`（`core/orchestrator/types.ts` 與 `engine-factory.ts`）仍使用舊回呼名稱（`onSpeaking`、`onSpeakingEnd`、`onMicStateChanged`、`onVoiceStatusChanged`、`onLanguageChanged`）。~~ *(已於 [`TODO-7` 階段二 (2.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 全面正名為 `onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange` ✅)*
+    4. ~~頂層 `AvatarBotOptions`（`core/orchestrator/types.ts` 與 `engine-factory.ts`）仍使用舊回呼名稱（`onSpeaking`、`onSpeakingEnd`、`onMicStateChanged`、`onVoiceStatusChanged`、`onLanguageChanged`）。~~ *(已於 [`TODO-7` 階段二 (2.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與語音三段式事件補強完成：將語音發聲事件正式拆分為模式 A 三段式生命週期——**`onSpeakStart`**（單次發言初次開口觸發 1 次）➔ **`onSpeaking`**（每一句開始播報時觸發，含單句與多句／串流連續朗讀，已自 `@deprecated` 轉正）➔ **`onSpeakEnd`**（全部播完觸發 1 次）；其餘回呼正名為 `onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange` ✅)*
   * **已拍板規格**：
-    - `core/ui/dom.ts`、`core/ui/types.ts` 與 `core/ui/events.ts`（`playbackRate` / `consecutiveNoSpeechCount`）已率先完成純淨化，頂層 `AvatarBotOptions` 語音與語系回呼亦已於 `TODO-7` 階段二完成正名。
+    - `core/ui/dom.ts`、`core/ui/types.ts` 與 `core/ui/events.ts`（`playbackRate` / `consecutiveNoSpeechCount`）已率先完成純淨化；`core/speech`（`tts.ts`、`index.ts`、`types.ts`）與頂層 `AvatarBotOptions` 已完成模式 A 三段式語音生命週期（`onSpeakStart` / `onSpeaking` / `onSpeakEnd`）與語音／語系回呼正名。
     - 剩餘 `convoOn` ➔ `continuousMode` 與 `ttsMuted` ➔ `isMuted` 於協調層收網時一併完成。
   * **收集進度**：✅ 已完成 UI 內部遷移與全點位盤點。
 
@@ -224,13 +224,13 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
 
 當所有引擎盤點完畢、協調層執行最後收網時，逐一驗收確認：
 
-- [ ] `core/speech/` 完全清除 `spokenAudioText`、`spokenDisplayText`、`isProcessing`、`onTapTimer`、`triggerTap()`、實例方法 `drainSentences` 以及過渡期 `@deprecated` 別名（`preloadTapGreeting`、`ttsRate`、`noSpeechRuns`、舊式 `-ed` 回呼）。
+- [ ] `core/speech/` 完全清除 `spokenAudioText`、`spokenDisplayText`、`isProcessing`、`onTapTimer`、`triggerTap()`、實例方法 `drainSentences` 以及過渡期 `@deprecated` 別名（`preloadTapGreeting`、`ttsRate`、`noSpeechRuns`、`onSpeakingEnd`、舊式 `-ed` 回呼；註：`onSpeaking` 已轉正為每句播報事件而保留）。
 - [ ] `core/tools/` 徹底移除 `onSpokenAudioPlayNow`，改發送中立通知回呼。
 - [ ] `core/i18n/` 完整接管語音模組的所有提示訊息字典與語言顯示標籤。
 - [ ] `core/ui/` 完整接管字幕氣泡 DOM 生命週期與 6 秒定時器，移除 `UiDom.onTapTimer` 死屬性，並於 `events.ts` 改用 `playbackRate` 與 `consecutiveNoSpeechCount`。
 - [ ] `core/orchestrator/interaction.ts` 自主維護點擊防抖，直接呼叫 `preloadAudio()` 與 `speak()`。
 - [ ] `core/orchestrator/pipeline-*.ts` 全面改用 `speechEngine.speak()`、`isMuted` 與頂層純函式 `import { drainSentences } from '@/core/speech'`。
-- [x] `core/orchestrator/types.ts`（`AvatarBotOptions`）與 `engine-factory.ts` 全面對齊標準語音回呼命名（`onSpeakStart`、`onSpeakEnd`、`onMicStateChange`、`onVoiceStatusChange`，以及語系回呼正名為 `onLocaleChange`；已於 `TODO-7` 階段二完成 ✅）。
+- [x] `core/speech/` 與 `core/orchestrator/`（`AvatarBotOptions`、`engine-factory.ts`）已完成模式 A 三段式語音生命週期（`onSpeakStart` 初次開口 1 次 ➔ `onSpeaking` 每句連續播報 ➔ `onSpeakEnd` 全部結束）與回呼正名（`onMicStateChange`、`onVoiceStatusChange`、`onLocaleChange`）✅。
 - [ ] 單元測試全數通過（`yarn test:unit`）且型別檢查零錯誤（`yarn test:typecheck`）。
 - [ ] `README_ZH.md` 狀態更新為 `✅ TODO 4 (Implemented)`。
 
