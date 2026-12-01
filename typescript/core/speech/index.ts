@@ -217,7 +217,11 @@ export async function initSpeechEngine(
   const emitSpeakStart = (audioText: string): void => {
     if (typeof setting.onSpeakStart === 'function') {
       setting.onSpeakStart(audioText);
-    } else if (typeof setting.onSpeaking === 'function') {
+    }
+  };
+
+  const emitSpeaking = (audioText: string): void => {
+    if (typeof setting.onSpeaking === 'function') {
       setting.onSpeaking(audioText);
     }
   };
@@ -264,7 +268,8 @@ export async function initSpeechEngine(
   };
 
   let isSpokenAudioStateDispatching = false;
-  let spokenAudioNotifiedSeq: number | null = null;
+  let spokenAudioStartNotifiedSeq: number | null = null;
+  let spokenAudioSpeakingNotifiedSeq: number | null = null;
 
   let spokenDisplayTextTimer: ReturnType<typeof setTimeout> | null = null;
   store.subscribe('spokenDisplayText', (displayText: string) => {
@@ -332,6 +337,7 @@ export async function initSpeechEngine(
     if (typeof audioState?.text === 'string' && audioState.text.trim() !== '') {
       store.setState({ spokenDisplayText: audioState.text });
       emitSpeakStart(audioState.text);
+      emitSpeaking(audioState.text);
       isSpokenAudioStateDispatching = true;
       try {
         speechEngine.speak(
@@ -340,7 +346,8 @@ export async function initSpeechEngine(
             ? audioState.options
             : { instant: true }
         );
-        spokenAudioNotifiedSeq = speechEngine.speakSeq;
+        spokenAudioStartNotifiedSeq = speechEngine.speakSeq;
+        spokenAudioSpeakingNotifiedSeq = speechEngine.speakSeq;
       } finally {
         isSpokenAudioStateDispatching = false;
       }
@@ -362,14 +369,27 @@ export async function initSpeechEngine(
     onSpeakStart: (audioText?: string) => {
       if (
         isSpokenAudioStateDispatching === true ||
-        (spokenAudioNotifiedSeq !== null &&
-          spokenAudioNotifiedSeq === speechEngine.speakSeq)
+        (spokenAudioStartNotifiedSeq !== null &&
+          spokenAudioStartNotifiedSeq === speechEngine.speakSeq)
       ) {
-        spokenAudioNotifiedSeq = null;
+        spokenAudioStartNotifiedSeq = null;
         return;
       }
       if (typeof audioText === 'string' && audioText !== '') {
         emitSpeakStart(audioText);
+      }
+    },
+    onSpeaking: (audioText?: string) => {
+      if (
+        isSpokenAudioStateDispatching === true ||
+        (spokenAudioSpeakingNotifiedSeq !== null &&
+          spokenAudioSpeakingNotifiedSeq === speechEngine.speakSeq)
+      ) {
+        spokenAudioSpeakingNotifiedSeq = null;
+        return;
+      }
+      if (typeof audioText === 'string' && audioText !== '') {
+        emitSpeaking(audioText);
       }
     },
     onSpeakEnd: () => {
@@ -577,7 +597,8 @@ export async function initSpeechEngine(
 
     stopSpeaking(): void {
       speechEngine.speakSeq++;
-      spokenAudioNotifiedSeq = null;
+      spokenAudioStartNotifiedSeq = null;
+      spokenAudioSpeakingNotifiedSeq = null;
       if (ttsEngine !== null) {
         ttsEngine.stop();
       }

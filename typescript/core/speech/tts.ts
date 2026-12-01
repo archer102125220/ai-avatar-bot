@@ -320,6 +320,7 @@ export function initDefaultTTSEngine(
     gender = GENDER_MAP.female,
     locale = 'zh-TW',
     onSpeakStart,
+    onSpeaking,
     onSpeakEnd,
     onSpeechWait,
     onSpokenDisplayTextChange
@@ -752,11 +753,15 @@ export function initDefaultTTSEngine(
     currentState.audioMouth = 0.12;
     currentState.mouthValue = Math.max(currentState.mouthValue, 0.12);
 
+    const safeText = typeof text === 'string' ? text : '';
     if (currentState.hasStartedSpeaking !== true) {
       currentState.hasStartedSpeaking = true;
       if (typeof onSpeakStart === 'function') {
-        onSpeakStart(typeof text === 'string' ? text : '');
+        onSpeakStart(safeText);
       }
+    }
+    if (typeof onSpeaking === 'function') {
+      onSpeaking(safeText);
     }
 
     function runAudioVisualizationLoop(): void {
@@ -927,11 +932,15 @@ export function initDefaultTTSEngine(
       window.speechSynthesis.speak(utterance);
       store.setState({ isSpeaking: true });
       currentState.mouthTarget = 0.7;
+      const safeText = typeof text === 'string' ? text : '';
       if (currentState.hasStartedSpeaking !== true) {
         currentState.hasStartedSpeaking = true;
         if (typeof onSpeakStart === 'function') {
-          onSpeakStart(text);
+          onSpeakStart(safeText);
         }
+      }
+      if (typeof onSpeaking === 'function') {
+        onSpeaking(safeText);
       }
       currentState.speakBrowserTimer = setTimeout(() => {
         try {

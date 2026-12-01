@@ -221,8 +221,10 @@ export interface TTSEngineOptions {
   gender?: Gender;
   /** Language locale code. */
   locale?: string;
-  /** Callback fired when speech synthesis playback begins. */
+  /** Callback fired once when a speech utterance/stream begins speaking its first audio chunk. */
   onSpeakStart?: (audioText?: string) => void;
+  /** Callback fired each time a speech sentence/chunk begins playing (including continuous/streaming sentences). */
+  onSpeaking?: (audioText?: string) => void;
   /** Callback fired when speech synthesis playback completes. */
   onSpeakEnd?: () => void;
   /** Callback fired when speech queue is waiting for next streaming text chunk. */
@@ -364,9 +366,9 @@ export interface SpeechEngineOptions {
   onSpokenDisplayTextChange?: (displayText: string) => void;
   /** Callback fired when subtitle bubble times out. */
   onSpokenDisplayTextTimeout?: () => void;
-  /** Callback fired when audio speech playback begins. */
+  /** Callback fired once when a speech utterance/stream begins speaking its first audio chunk. */
   onSpeakStart?: (audioText: string) => void;
-  /** @deprecated 請改用 onSpeakStart */
+  /** Callback fired each time a speech sentence/chunk begins playing (including continuous/streaming sentences). */
   onSpeaking?: (audioText: string) => void;
   /** Callback fired when audio speech playback completely ends. */
   onSpeakEnd?: () => void;
