@@ -26,26 +26,16 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
   context.uiDom.isHistoryOpen = open === true;
 
   if (suggestionsEl instanceof HTMLElement) {
-    // suggestionsEl.style.display =
-    //   open === true
-    //     ? 'none'
-    //     : context.speechEngine?.isListening === true ||
-    //         context.speechEngine?.convoOn === true
-    //       ? 'none'
-    //       : 'flex';
-
     const suggestionsIsClose =
       open === true ||
       context.speechEngine?.isListening === true ||
       context.speechEngine?.convoOn === true;
+    suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
 
-    if (
-      suggestionsIsClose === true &&
-      window.getComputedStyle(suggestionsEl).display !== 'none'
-    ) {
-      suggestionsEl.style.display = 'none';
-    } else {
+    if (suggestionsIsClose === false) {
       suggestionsEl.style.display = '';
+    } else if (window.getComputedStyle(suggestionsEl).display !== 'none') {
+      suggestionsEl.style.display = 'none';
     }
   }
 

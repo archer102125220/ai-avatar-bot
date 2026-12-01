@@ -124,9 +124,10 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBe('listening');
     expect(uiDom.micButtonEl.getAttribute('aria-pressed')).toBe('true');
+    expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
     expect(uiDom.suggestionsEl.style.display).toBe('none');
 
-    // 2. ConvoOn without listening
+    // 2. ConvoOn without listening (consecutive closed state must stay hidden)
     uiDom.updateMicState({
       isListening: false,
       continuousMode: true,
@@ -134,6 +135,8 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBeNull();
     expect(uiDom.micButtonEl.getAttribute('aria-pressed')).toBe('true');
+    expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
+    expect(uiDom.suggestionsEl.style.display).toBe('none');
 
     // 3. Completely idle
     uiDom.updateMicState({
@@ -144,6 +147,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBeNull();
     expect(uiDom.micButtonEl.getAttribute('aria-pressed')).toBe('false');
+    expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('false');
     expect(uiDom.suggestionsEl.style.display).toBe('');
   });
 

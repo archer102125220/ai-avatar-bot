@@ -78,8 +78,14 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBe('true');
       expect(uiDom.historyPanelEl.inert).toBe(false);
       expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('true');
+      expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
       expect(uiDom.suggestionsEl.style.display).toBe('none');
       expect(uiDom.bubbleEl.style.opacity).toBe('0');
+
+      // Consecutive closed call must preserve hidden fallback style
+      setHistoryOpen(getContext(), true);
+      expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
+      expect(uiDom.suggestionsEl.style.display).toBe('none');
 
       setHistoryOpen(getContext(), false);
 
@@ -87,6 +93,7 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBeNull();
       expect(uiDom.historyPanelEl.inert).toBe(true);
       expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('false');
+      expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('false');
       expect(uiDom.suggestionsEl.style.display).toBe('');
       expect(uiDom.bubbleEl.style.opacity).toBe('');
     });

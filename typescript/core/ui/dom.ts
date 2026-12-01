@@ -465,14 +465,12 @@ export function initUi(
       if (suggestionsEl instanceof HTMLElement) {
         const suggestionsIsClose =
           nextListening === true || nextContinuousMode === true;
+        suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
 
-        if (
-          suggestionsIsClose === true &&
-          window.getComputedStyle(suggestionsEl).display !== 'none'
-        ) {
-          suggestionsEl.style.display = 'none';
-        } else {
+        if (suggestionsIsClose === false) {
           suggestionsEl.style.display = '';
+        } else if (window.getComputedStyle(suggestionsEl).display !== 'none') {
+          suggestionsEl.style.display = 'none';
         }
       }
     },
