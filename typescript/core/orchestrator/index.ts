@@ -217,15 +217,6 @@ export async function initAvatarBot(
     i18n: i18nEngine
   });
 
-  if (typeof options.onReady === 'function') {
-    aiAvatarWidget.onReady = options.onReady.bind(aiAvatarWidget);
-  }
-
-  if (typeof options.onMinimalTrigger === 'function') {
-    aiAvatarWidget.onMinimalTrigger =
-      options.onMinimalTrigger.bind(aiAvatarWidget);
-  }
-
   initSkinModeChangeButton(aiAvatarWidget, {
     has2D: skinEngine?.has2D === true,
     has3D: skinEngine?.has3D === true,

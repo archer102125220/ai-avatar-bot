@@ -627,5 +627,18 @@ export function createAvatarWidget({
     }
   };
 
+  if (typeof options?.onReady === 'function') {
+    aiAvatarWidget.onReady = options.onReady.bind(aiAvatarWidget);
+  }
+
+  if (typeof options?.onMinimalTrigger === 'function') {
+    aiAvatarWidget.onMinimalTrigger =
+      options.onMinimalTrigger.bind(aiAvatarWidget);
+  }
+
+  if (typeof options?.onError === 'function') {
+    aiAvatarWidget.onError = options.onError.bind(aiAvatarWidget);
+  }
+
   return aiAvatarWidget;
 }
