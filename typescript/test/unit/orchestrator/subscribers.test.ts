@@ -540,5 +540,156 @@ describe('Orchestrator Store & i18n Subscribers', () => {
         });
       }).not.toThrow();
     });
+
+    it('should sync enableModelDrop and enableSkinModeToggle via rootStore (including Headless UI guard)', () => {
+      const updateModelDropListeners = vi.fn();
+      const skinModeButtonEl = document.createElement('button');
+      const localStore = createBaseStore({
+        enableModelDrop: false,
+        enableSkinModeToggle: true,
+        isMinimal: false
+      });
+
+      const localUiDom = {
+        ...mockUiDom,
+        skinModeButtonEl
+      };
+      const localWidget = {
+        ...mockWidget,
+        uiDom: localUiDom,
+        skinEngine: {
+          has2D: true,
+          has3D: true,
+          engineMode: '2d'
+        }
+      } as unknown as AiAvatarWidget;
+
+      setupStoreSubscribers({
+        widget: localWidget,
+        rootStore: localStore,
+        i18nEngine,
+        getUiDom: () => localUiDom as unknown as UiDom,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            skinEngine: localWidget.skinEngine
+          }) as unknown as ReturnType<GetEnginesFn>,
+        updateModelDropListeners
+      });
+
+      localStore.setState({ enableModelDrop: true });
+      expect(updateModelDropListeners).toHaveBeenCalledTimes(1);
+      expect(updateModelDropListeners).toHaveBeenCalledWith(true);
+
+      localStore.setState({ enableSkinModeToggle: false });
+      expect(skinModeButtonEl.style.display).toBe('none');
+
+      localStore.setState({ enableSkinModeToggle: true });
+      expect(skinModeButtonEl.style.display).toBe('');
+
+      // Headless UI without skinModeButtonEl should not log console.error
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const headlessStore = createBaseStore({ enableSkinModeToggle: true });
+      setupStoreSubscribers({
+        widget: localWidget,
+        rootStore: headlessStore,
+        i18nEngine,
+        getUiDom: () => ({}) as unknown as UiDom,
+        getEngines
+      });
+      headlessStore.setState({ enableSkinModeToggle: false });
+      expect(errorSpy).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it('should skip redundant brainEngine writes when value already matches (equality guard)', () => {
+      const enableMemorySetSpy = vi.fn();
+      let memoryEnabled = false;
+      const customBrain = {
+        ...mockEngines.brainEngine,
+        memory: {
+          get enabled() {
+            return memoryEnabled;
+          },
+          set enabled(val: boolean) {
+            enableMemorySetSpy(val);
+            memoryEnabled = val;
+          }
+        }
+      };
+
+      const localStore = createBaseStore({
+        enableMemory: true
+      });
+
+      setupStoreSubscribers({
+        widget: mockWidget,
+        rootStore: localStore,
+        i18nEngine,
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            brainEngine: customBrain
+          }) as unknown as ReturnType<GetEnginesFn>
+      });
+
+      // rootStore transitions true -> false, but customBrain.memory.enabled is already false
+      localStore.setState({ enableMemory: false });
+      expect(enableMemorySetSpy).not.toHaveBeenCalled();
+
+      // Transition false -> true triggers exactly once
+      localStore.setState({ enableMemory: true });
+      expect(enableMemorySetSpy).toHaveBeenCalledTimes(1);
+      expect(enableMemorySetSpy).toHaveBeenCalledWith(true);
+    });
+
+    it('should bidirectionally sync isMinimal between rootStore and uiDom without infinite loops', () => {
+      const uiStore = createBaseStore({ isMinimal: false });
+      const localRootStore = createBaseStore({ isMinimal: false });
+      const showMinimalEl = vi.fn();
+      const hiddenMinimalEl = vi.fn();
+      const onMinimalTrigger = vi.fn();
+
+      const reactiveUiDom = {
+        ...mockUiDom,
+        get isMinimal() {
+          return uiStore.getState().isMinimal;
+        },
+        set isMinimal(val: boolean) {
+          uiStore.setState({ isMinimal: val === true });
+        },
+        subscribe: uiStore.subscribe
+      };
+
+      const localWidget = {
+        ...mockWidget,
+        showMinimalEl,
+        hiddenMinimalEl,
+        onMinimalTrigger
+      } as unknown as AiAvatarWidget;
+
+      setupStoreSubscribers({
+        widget: localWidget,
+        rootStore: localRootStore,
+        i18nEngine,
+        getUiDom: () => reactiveUiDom as unknown as UiDom,
+        getEngines
+      });
+
+      // Direction 1: rootStore -> uiDom + DOM + onMinimalTrigger
+      localRootStore.setState({ isMinimal: true });
+      expect(reactiveUiDom.isMinimal).toBe(true);
+      expect(showMinimalEl).toHaveBeenCalledTimes(1);
+      expect(onMinimalTrigger).toHaveBeenCalledTimes(1);
+      expect(onMinimalTrigger).toHaveBeenCalledWith(true, localWidget);
+
+      // Direction 2: custom UI / uiDom -> rootStore + DOM + onMinimalTrigger
+      reactiveUiDom.isMinimal = false;
+      expect(localRootStore.getState().isMinimal).toBe(false);
+      expect(hiddenMinimalEl).toHaveBeenCalledTimes(1);
+      expect(onMinimalTrigger).toHaveBeenCalledTimes(2);
+      expect(onMinimalTrigger).toHaveBeenLastCalledWith(false, localWidget);
+    });
   });
 });

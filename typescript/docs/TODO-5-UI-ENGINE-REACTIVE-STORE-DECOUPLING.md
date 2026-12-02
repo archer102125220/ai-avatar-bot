@@ -266,6 +266,8 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [x] 將 `events.ts`（7 處）與 `history.ts`（1 處）對 `speechEngine.spokenDisplayText` 的賦值，全面改為直接呼叫 `uiDom.toast(message)`。
 - [x] 將 `events.ts` 內的 `ttsRate`、`noSpeechRuns` 遷移為語音引擎已支援的標準命名（`playbackRate`、`consecutiveNoSpeechCount`）。
 - [x] 補齊 `@ai-avatar-bot/sdk/ui` 獨立子路徑匯出、`CustomEnginesConfig.ui` 整顆引擎取代支援，並讓 `initUi(container)` 支援可選自動建立 `#stage`。
+- [x] 配合 [`TODO-7` 階段三 (3.3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，將 `widget.isMinimal` 納入 `rootStore` 並於協調層建立帶相等性守衛的 `rootStore ⇄ uiDom.isMinimal` 雙向安全橋接（完整支援 `customEngines.ui` / Headless UI 訂閱與反向更新）。
+- [ ] *(待評估)* 獨立使用 `@ai-avatar-bot/sdk/ui`（無協調器）時，評估 `uiDom.isMinimal` 變更是否應由 `UiEngine` 自行驅動預設 `minimalEl` / `stageEl` 顯隱（目前僅更新 `UiEngineStore`，DOM 顯隱邏輯位於協調器 `widget.showMinimalEl()` / `hiddenMinimalEl()`）。
 - [ ] 配合 TODO 1，在大腦 `BrainStoreState`（[`core/brain/internal-store.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/internal-store.ts)）擴充雙軌屬性：
   - **`displayText`**（視覺顯示軌，含思考提示 `'讓我想想…'` 與串流逐字打字）➔ 由 `UIEngine` 監聽並更新 `bubbleText`。
   - **`spokenText`**（語音發聲軌，僅含需朗讀之完句，思考時不觸發）➔ 由 `SpeechEngine` 監聽並觸發 `speak()`。

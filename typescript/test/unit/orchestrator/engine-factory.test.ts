@@ -188,6 +188,7 @@ describe('Orchestrator Engine Factory', () => {
       autoContinueMode: 'single_turn',
       autoContinuePrompt: null,
       locale: 'zh-TW',
+      isMinimal: false,
       enableSkinModeToggle: true,
       modes: {},
       enableModelDrop: true,

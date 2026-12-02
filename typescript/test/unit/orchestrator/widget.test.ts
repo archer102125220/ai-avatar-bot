@@ -1,18 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as uiModule from '@/core/ui';
 import { createAvatarWidget } from '@/core/orchestrator/widget';
+import { setupStoreSubscribers } from '@/core/orchestrator/subscribers';
 import { initAvatarBot } from '@/core/orchestrator/index';
 import { createBaseStore } from '@/core/store';
 import { initI18nEngine } from '@/core/i18n';
 import {
-  DEFAULT_LLM_MODEL,
-  STATE_MAP,
+  AI_PROVIDER_STATUS_MAP,
   ENGINE_MODE_MAP,
-  AVATAR_MODE_MAP,
   FIT_MODE_MAP,
-  BRAIN_ENGINE_TYPE_MAP,
   AUTO_CONTINUE_MODE_MAP,
-  LLM_FINISH_REASON_MAP,
   GENDER_MAP
 } from '@/core/constants';
 import type {
@@ -79,6 +76,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       autoContinueMode: 'single_turn',
       autoContinuePrompt: null,
       locale: 'zh-TW',
+      isMinimal: false,
       enableModelDrop: false,
       enableSkinModeToggle: true,
       modes: { customMode: {} },
@@ -160,31 +158,27 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     };
   const getUiDom = () => mockUiDom as unknown as UiDom;
 
-  it('should expose all constants correctly', () => {
+  it('should expose options snapshot and availableModes cleanly without static constant getters', () => {
     const widget = createAvatarWidget({
       options: {},
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     expect(widget.options).toEqual({});
-    expect(widget.DEFAULT_LLM_MODEL).toBe(DEFAULT_LLM_MODEL);
-    expect(widget.STATE_MAP).toBe(STATE_MAP);
-    expect(widget.ENGINE_MODE_MAP).toBe(ENGINE_MODE_MAP);
-    expect(widget.AVATAR_MODE_MAP).toBe(AVATAR_MODE_MAP);
-    expect(widget.FIT_MODE_MAP).toBe(FIT_MODE_MAP);
-    expect(widget.BRAIN_ENGINE_TYPE_MAP).toBe(BRAIN_ENGINE_TYPE_MAP);
-    expect(widget.AUTO_CONTINUE_MODE_MAP).toBe(AUTO_CONTINUE_MODE_MAP);
-    expect(widget.LLM_FINISH_REASON_MAP).toBe(LLM_FINISH_REASON_MAP);
     expect(widget.availableModes).toContain('assistant');
     expect(widget.availableModes).toContain('companion');
     expect(widget.availableModes).toContain('customMode');
+    expect(
+      (widget as unknown as Record<string, unknown>).DEFAULT_LLM_MODEL
+    ).toBeUndefined();
+    expect(
+      (widget as unknown as Record<string, unknown>).STATE_MAP
+    ).toBeUndefined();
   });
 
   it('should proxy brain engine methods (buildLLMMessages, classifyEmotion, applyEmotionFromText, answerQuestion, handleUser)', async () => {
@@ -193,11 +187,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     expect(widget.buildLLMMessages?.()).toEqual([
@@ -249,11 +241,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     // Valid gender
@@ -293,11 +283,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     widget.locale = 'en-US';
@@ -313,11 +301,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine: null as unknown as I18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
     widgetNoI18n.locale = 'ja-JP';
     expect(widgetNoI18n.locale).toBe('ja-JP');
@@ -329,10 +315,17 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
+      handleUser: mockHandleUser
+    });
+
+    setupStoreSubscribers({
+      widget,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines,
       updateModelDropListeners: mockUpdateModelDropListeners
     });
 
@@ -404,15 +397,26 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
   });
 
   it('should handle all suggestion getters and setters and batch setSuggestedQuestions', () => {
+    const initialOptions = {
+      suggestedQuestions: ['Q1'],
+      suggestedTitle: 'Title1'
+    };
     const widget = createAvatarWidget({
-      options: {},
+      options: initialOptions,
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
+      handleUser: mockHandleUser
+    });
+
+    setupStoreSubscribers({
+      widget,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines,
       updateModelDropListeners: mockUpdateModelDropListeners
     });
 
@@ -522,11 +526,13 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(widget.enableModelDrop).toBe(true);
     expect(mockUpdateModelDropListeners).toHaveBeenCalledWith(true);
 
-    // Test setSuggestedQuestions partial updates
+    // Test setSuggestedQuestions partial updates and ensure options snapshot stays untouched
     widget.setSuggestedQuestions(['OnlyQ']);
     expect(widget.suggestedQuestions).toEqual(['OnlyQ']);
     widget.setSuggestedQuestions(undefined, 'OnlyTitle');
     expect(widget.suggestedTitle).toBe('OnlyTitle');
+    expect(widget.options.suggestedQuestions).toEqual(['Q1']);
+    expect(widget.options.suggestedTitle).toBe('Title1');
   });
 
   it('should handle initAvatarBot with standard non-iframe mode, onReady, and model drop enabled', async () => {
@@ -580,32 +586,41 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     }
   });
 
-  it('should handle widget isMinimal property setter with onMinimalTrigger callback', () => {
+  it('should handle widget isMinimal property setter with onMinimalTrigger callback and uiDom sync', () => {
     const onMinimalTrigger = vi.fn();
     const widget = createAvatarWidget({
-      options: {},
+      options: { onMinimalTrigger },
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
-    widget.onMinimalTrigger = onMinimalTrigger;
+    setupStoreSubscribers({
+      widget,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines
+    });
+
     expect(widget.isMinimal).toBe(false);
 
     // Switch to minimal = true
     widget.isMinimal = true;
     expect(widget.isMinimal).toBe(true);
+    expect(rootStore.getState().isMinimal).toBe(true);
+    expect(mockUiDom.isMinimal).toBe(true);
     expect(onMinimalTrigger).toHaveBeenCalledWith(true, widget);
     expect(mockUiDom.minimalEl.style.display).toBe('flex');
 
     // Switch to minimal = false
     widget.isMinimal = false;
     expect(widget.isMinimal).toBe(false);
+    expect(rootStore.getState().isMinimal).toBe(false);
+    expect(mockUiDom.isMinimal).toBe(false);
     expect(onMinimalTrigger).toHaveBeenCalledWith(false, widget);
     expect(mockUiDom.minimalEl.style.display).toBe('none');
 
@@ -620,11 +635,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     expect(() => {
@@ -646,7 +659,6 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine: null as unknown as I18nEngine,
-      initialMinimal: false,
       getUiDom: () =>
         null as unknown as ReturnType<
           Parameters<typeof createAvatarWidget>[0]['getUiDom']
@@ -718,7 +730,6 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines: () =>
         customEngines as unknown as ReturnType<
@@ -855,7 +866,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(bot2?.uiDom.langButtonEl.textContent).toBe('zh-TW');
   });
 
-  it('should expose reasoning, OOM fallback, and stream chunk callback getters', () => {
+  it('should expose isolateModeHistory, isSummarizing, resetCompanionFallback, and keep options snapshot intact', () => {
     const onLlmOomFallback = vi.fn();
     const onReasoningStart = vi.fn();
     const onReasoningChunk = vi.fn();
@@ -875,14 +886,18 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
-    expect(widget.webLlmFallbackModel).toBe('Qwen2.5-1.5B');
+    expect(widget.options.webLlmFallbackModel).toBe('Qwen2.5-1.5B');
+    expect(widget.options.enableOomFallback).toBe(true);
+    expect(widget.options.onLlmOomFallback).toBe(onLlmOomFallback);
+    expect(widget.options.onReasoningStart).toBe(onReasoningStart);
+    expect(widget.options.onReasoningChunk).toBe(onReasoningChunk);
+    expect(widget.options.onReasoningEnd).toBe(onReasoningEnd);
+    expect(widget.options.onStreamChunk).toBe(onStreamChunk);
     expect(widget.isolateModeHistory).toBe(false);
     widget.isolateModeHistory = true;
     expect(rootStore.getState().isolateModeHistory).toBe(true);
@@ -890,15 +905,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(widget.isSummarizing).toBe(false);
     expect(typeof widget.resetCompanionFallback).toBe('function');
     widget.resetCompanionFallback();
-    expect(widget.enableOomFallback).toBe(true);
-    expect(widget.onLlmOomFallback).toBe(onLlmOomFallback);
-    expect(widget.onReasoningStart).toBe(onReasoningStart);
-    expect(widget.onReasoningChunk).toBe(onReasoningChunk);
-    expect(widget.onReasoningEnd).toBe(onReasoningEnd);
-    expect(widget.onStreamChunk).toBe(onStreamChunk);
   });
 
-  it('should expose store, AI provider status maps, readiness getter, and callbacks', () => {
+  it('should expose store and AI provider readiness getter without redundant constant or callback proxies', () => {
     const onAiProviderConnecting = vi.fn();
     const onAiProviderConnected = vi.fn();
     const onAiProviderError = vi.fn();
@@ -912,33 +921,25 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     expect(widget.store).toBe(rootStore);
-    expect(widget.AI_PROVIDER_STATUS_MAP).toBeDefined();
-    expect(widget.AI_PROVIDER_STATUS_MAP.IDLE).toBe('idle');
-    expect(widget.AI_PROVIDER_STATUS_MAP.CONNECTED).toBe('connected');
-    expect(widget.AI_PROVIDER_PING_STRATEGY_MAP).toBeDefined();
-    expect(widget.AI_PROVIDER_PING_STRATEGY_MAP.EAGER).toBe('eager');
-
-    expect(widget.onAiProviderConnecting).toBe(onAiProviderConnecting);
-    expect(widget.onAiProviderConnected).toBe(onAiProviderConnected);
-    expect(widget.onAiProviderError).toBe(onAiProviderError);
+    expect(widget.options.onAiProviderConnecting).toBe(onAiProviderConnecting);
+    expect(widget.options.onAiProviderConnected).toBe(onAiProviderConnected);
+    expect(widget.options.onAiProviderError).toBe(onAiProviderError);
 
     // Initial state: idle -> not ready
     expect(widget.isAiProviderReady).toBe(false);
 
     // Set to connected
-    rootStore.setState({ aiProviderStatus: widget.AI_PROVIDER_STATUS_MAP.CONNECTED });
+    rootStore.setState({ aiProviderStatus: AI_PROVIDER_STATUS_MAP.CONNECTED });
     expect(widget.isAiProviderReady).toBe(true);
 
     // Set to error
-    rootStore.setState({ aiProviderStatus: widget.AI_PROVIDER_STATUS_MAP.ERROR });
+    rootStore.setState({ aiProviderStatus: AI_PROVIDER_STATUS_MAP.ERROR });
     expect(widget.isAiProviderReady).toBe(false);
   });
 
@@ -951,11 +952,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     const fetchSetting = { headers: { Authorization: 'Bearer test' } };
@@ -976,11 +975,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     const statusUpdates: string[] = [];
@@ -1047,11 +1044,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines,
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     // Test getter
@@ -1086,7 +1081,6 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       container,
       rootStore,
       i18nEngine,
-      initialMinimal: false,
       getUiDom,
       getEngines: () => ({
         brainEngine: null,
@@ -1094,8 +1088,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
         skinEngine: null,
         toolsEngine: null
       }),
-      handleUser: mockHandleUser,
-      updateModelDropListeners: mockUpdateModelDropListeners
+      handleUser: mockHandleUser
     });
 
     expect(widgetWithNullBrain.aiProviderHeaders).toEqual({});
@@ -1194,5 +1187,108 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       expect.any(Object)
     );
     expect(botWidget?.uiDom).toBe(customUiInstance);
+  });
+
+  it('should bind options.onError, onReady, and onMinimalTrigger immediately in createAvatarWidget', () => {
+    const onError = vi.fn();
+    const onReady = vi.fn();
+    const onMinimalTrigger = vi.fn();
+
+    const widget = createAvatarWidget({
+      options: { onError, onReady, onMinimalTrigger },
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines,
+      handleUser: mockHandleUser
+    });
+
+    expect(typeof widget.onError).toBe('function');
+    expect(typeof widget.onReady).toBe('function');
+    expect(typeof widget.onMinimalTrigger).toBe('function');
+
+    const sampleError = new Error('Init skin failed');
+    widget.onError?.(sampleError, widget);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(sampleError, widget);
+  });
+
+  it('should avoid double writes on brain setters while still recovering drifted customEngines.brain state', () => {
+    const memorySetSpy = vi.fn();
+    let memoryEnabled = true;
+    mockEngines.brainEngine.memory = {
+      get enabled() {
+        return memoryEnabled;
+      },
+      set enabled(val: boolean) {
+        memorySetSpy(val);
+        memoryEnabled = val;
+      }
+    };
+
+    const widget = createAvatarWidget({
+      options: {},
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines,
+      handleUser: mockHandleUser
+    });
+
+    setupStoreSubscribers({
+      widget,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines
+    });
+
+    // Normal toggle: rootStore subscriber writes exactly once (zero double write)
+    widget.enableMemory = false;
+    expect(memorySetSpy).toHaveBeenCalledTimes(1);
+    expect(memorySetSpy).toHaveBeenLastCalledWith(false);
+    expect(widget.enableMemory).toBe(false);
+
+    // Simulate external / customEngines.brain drift bypassing widget/rootStore
+    memoryEnabled = true;
+    expect(rootStore.getState().enableMemory).toBe(false);
+    expect(widget.enableMemory).toBe(true);
+
+    // Setting back to rootStore's existing value (false) must recover drift without getting stuck
+    widget.enableMemory = false;
+    expect(memorySetSpy).toHaveBeenCalledTimes(2);
+    expect(memorySetSpy).toHaveBeenLastCalledWith(false);
+    expect(widget.enableMemory).toBe(false);
+
+    // Setting same value again with no drift performs zero writes
+    widget.enableMemory = false;
+    expect(memorySetSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('should sync widget.isMinimal and uiDom.isMinimal during initAvatarBot and runtime toggles', async () => {
+    const onMinimalTrigger = vi.fn();
+    const botWidget = await initAvatarBot({
+      container,
+      isMinimal: true,
+      onMinimalTrigger
+    });
+
+    expect(botWidget).toBeDefined();
+    expect(botWidget?.isMinimal).toBe(true);
+    expect(botWidget?.store.getState().isMinimal).toBe(true);
+    expect(botWidget?.uiDom.isMinimal).toBe(true);
+    expect(onMinimalTrigger).toHaveBeenCalledTimes(1);
+    expect(onMinimalTrigger).toHaveBeenCalledWith(true, botWidget);
+
+    // Reverse update from uiDom syncs back to widget & rootStore
+    if (botWidget) {
+      botWidget.uiDom.isMinimal = false;
+      expect(botWidget.isMinimal).toBe(false);
+      expect(botWidget.store.getState().isMinimal).toBe(false);
+      expect(onMinimalTrigger).toHaveBeenCalledTimes(2);
+      expect(onMinimalTrigger).toHaveBeenLastCalledWith(false, botWidget);
+    }
   });
 });

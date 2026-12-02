@@ -1561,9 +1561,6 @@ export interface AiAvatarWidget {
   autoContinueMode: AutoContinueMode;
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
-  readonly reasoning?: ReasoningOptions;
-  webLlmFallbackModel?: string | null | false;
-  enableOomFallback?: boolean;
   readonly isSummarizing: boolean;
   resetCompanionFallback(): void;
 }
@@ -1822,7 +1819,7 @@ yarn test:smoke
     - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，並將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`。
   - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除 `onLanguageChanged` 三重觸發與接入 `customEngines.i18n` 非同步驗證。
 
-### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～二已完成 ✅ / 階段三～六推進中 📋）
+### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～三已完成 ✅ / 階段四～六推進中 📋）
 - **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)。
 - **背景**：各子引擎本體重構完畢後，針對協調器與引擎外共用層進行全面盤點，分為六個階段逐步討論與收斂。
 - **階段成果與規劃**：
@@ -1835,7 +1832,12 @@ yarn test:smoke
     - 移除冗餘的 `allowModelDrop` 別名，並將 `NormalizedOptionsResult.isModelDropEnabled` 一併正名為 `enableModelDrop`（全層級單一名稱貫穿）；移除 0 引用舊型別別名 `SpeechEngineSetting`。
     - 修補頂層漏接與強型別：補齊 `isolateModeHistory` 完整響應式鏈路（`options` ➔ `rootStore` ➔ `setupBrainEngine` ➔ `widget` ➔ `subscribers`）、補齊 `localeLabels` 並轉發至 `i18nEngine`、補宣告 `onTapAvatar(widget)`，並將 `emotionToolsOptions` 強型別化為 `EmotionToolsPluginOptions`。
     - 確立模式 A 三段式語音生命週期（`onSpeakStart` 初次開口 1 次 ➔ `onSpeaking` 逐句連續播報 ➔ `onSpeakEnd` 全部結束 1 次），將其餘語音與語系回呼正名為 `onMicStateChange`、`onVoiceStatusChange` 與 `onLocaleChange`，並將 `AvatarBotOptions` 與 `BrainEngine` 的 `onAddChatMessage` / `onUpdateChatMessage` 統一收斂為單一 `(item: ChatLogItem) => void` 簽名（移除 `fn.length > 1` 參數個數嗅探）。
-  - **階段三～階段六（待後續 Session 逐步推進 📋）**：依序處理控制器實例 `AiAvatarWidget` 與 `rootStore` 單向資料流、協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
+  - **階段三：控制器實例 `AiAvatarWidget` 與 `rootStore` 淨化重構（已完成 ✅）**：
+    - 移除 `AiAvatarWidget` 上 11 個冗餘唯讀設定／回呼代理 Getter（`onLlmOomFallback`、`onAiProviderConnecting/Connected/Error`、`onReasoningStart/Chunk/End`、`onStreamChunk`、`webLlmFallbackModel`、`enableOomFallback`、`reasoning`），並全面移除 `AiAvatarWidget`（11 個）與 `BrainEngine`（8 個）執行期實例上的大寫靜態常數 Getter（降低實作 `customEngines.brain` 門檻，六大子引擎與協調器統一由 `@ai-avatar-bot/sdk/constants` 匯入常數）。
+    - 修補 `options.onError` 漏綁定，並將 `onReady`、`onMinimalTrigger` 與 `onError` 提前至 `createAvatarWidget()` 建立實例時立即綁定（確保子引擎與 `customEngines.*` 初始化期間皆可觸發）；同步將 `AiAvatarWidget.onMinimalTrigger` 第二參數收緊為 `AiAvatarWidget`。
+    - 消除 `widget.ts` 9 個大腦設定 Setter 的雙重賦值，統一由 `rootStore` 單向驅動並於 `subscribers.ts` 加上寫入前相等性守衛、於 `widget.ts` 加上 `customEngines.brain` 偏離補寫防卡死守衛；補齊 `enableModelDrop` 與 `enableSkinModeToggle`（含 Headless UI DOM 守衛）訂閱；停止在 `suggested*` Setter 覆寫 `widget.options` 快照。
+    - 將 `isMinimal` 納入 `rootStore`（`AvatarBotStoreState`），於 `subscribers.ts` 建立帶相等性守衛之 `rootStore ⇄ uiDom.isMinimal` 雙向安全橋接（完整相容 `customEngines.ui` / Headless UI、`isIframe` 與首次初始化回呼）。
+  - **階段四～階段六（待後續 Session 逐步推進 📋）**：依序處理協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
 
 ---
 

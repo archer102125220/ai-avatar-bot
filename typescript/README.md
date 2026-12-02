@@ -1559,9 +1559,6 @@ export interface AiAvatarWidget {
   autoContinueMode: AutoContinueMode;
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
-  readonly reasoning?: ReasoningOptions;
-  webLlmFallbackModel?: string | null | false;
-  enableOomFallback?: boolean;
   readonly isSummarizing: boolean;
   resetCompanionFallback(): void;
 }
@@ -1820,7 +1817,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, and widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`.
   - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, eliminate `onLanguageChanged` triple-firing, and integrate `validateI18nEngine` into async `customEngines.i18n` verification.
 
-### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–2 Completed ✅ / Stages 3–6 Active 📋)
+### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–3 Completed ✅ / Stages 4–6 Active 📋)
 - **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md).
 - **Background**: Following the completion of individual sub-engine audits, a comprehensive 6-stage checklist was established to audit and converge the orchestrator and shared foundation layers ahead of `v1.0.0`.
 - **Delivered Milestones & Next Steps**:
@@ -1833,7 +1830,12 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Removed redundant `allowModelDrop` alias and unified `NormalizedOptionsResult.isModelDropEnabled` to `enableModelDrop` across all layers; removed unused `SpeechEngineSetting` type alias.
     - Wired missing top-level options: completed the `isolateModeHistory` reactive chain (`options` ➔ `rootStore` ➔ `setupBrainEngine` ➔ `widget` ➔ `subscribers`), forwarded `localeLabels` to `i18nEngine`, declared `onTapAvatar(widget)` on `AvatarBotOptions`, and typed `emotionToolsOptions` as `EmotionToolsPluginOptions`.
     - Established the Mode A three-stage speech lifecycle (`onSpeakStart` once on first audio chunk ➔ `onSpeaking` per spoken sentence in continuous/streaming speech ➔ `onSpeakEnd` on queue completion), aligned remaining voice & locale callbacks to `onMicStateChange`, `onVoiceStatusChange`, and `onLocaleChange`, and converged `onAddChatMessage` / `onUpdateChatMessage` across both `AvatarBotOptions` and `BrainEngine` to a single `(item: ChatLogItem) => void` signature (removing `fn.length > 1` arity sniffing).
-  - **Stages 3–6 (Scheduled for Subsequent Sessions 📋)**: Step-by-step alignment of `AiAvatarWidget` and `rootStore` unidirectional data flow, orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
+  - **Stage 3: Controller Instance `AiAvatarWidget` & `rootStore` Purification (Completed ✅)**:
+    - Removed 11 redundant readonly option/callback proxy getters (`onLlmOomFallback`, `onAiProviderConnecting/Connected/Error`, `onReasoningStart/Chunk/End`, `onStreamChunk`, `webLlmFallbackModel`, `enableOomFallback`, `reasoning`) from `AiAvatarWidget`, and removed all remaining uppercase static constant getters from both `AiAvatarWidget` (11 getters) and `BrainEngine` (8 getters) — lowering the implementation burden for `customEngines.brain` and aligning all runtime instances with ESM `@ai-avatar-bot/sdk/constants`.
+    - Fixed missing `options.onError` binding and moved `onReady`, `onMinimalTrigger`, and `onError` binding into `createAvatarWidget()` so errors and mount events during sub-engine / `customEngines.*` initialization are reliably captured; tightened `AiAvatarWidget.onMinimalTrigger` to receive `widget: AiAvatarWidget`.
+    - Eliminated double writes across 9 brain config setters in `widget.ts` in favor of `rootStore`-driven unidirectional sync with equality guards in `subscribers.ts` and drift-recovery guards for `customEngines.brain`; added `rootStore` subscriptions for `enableModelDrop` and `enableSkinModeToggle` (with Headless UI DOM guards); stopped mutating `widget.options` inside suggestion setters.
+    - Promoted `isMinimal` into `rootStore` (`AvatarBotStoreState`) and established an equality-guarded bidirectional bridge (`rootStore ⇄ uiDom.isMinimal`) in `subscribers.ts` for seamless Headless / `customEngines.ui` sync while preserving `isIframe` and initial callback behavior.
+  - **Stages 4–6 (Scheduled for Subsequent Sessions 📋)**: Orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
 
 ---
 

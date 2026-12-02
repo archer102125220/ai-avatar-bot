@@ -388,5 +388,25 @@ describe('Orchestrator Options & Configuration', () => {
       ).toBeUndefined();
       expect(JSON.stringify(state)).not.toContain('secret-bot-token');
     });
+
+    it('should initialize rootStore.isMinimal based on isMinimal and isIframe flags', () => {
+      const container = document.createElement('div');
+
+      const normDefault = normalizeOptions({ container });
+      expect(normDefault.initialMinimal).toBe(false);
+      expect(normDefault.rootStore.getState().isMinimal).toBe(false);
+
+      const normMinimal = normalizeOptions({ container, isMinimal: true });
+      expect(normMinimal.initialMinimal).toBe(true);
+      expect(normMinimal.rootStore.getState().isMinimal).toBe(true);
+
+      const normIframe = normalizeOptions({
+        container,
+        isIframe: true,
+        isMinimal: true
+      });
+      expect(normIframe.initialMinimal).toBe(false);
+      expect(normIframe.rootStore.getState().isMinimal).toBe(false);
+    });
   });
 });

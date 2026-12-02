@@ -24,10 +24,10 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | ✅ 已完成 | L34 – L55 |
 | **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`options.ts`、`index.ts`、`widget.ts`、`subscribers.ts`、`interaction.ts`、`engine-factory.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L58 – L77 |
-| **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L80 – L96 |
-| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L99 – L121 |
-| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待下個 Session 討論 | ⏳ 待處理 | L124 – L134 |
-| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L138 – L153 |
+| **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts`、`options.ts`、`types.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L80 – L100 |
+| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L103 – L125 |
+| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待下個 Session 討論 | ⏳ 待處理 | L128 – L139 |
+| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L142 – L157 |
 
 ---
 
@@ -77,22 +77,26 @@
 
 ---
 
-## 🎛️ 階段三：控制器實例 `AiAvatarWidget` 與 `rootStore`（💬 待下個 Session 討論）
+## 🎛️ 階段三：控制器實例 `AiAvatarWidget` 與 `rootStore`（✅ 已完成）
 
-- [ ] **3.1 `AiAvatarWidget` 實例上的唯讀 `on*` 回呼 Getter 與常數 Getter 範圍檢視**
-  - **位置**：[orchestrator/types.ts#L576-L588](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L576-L588)、[orchestrator/types.ts#L615-L618](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L615-L618)、[orchestrator/types.ts#L697-L716](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L697-L716)、[orchestrator/widget.ts#L79-L117](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L79-L117)、[orchestrator/widget.ts#L536-L576](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L536-L576)
-  - **討論重點**：
-    1. `widget` 實例除了 `widget.options` 外，又單獨將 8 個回呼（`onLlmOomFallback`、`onAiProviderConnecting/Connected/Error`、`onReasoningStart/Chunk/End`、`onStreamChunk`）與 3 個設定（`webLlmFallbackModel`、`enableOomFallback`、`reasoning`）做成唯讀 Getter（全專案 `core/` 與 `example/` 0 引用，且其他回呼未掛載，造成介面不對稱）。
-    2. 延續階段一「近代套件不在執行期實例掛載靜態常數」的討論，確認 `widget`（與 `brainEngine`）實例上的大寫常數 Getter（`STATE_MAP`、`ENGINE_MODE_MAP`、`DEFAULT_LLM_MODEL` 等）要保留主常數或一併從實例層精簡。
-- [ ] **3.2 消除 `widget.ts` Setter 與 `subscribers.ts` 雙重賦值，並補齊 Store 訂閱**
-  - **位置**：[orchestrator/widget.ts#L389-L534](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L389-L534)、[orchestrator/widget.ts#L578-L605](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L578-L605)、[orchestrator/subscribers.ts#L78-L179](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L78-L179)
-  - **討論重點**：`enableMemory`、`enableAiProvider`、`preloadWebLLM`、`autoFallbackWebLLM`、`enableAutoContinue`、`maxAutoContinuations`、`autoContinueMode`、`autoContinuePrompt` 在 `widget.ts` Setter 先呼叫 `rootStore.setState`（同步觸發 `subscribers.ts` 寫入 `brainEngine`），Setter 內又寫第二次 `brainEngine`；反之 `enableModelDrop` 與 `enableSkinModeToggle` 的副作用只寫在 `widget.ts` Setter 而未在 `subscribers.ts` 訂閱 `rootStore`。應統一由 `rootStore` 單向驅動。
-- [ ] **3.3 `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）狀態同步**
-  - **位置**：[orchestrator/widget.ts#L238-L280](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L238-L280)、[core/ui/dom.ts#L332-L338](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L332-L338)
-  - **討論重點**：`widget.ts` 以私有 `_isMinimal` 管理最小化，切換時未同步更新 `TODO-5` 建立的 `uiDom.isMinimal`（`UiEngineStore`）。
-- [ ] **3.4 `options.onError` 全域錯誤回呼漏綁定與 `onReady` / `onMinimalTrigger` 綁定時機修正**
-  - **位置**：[orchestrator/index.ts#L220-L227](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L220-L227)、[orchestrator/engine-factory.ts#L1394-L1440](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1394-L1440)
-  - **討論重點**：`setupSkinEngine` 發生錯誤時會檢查 `if (typeof widget.onError === 'function')`，但 `initAvatarBot` 完全漏綁 `options.onError`，且 `onReady` / `onMinimalTrigger` 在 `await setupSkinEngine` 之後才綁定；應移至 `createAvatarWidget` 建立實例時立即綁定。
+- [x] **3.1 `AiAvatarWidget`（與 `BrainEngine`）實例上的唯讀 `on*` 回呼／設定 Getter 與大寫靜態常數 Getter 清理**
+  - **位置**：[orchestrator/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts)、[orchestrator/widget.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts)、[core/ui/types.ts#L219](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L219)、[core/brain/types.ts#L903](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts#L903)、[core/brain/index.ts#L328](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts#L328)
+  - **已拍板決策**：
+    1. 移除 `AiAvatarWidget` 上 11 個冗餘唯讀代理 Getter（`onLlmOomFallback`、`onAiProviderConnecting/Connected/Error`、`onReasoningStart/Chunk/End`、`onStreamChunk`、`webLlmFallbackModel`、`enableOomFallback`、`reasoning`），初始化設定統一透過 `widget.options.*` 存取，主動健康檢查與狀態訂閱透過 `widget.pingAiProvider()` 與 `widget.store.subscribe('aiProviderStatus')`。
+    2. 採方案 A 全面移除 `AiAvatarWidget`（11 個）與 `BrainEngine`（8 個）執行期實例上的大寫靜態常數 Getter，大幅降低實作 `customEngines.brain` 的介面負擔，六大子引擎與協調器統一走 `@ai-avatar-bot/sdk/constants`。
+    3. 將 `AiAvatarWidget.onMinimalTrigger` 第二參數收緊為 `widget: AiAvatarWidget`（搭配 `UiContext.onMinimalTrigger` 改用方法簽名以維持嚴格型別相容）。
+- [x] **3.2 消除 `widget.ts` Setter 與 `subscribers.ts` 雙重賦值，並補齊 Store 訂閱（兼顧 `customEngines` 防呆）**
+  - **位置**：[orchestrator/widget.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts)、[orchestrator/subscribers.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts)、[orchestrator/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts)
+  - **已拍板決策**：
+    1. 9 個大腦設定 Setter（`enableMemory`、`isolateModeHistory`、`enableAiProvider`、`preloadWebLLM`、`autoFallbackWebLLM`、`enableAutoContinue`、`maxAutoContinuations`、`autoContinueMode`、`autoContinuePrompt`）改由 `rootStore` 單向驅動（`subscribers.ts` 寫入前加相等性守衛），並於 `widget.ts` Setter 補上「`prevValue === newVal` 且底層大腦實值偏離時才補寫 1 次」的防卡死守衛；Getter 維持 `brain?.xxx ?? rootStore.getState().xxx ?? DEFAULT`。
+    2. 將 `updateModelDropListeners` 移交 `setupStoreSubscribers`，補齊 `enableModelDrop` 與 `enableSkinModeToggle`（帶 `skinModeButtonEl instanceof HTMLElement` 守衛，避免 Headless `customEngines.ui` 報錯）訂閱。
+    3. 6 個 `suggested*` Setter 與 `setSuggestedQuestions` 移除對 `options.*` 的副作用覆寫，維持 `widget.options` 快照純淨。
+- [x] **3.3 `widget.isMinimal`、`rootStore` 與 `uiDom.isMinimal`（`UiEngineStore`）雙向安全同步**
+  - **位置**：[orchestrator/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts)、[orchestrator/options.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts)、[orchestrator/widget.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts)、[orchestrator/subscribers.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts)、[orchestrator/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts)
+  - **已拍板決策**：採方案 A 將 `isMinimal` 納入 `AvatarBotStoreState`（移除私有 `_isMinimal`），並於 `subscribers.ts` 建立帶相等性守衛的 `rootStore ⇄ uiDom.isMinimal` 雙向安全橋接（無無限迴圈，完整支援 `customEngines.ui` / Headless UI），`showMinimalEl` / `hiddenMinimalEl` 補 `uiDom?.stageEl` 容錯 fallback，`initAvatarBot` 初始化收尾完整保留 `isIframe` 與首次 `onMinimalTrigger` 回呼行為；獨立使用 `initUi()` 時 `uiDom.isMinimal` 之 DOM 顯隱職責已同步記錄至 `TODO-5`。
+- [x] **3.4 `options.onError` 全域錯誤回呼漏綁定與 `onReady` / `onMinimalTrigger` 綁定時機修正**
+  - **位置**：[orchestrator/widget.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts)、[orchestrator/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts)
+  - **已拍板決策**：於 `createAvatarWidget()` 建立實例時立即綁定 `options.onReady`、`options.onMinimalTrigger` 與先前漏綁的 `options.onError`（移除 `index.ts` 在 `await setupSkinEngine` 後才綁定的程式碼），確保四大子引擎與 `customEngines.*` 初始化階段皆能即時捕獲錯誤與就緒事件。
 
 ---
 
@@ -127,7 +131,7 @@
   - **待同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
     - `pipeline-user.ts` 在非串流（知識庫檢索 `emitAnswer`）路徑下，`skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 的狀態歸位。
     - `core/plugins/emotion-tools.ts` 臉部表情（`setEmotion`）與肢體動作（`playGesture`）分流（對齊 `TODO-1` 耦合點 03）。
-    - `widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步。*(註：階段一已完成的 `enableSkinModeToggle` 單一名稱收斂、常數型別 SSOT 與 `TODO-7` 交叉引用已於階段一完成時先行同步至 `TODO-1`、`TODO-4`、`TODO-5`、`TODO-6` ✅)*。
+    - ~~`widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步~~*(已於階段三 (3.3) 完成雙向安全橋接並同步回寫 `TODO-5` ✅；階段三 (3.1) 移除 `BrainEngine` 8 個大寫常數 Getter 亦已同步回寫 `TODO-1` ✅；階段一之 `enableSkinModeToggle` 與常數型別 SSOT 亦已同步至 `TODO-1`/`4`/`5`/`6` ✅)*。
   - **待同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
     - `StreamSpeechState` 移除舊縮寫 `buf`（統一用 `sentenceBuffer` 搭配頂層純函式 `drainSentences`）。*(註：頂層 `AvatarBotOptions` 語音與語系回呼正名已於階段二完成並同步回寫 `TODO-4` ✅)*。
   - **待同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
