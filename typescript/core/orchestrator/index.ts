@@ -124,7 +124,6 @@ export async function initAvatarBot(
     container,
     rootStore,
     i18nEngine,
-    initialMinimal,
     getUiDom,
     getEngines,
     handleUser
@@ -251,6 +250,9 @@ export async function initAvatarBot(
   }
 
   if (aiAvatarWidget.isIframe === true) {
+    if (uiDom.isMinimal !== false) {
+      uiDom.isMinimal = false;
+    }
     if (typeof aiAvatarWidget.onMinimalTrigger === 'function') {
       aiAvatarWidget.onMinimalTrigger(
         options.isMinimal === true,
@@ -259,7 +261,17 @@ export async function initAvatarBot(
     }
     aiAvatarWidget.hiddenMinimalEl();
   } else {
-    aiAvatarWidget.isMinimal = options.isMinimal === true;
+    if (uiDom.isMinimal !== initialMinimal) {
+      uiDom.isMinimal = initialMinimal;
+    }
+    if (initialMinimal === true) {
+      aiAvatarWidget.showMinimalEl();
+    } else {
+      aiAvatarWidget.hiddenMinimalEl();
+    }
+    if (typeof aiAvatarWidget.onMinimalTrigger === 'function') {
+      aiAvatarWidget.onMinimalTrigger(initialMinimal, aiAvatarWidget);
+    }
   }
 
   return aiAvatarWidget;

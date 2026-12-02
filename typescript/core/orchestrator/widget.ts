@@ -30,7 +30,6 @@ export interface CreateAvatarWidgetParams {
   container: HTMLElement;
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
-  initialMinimal: boolean;
   getUiDom: () => UiDom;
   getEngines: () => {
     brainEngine: BrainEngine | null;
@@ -49,14 +48,13 @@ export function createAvatarWidget({
   container,
   rootStore,
   i18nEngine,
-  initialMinimal,
   getUiDom,
   getEngines,
   handleUser
 }: CreateAvatarWidgetParams): AiAvatarWidget {
   const isIframe = options?.isIframe === true;
 
-  const aiAvatarWidget: AiAvatarWidget & { _isMinimal: boolean } = {
+  const aiAvatarWidget: AiAvatarWidget = {
     get options(): AvatarBotOptions {
       return options;
     },
@@ -181,32 +179,22 @@ export function createAvatarWidget({
       return isIframe;
     },
 
-    _isMinimal: initialMinimal,
     get isMinimal(): boolean {
-      return this._isMinimal;
+      return rootStore.getState().isMinimal === true;
     },
     set isMinimal(newIsMinimal: boolean) {
       if (typeof newIsMinimal === 'boolean') {
-        this._isMinimal = newIsMinimal;
-
-        if (typeof this.onMinimalTrigger === 'function') {
-          this.onMinimalTrigger(newIsMinimal, this);
-        }
-
-        if (newIsMinimal === false) {
-          this.hiddenMinimalEl();
-        } else {
-          this.showMinimalEl();
-        }
+        rootStore.setState({ isMinimal: newIsMinimal });
       }
     },
     showMinimalEl(): void {
       const skinEngine = getEngines().skinEngine;
       const uiDom = getUiDom();
-      if (skinEngine?.stageEl instanceof HTMLElement) {
-        skinEngine.stageEl.style.left = '100vw';
-        skinEngine.stageEl.style.opacity = '0';
-        skinEngine.stageEl.style.userSelect = 'none';
+      const stageEl = skinEngine?.stageEl ?? uiDom?.stageEl;
+      if (stageEl instanceof HTMLElement) {
+        stageEl.style.left = '100vw';
+        stageEl.style.opacity = '0';
+        stageEl.style.userSelect = 'none';
       }
       if (uiDom?.minimalEl instanceof HTMLElement) {
         uiDom.minimalEl.style.display = 'flex';
@@ -215,10 +203,11 @@ export function createAvatarWidget({
     hiddenMinimalEl(): void {
       const skinEngine = getEngines().skinEngine;
       const uiDom = getUiDom();
-      if (skinEngine?.stageEl instanceof HTMLElement) {
-        skinEngine.stageEl.style.left = '';
-        skinEngine.stageEl.style.opacity = '1';
-        skinEngine.stageEl.style.userSelect = 'auto';
+      const stageEl = skinEngine?.stageEl ?? uiDom?.stageEl;
+      if (stageEl instanceof HTMLElement) {
+        stageEl.style.left = '';
+        stageEl.style.opacity = '1';
+        stageEl.style.userSelect = 'auto';
       }
       if (uiDom?.minimalEl instanceof HTMLElement) {
         uiDom.minimalEl.style.display = 'none';

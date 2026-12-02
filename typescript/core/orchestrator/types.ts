@@ -710,6 +710,7 @@ export interface AvatarBotStoreState {
   aiProviderError: string | null;
   modes: Record<string, CustomModeConfig>;
   locale: string;
+  isMinimal: boolean;
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
   /** @experimental AI reasoning output is currently an experimental feature. */

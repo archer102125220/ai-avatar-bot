@@ -260,6 +260,7 @@ export function normalizeOptions(
         : typeof locale === 'string' && locale !== ''
           ? locale
           : 'zh-TW',
+    isMinimal: initialMinimal,
     enableModelDrop,
     enableSkinModeToggle,
     reasoning: safeReasoning,

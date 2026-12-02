@@ -318,6 +318,40 @@ export function setupStoreSubscribers({
     }
   );
 
+  rootStore.subscribe('isMinimal', (newIsMinimal: unknown) => {
+    if (typeof newIsMinimal !== 'boolean') {
+      return;
+    }
+    const uiDom = getUiDom();
+    if (
+      typeof uiDom === 'object' &&
+      uiDom !== null &&
+      uiDom.isMinimal !== newIsMinimal
+    ) {
+      uiDom.isMinimal = newIsMinimal;
+    }
+    if (newIsMinimal === true) {
+      widget.showMinimalEl();
+    } else {
+      widget.hiddenMinimalEl();
+    }
+    if (typeof widget.onMinimalTrigger === 'function') {
+      widget.onMinimalTrigger(newIsMinimal, widget);
+    }
+  });
+
+  const currentUiDom = getUiDom();
+  if (typeof currentUiDom?.subscribe === 'function') {
+    currentUiDom.subscribe('isMinimal', (newIsMinimal: boolean) => {
+      if (
+        typeof newIsMinimal === 'boolean' &&
+        rootStore.getState().isMinimal !== newIsMinimal
+      ) {
+        rootStore.setState({ isMinimal: newIsMinimal });
+      }
+    });
+  }
+
   const suggestionStateKeys = [
     'suggestedQuestions',
     'companionSuggestedQuestions',
