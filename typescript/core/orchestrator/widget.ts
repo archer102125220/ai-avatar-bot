@@ -1,13 +1,6 @@
 import {
-  DEFAULT_LLM_MODEL,
-  DEFAULT_LLM_FALLBACK_MODEL,
-  STATE_MAP,
-  ENGINE_MODE_MAP,
   AVATAR_MODE_MAP,
-  FIT_MODE_MAP,
-  BRAIN_ENGINE_TYPE_MAP,
   AUTO_CONTINUE_MODE_MAP,
-  LLM_FINISH_REASON_MAP,
   GENDER_MAP,
   DEFAULT_ENABLE_MEMORY,
   DEFAULT_ISOLATE_MODE_HISTORY,
@@ -16,8 +9,7 @@ import {
   DEFAULT_AUTO_CONTINUE_MODE,
   DEFAULT_ENABLE_MODEL_DROP,
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
-  AI_PROVIDER_STATUS_MAP,
-  AI_PROVIDER_PING_STRATEGY_MAP
+  AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
 import {
   initSkinModeChangeButton,
@@ -75,39 +67,6 @@ export function createAvatarWidget({
       return options;
     },
 
-    get DEFAULT_LLM_MODEL(): string {
-      return DEFAULT_LLM_MODEL;
-    },
-    get DEFAULT_LLM_FALLBACK_MODEL(): string {
-      return DEFAULT_LLM_FALLBACK_MODEL;
-    },
-    get STATE_MAP(): Record<string, string> {
-      return STATE_MAP;
-    },
-    get ENGINE_MODE_MAP(): Record<string, string> {
-      return ENGINE_MODE_MAP;
-    },
-    get AVATAR_MODE_MAP(): Record<string, string> {
-      return AVATAR_MODE_MAP;
-    },
-    get FIT_MODE_MAP(): Record<string, string> {
-      return FIT_MODE_MAP;
-    },
-    get BRAIN_ENGINE_TYPE_MAP(): Record<string, string> {
-      return BRAIN_ENGINE_TYPE_MAP;
-    },
-    get AUTO_CONTINUE_MODE_MAP(): Record<string, string> {
-      return AUTO_CONTINUE_MODE_MAP;
-    },
-    get LLM_FINISH_REASON_MAP(): Record<string, string> {
-      return LLM_FINISH_REASON_MAP;
-    },
-    get AI_PROVIDER_STATUS_MAP(): typeof AI_PROVIDER_STATUS_MAP {
-      return AI_PROVIDER_STATUS_MAP;
-    },
-    get AI_PROVIDER_PING_STRATEGY_MAP(): typeof AI_PROVIDER_PING_STRATEGY_MAP {
-      return AI_PROVIDER_PING_STRATEGY_MAP;
-    },
     get isAiProviderReady(): boolean {
       return (
         rootStore.getState().aiProviderStatus ===
@@ -538,43 +497,6 @@ export function createAvatarWidget({
           brain.autoContinuePrompt = newPrompt;
         }
       }
-    },
-
-    get webLlmFallbackModel(): string | null | false | undefined {
-      return options?.webLlmFallbackModel;
-    },
-    get enableOomFallback(): boolean {
-      return typeof options?.enableOomFallback === 'boolean'
-        ? options.enableOomFallback
-        : true;
-    },
-
-    get onLlmOomFallback() {
-      return options?.onLlmOomFallback;
-    },
-    get onAiProviderConnecting() {
-      return options?.onAiProviderConnecting;
-    },
-    get onAiProviderConnected() {
-      return options?.onAiProviderConnected;
-    },
-    get onAiProviderError() {
-      return options?.onAiProviderError;
-    },
-    get onReasoningStart() {
-      return options?.onReasoningStart;
-    },
-    get onReasoningChunk() {
-      return options?.onReasoningChunk;
-    },
-    get onReasoningEnd() {
-      return options?.onReasoningEnd;
-    },
-    get onStreamChunk() {
-      return options?.onStreamChunk;
-    },
-    get reasoning() {
-      return options?.reasoning;
     },
 
     get enableModelDrop(): boolean {

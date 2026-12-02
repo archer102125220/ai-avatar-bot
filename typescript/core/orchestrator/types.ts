@@ -579,17 +579,6 @@ export interface AvatarBotOptions {
 export interface AiAvatarWidget {
   /** Readonly initialization options snapshot. */
   readonly options: AvatarBotOptions;
-  readonly DEFAULT_LLM_MODEL: string;
-  readonly DEFAULT_LLM_FALLBACK_MODEL: string;
-  readonly STATE_MAP: Record<string, string>;
-  readonly ENGINE_MODE_MAP: Record<string, string>;
-  readonly AVATAR_MODE_MAP: Record<string, string>;
-  readonly FIT_MODE_MAP: Record<string, string>;
-  readonly BRAIN_ENGINE_TYPE_MAP: Record<string, string>;
-  readonly AUTO_CONTINUE_MODE_MAP: Record<string, string>;
-  readonly LLM_FINISH_REASON_MAP: Record<string, string>;
-  readonly AI_PROVIDER_STATUS_MAP: typeof AI_PROVIDER_STATUS_MAP;
-  readonly AI_PROVIDER_PING_STRATEGY_MAP: typeof AI_PROVIDER_PING_STRATEGY_MAP;
   /** Available persona modes list. */
   readonly availableModes: string[];
   /** Whether the AI Provider has been successfully verified and is ready for inference. */
@@ -617,9 +606,6 @@ export interface AiAvatarWidget {
   enableAiProvider: boolean;
   preloadWebLLM: boolean;
   autoFallbackWebLLM: boolean;
-  /** Fallback in-browser WebGPU LLM model identifier when OOM occurs. Set to null or false to disable. */
-  webLlmFallbackModel?: string | null | false;
-  enableOomFallback?: boolean;
   enableAutoContinue: boolean;
   maxAutoContinuations: number;
   autoContinueMode: AutoContinueMode;
@@ -694,30 +680,10 @@ export interface AiAvatarWidget {
   onReady?: (widget: AiAvatarWidget, ...args: unknown[]) => void;
   onMinimalTrigger?: (
     isMinimal: boolean,
-    widget: unknown,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   onError?: (error: Error, widget: AiAvatarWidget, ...args: unknown[]) => void;
-  onAiProviderConnecting?: (...args: unknown[]) => void;
-  onAiProviderConnected?: (...args: unknown[]) => void;
-  onAiProviderError?: (error: Error, ...args: unknown[]) => void;
-  onLlmOomFallback?: (info: LlmOomFallbackInfo, ...args: unknown[]) => void;
-  /** @experimental AI reasoning output is currently an experimental feature. */
-  onReasoningStart?: (info: ReasoningStartInfo, ...args: unknown[]) => void;
-  /** @experimental AI reasoning output is currently an experimental feature. */
-  onReasoningChunk?: (info: ReasoningChunkInfo, ...args: unknown[]) => void;
-  /** @experimental AI reasoning output is currently an experimental feature. */
-  onReasoningEnd?: (info: ReasoningEndInfo, ...args: unknown[]) => void;
-  onStreamChunk?: (
-    chunkDelta: string,
-    rawChunk?: unknown,
-    ...args: unknown[]
-  ) => void;
-  /**
-   * Configuration for AI reasoning and thinking process.
-   * @experimental AI reasoning output is currently an experimental feature.
-   */
-  readonly reasoning?: ReasoningOptions;
 }
 
 /**

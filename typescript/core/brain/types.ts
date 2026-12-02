@@ -901,14 +901,6 @@ export interface BrainStoreState {
  * AI Brain Engine instance managing WebLLM, AI Provider, Memory, and RAG.
  */
 export interface BrainEngine {
-  readonly STATE_MAP: Record<string, string>;
-  readonly AVATAR_MODE_MAP: Record<string, string>;
-  readonly DEFAULT_AVATAR_MODE: string;
-  readonly DEFAULT_LLM_MODEL: string;
-  readonly DEFAULT_LLM_FALLBACK_MODEL?: string;
-  readonly DEFAULT_AI_PROVIDER_MODEL: string;
-  readonly BRAIN_ENGINE_TYPE_MAP: Record<string, string>;
-  readonly LLM_FINISH_REASON_MAP: Record<string, string>;
   avatarMode?: AvatarMode;
   modes: Record<string, CustomModeConfig>;
   readonly availableModes: string[];

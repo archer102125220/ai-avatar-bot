@@ -216,5 +216,5 @@ export interface UiContext {
   /** Main handler function for processing user input text. */
   handleUser?: (text: string) => Promise<void> | void;
   /** Callback fired when minimal mode is toggled. */
-  onMinimalTrigger?: (isMinimal: boolean, context: UiContext) => void;
+  onMinimalTrigger?(isMinimal: boolean, context: UiContext): void;
 }

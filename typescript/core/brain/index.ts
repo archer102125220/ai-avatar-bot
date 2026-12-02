@@ -8,10 +8,8 @@ import {
   STATE_MAP,
   AVATAR_MODE_MAP,
   DEFAULT_AVATAR_MODE,
-  DEFAULT_LLM_MODEL,
   DEFAULT_LLM_FALLBACK_MODEL,
   DEFAULT_LLM_MAX_TOKENS,
-  DEFAULT_AI_PROVIDER_MODEL,
   DEFAULT_ENABLE_MEMORY,
   DEFAULT_ISOLATE_MODE_HISTORY,
   DEFAULT_MAX_HISTORY_TURNS,
@@ -20,8 +18,7 @@ import {
   DEFAULT_ENABLE_AUTO_CONTINUE,
   DEFAULT_MAX_AUTO_CONTINUATIONS,
   AUTO_CONTINUE_MODE_MAP,
-  DEFAULT_AUTO_CONTINUE_MODE,
-  LLM_FINISH_REASON_MAP
+  DEFAULT_AUTO_CONTINUE_MODE
 } from '@/core/constants';
 import { normalizeTool, type ToolDefinition } from '@/core/tools';
 import type {
@@ -329,15 +326,6 @@ export async function initBrainEngine(
   const _modeChatLogs: Record<string, ChatLogItem[]> = {};
 
   const brainEngine: BrainEngine = {
-    get STATE_MAP() {
-      return STATE_MAP;
-    },
-    get AVATAR_MODE_MAP() {
-      return AVATAR_MODE_MAP;
-    },
-    get DEFAULT_AVATAR_MODE() {
-      return DEFAULT_AVATAR_MODE;
-    },
     get avatarMode(): AvatarMode {
       return _avatarMode;
     },
@@ -363,21 +351,6 @@ export async function initBrainEngine(
           brainEngine.onChatHistoryChanged(brainEngine.chatLog);
         }
       }
-    },
-    get DEFAULT_LLM_MODEL() {
-      return DEFAULT_LLM_MODEL;
-    },
-    get DEFAULT_LLM_FALLBACK_MODEL() {
-      return DEFAULT_LLM_FALLBACK_MODEL;
-    },
-    get DEFAULT_AI_PROVIDER_MODEL() {
-      return DEFAULT_AI_PROVIDER_MODEL;
-    },
-    get BRAIN_ENGINE_TYPE_MAP() {
-      return BRAIN_ENGINE_TYPE_MAP;
-    },
-    get LLM_FINISH_REASON_MAP() {
-      return LLM_FINISH_REASON_MAP;
     },
 
     get isSummarizing(): boolean {
