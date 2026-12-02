@@ -11,11 +11,7 @@ import {
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
-import {
-  initSkinModeChangeButton,
-  renderSuggestions,
-  type UiDom
-} from '@/core/ui';
+import { renderSuggestions, type UiDom } from '@/core/ui';
 import type { I18nEngine } from '@/core/i18n';
 import type { BrainEngine, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
@@ -43,7 +39,6 @@ export interface CreateAvatarWidgetParams {
     toolsEngine: ToolsEngine | null;
   };
   handleUser: (text?: string) => Promise<void> | void;
-  updateModelDropListeners?: (enabled: boolean) => void;
 }
 
 /**
@@ -57,8 +52,7 @@ export function createAvatarWidget({
   initialMinimal,
   getUiDom,
   getEngines,
-  handleUser,
-  updateModelDropListeners
+  handleUser
 }: CreateAvatarWidgetParams): AiAvatarWidget {
   const isIframe = options?.isIframe === true;
 
@@ -340,10 +334,17 @@ export function createAvatarWidget({
     },
     set enableMemory(newEnableMemory: boolean) {
       if (typeof newEnableMemory === 'boolean') {
+        const prevValue = rootStore.getState().enableMemory;
         rootStore.setState({ enableMemory: newEnableMemory });
-        const brain = getEngines().brainEngine;
-        if (brain?.memory !== null && typeof brain?.memory === 'object') {
-          brain.memory.enabled = newEnableMemory;
+        if (prevValue === newEnableMemory) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain?.memory !== null &&
+            typeof brain?.memory === 'object' &&
+            brain.memory.enabled !== newEnableMemory
+          ) {
+            brain.memory.enabled = newEnableMemory;
+          }
         }
       }
     },
@@ -358,7 +359,18 @@ export function createAvatarWidget({
     },
     set isolateModeHistory(newIsolateModeHistory: boolean) {
       if (typeof newIsolateModeHistory === 'boolean') {
+        const prevValue = rootStore.getState().isolateModeHistory;
         rootStore.setState({ isolateModeHistory: newIsolateModeHistory });
+        if (prevValue === newIsolateModeHistory) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.isolateModeHistory !== newIsolateModeHistory
+          ) {
+            brain.isolateModeHistory = newIsolateModeHistory;
+          }
+        }
       }
     },
 
@@ -372,10 +384,17 @@ export function createAvatarWidget({
     },
     set enableAiProvider(newEnableAiProvider: boolean) {
       if (typeof newEnableAiProvider === 'boolean') {
+        const prevValue = rootStore.getState().enableAiProvider;
         rootStore.setState({ enableAiProvider: newEnableAiProvider });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.enableAiProvider = newEnableAiProvider;
+        if (prevValue === newEnableAiProvider) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.enableAiProvider !== newEnableAiProvider
+          ) {
+            brain.enableAiProvider = newEnableAiProvider;
+          }
         }
       }
     },
@@ -388,10 +407,17 @@ export function createAvatarWidget({
     },
     set preloadWebLLM(newPreloadWebLLM: boolean) {
       if (typeof newPreloadWebLLM === 'boolean') {
+        const prevValue = rootStore.getState().preloadWebLLM;
         rootStore.setState({ preloadWebLLM: newPreloadWebLLM });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.preloadWebLLM = newPreloadWebLLM;
+        if (prevValue === newPreloadWebLLM) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.preloadWebLLM !== newPreloadWebLLM
+          ) {
+            brain.preloadWebLLM = newPreloadWebLLM;
+          }
         }
       }
     },
@@ -406,10 +432,17 @@ export function createAvatarWidget({
     },
     set autoFallbackWebLLM(newAutoFallbackWebLLM: boolean) {
       if (typeof newAutoFallbackWebLLM === 'boolean') {
+        const prevValue = rootStore.getState().autoFallbackWebLLM;
         rootStore.setState({ autoFallbackWebLLM: newAutoFallbackWebLLM });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.autoFallbackWebLLM = newAutoFallbackWebLLM;
+        if (prevValue === newAutoFallbackWebLLM) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.autoFallbackWebLLM !== newAutoFallbackWebLLM
+          ) {
+            brain.autoFallbackWebLLM = newAutoFallbackWebLLM;
+          }
         }
       }
     },
@@ -424,10 +457,17 @@ export function createAvatarWidget({
     },
     set enableAutoContinue(newEnableAutoContinue: boolean) {
       if (typeof newEnableAutoContinue === 'boolean') {
+        const prevValue = rootStore.getState().enableAutoContinue;
         rootStore.setState({ enableAutoContinue: newEnableAutoContinue });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.enableAutoContinue = newEnableAutoContinue;
+        if (prevValue === newEnableAutoContinue) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.enableAutoContinue !== newEnableAutoContinue
+          ) {
+            brain.enableAutoContinue = newEnableAutoContinue;
+          }
         }
       }
     },
@@ -446,10 +486,17 @@ export function createAvatarWidget({
         Number.isFinite(newMax) === true &&
         newMax > 0
       ) {
+        const prevValue = rootStore.getState().maxAutoContinuations;
         rootStore.setState({ maxAutoContinuations: newMax });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.maxAutoContinuations = newMax;
+        if (prevValue === newMax) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.maxAutoContinuations !== newMax
+          ) {
+            brain.maxAutoContinuations = newMax;
+          }
         }
       }
     },
@@ -469,10 +516,17 @@ export function createAvatarWidget({
           newMode
         ) === true
       ) {
+        const prevValue = rootStore.getState().autoContinueMode;
         rootStore.setState({ autoContinueMode: newMode });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.autoContinueMode = newMode;
+        if (prevValue === newMode) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.autoContinueMode !== newMode
+          ) {
+            brain.autoContinueMode = newMode;
+          }
         }
       }
     },
@@ -491,10 +545,17 @@ export function createAvatarWidget({
         typeof newPrompt === 'function' ||
         newPrompt === null
       ) {
+        const prevValue = rootStore.getState().autoContinuePrompt;
         rootStore.setState({ autoContinuePrompt: newPrompt });
-        const brain = getEngines().brainEngine;
-        if (brain !== null && typeof brain === 'object') {
-          brain.autoContinuePrompt = newPrompt;
+        if (prevValue === newPrompt) {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            brain.autoContinuePrompt !== newPrompt
+          ) {
+            brain.autoContinuePrompt = newPrompt;
+          }
         }
       }
     },
@@ -505,9 +566,6 @@ export function createAvatarWidget({
     set enableModelDrop(newEnableModelDrop: boolean) {
       if (typeof newEnableModelDrop === 'boolean') {
         rootStore.setState({ enableModelDrop: newEnableModelDrop });
-        if (typeof updateModelDropListeners === 'function') {
-          updateModelDropListeners(newEnableModelDrop);
-        }
       }
     },
 
@@ -520,12 +578,6 @@ export function createAvatarWidget({
     set enableSkinModeToggle(newEnableSkinModeToggle: boolean) {
       if (typeof newEnableSkinModeToggle === 'boolean') {
         rootStore.setState({ enableSkinModeToggle: newEnableSkinModeToggle });
-        const { skinEngine } = getEngines();
-        initSkinModeChangeButton(aiAvatarWidget, {
-          has2D: skinEngine?.has2D === true,
-          has3D: skinEngine?.has3D === true,
-          enableSkinModeToggle: newEnableSkinModeToggle
-        });
       }
     },
 
@@ -549,53 +601,45 @@ export function createAvatarWidget({
       return rootStore.getState().suggestedQuestions;
     },
     set suggestedQuestions(newQuestions) {
-      options.suggestedQuestions = newQuestions;
       rootStore.setState({ suggestedQuestions: newQuestions });
     },
     get companionSuggestedQuestions() {
       return rootStore.getState().companionSuggestedQuestions;
     },
     set companionSuggestedQuestions(newQuestions) {
-      options.companionSuggestedQuestions = newQuestions;
       rootStore.setState({ companionSuggestedQuestions: newQuestions });
     },
     get assistantSuggestedQuestions() {
       return rootStore.getState().assistantSuggestedQuestions;
     },
     set assistantSuggestedQuestions(newQuestions) {
-      options.assistantSuggestedQuestions = newQuestions;
       rootStore.setState({ assistantSuggestedQuestions: newQuestions });
     },
     get suggestedTitle() {
       return rootStore.getState().suggestedTitle;
     },
     set suggestedTitle(newTitle) {
-      options.suggestedTitle = newTitle;
       rootStore.setState({ suggestedTitle: newTitle });
     },
     get companionSuggestedTitle() {
       return rootStore.getState().companionSuggestedTitle;
     },
     set companionSuggestedTitle(newTitle) {
-      options.companionSuggestedTitle = newTitle;
       rootStore.setState({ companionSuggestedTitle: newTitle });
     },
     get assistantSuggestedTitle() {
       return rootStore.getState().assistantSuggestedTitle;
     },
     set assistantSuggestedTitle(newTitle) {
-      options.assistantSuggestedTitle = newTitle;
       rootStore.setState({ assistantSuggestedTitle: newTitle });
     },
 
     setSuggestedQuestions(questions, title) {
       const updates: Record<string, unknown> = {};
       if (typeof questions !== 'undefined') {
-        options.suggestedQuestions = questions;
         updates.suggestedQuestions = questions;
       }
       if (typeof title !== 'undefined') {
-        options.suggestedTitle = title;
         updates.suggestedTitle = title;
       }
       rootStore.setState(updates);

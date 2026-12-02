@@ -1,4 +1,9 @@
-import { renderSuggestions, renderHistory, updateUIStrings } from '@/core/ui';
+import {
+  initSkinModeChangeButton,
+  renderSuggestions,
+  renderHistory,
+  updateUIStrings
+} from '@/core/ui';
 import { callOptionEvent } from './options';
 import type {
   AiAvatarWidget,
@@ -18,6 +23,7 @@ export interface SetupStoreSubscribersParams {
   i18nEngine: I18nEngine;
   getUiDom: () => UiDom | null;
   getEngines: GetEnginesFn;
+  updateModelDropListeners?: (enabled: boolean) => void;
 }
 
 /**
@@ -28,7 +34,8 @@ export function setupStoreSubscribers({
   rootStore,
   i18nEngine,
   getUiDom,
-  getEngines
+  getEngines,
+  updateModelDropListeners
 }: SetupStoreSubscribersParams): void {
   rootStore.subscribe('avatarMode', (newAvatarMode: unknown) => {
     const { brainEngine, speechEngine } = getEngines();
@@ -80,7 +87,8 @@ export function setupStoreSubscribers({
     if (
       typeof brainEngine?.memory === 'object' &&
       brainEngine?.memory !== null &&
-      typeof newEnableMemory === 'boolean'
+      typeof newEnableMemory === 'boolean' &&
+      brainEngine.memory.enabled !== newEnableMemory
     ) {
       brainEngine.memory.enabled = newEnableMemory;
     }
@@ -93,7 +101,8 @@ export function setupStoreSubscribers({
       if (
         typeof brainEngine === 'object' &&
         brainEngine !== null &&
-        typeof newIsolateModeHistory === 'boolean'
+        typeof newIsolateModeHistory === 'boolean' &&
+        brainEngine.isolateModeHistory !== newIsolateModeHistory
       ) {
         brainEngine.isolateModeHistory = newIsolateModeHistory;
       }
@@ -105,7 +114,8 @@ export function setupStoreSubscribers({
     if (
       typeof brainEngine === 'object' &&
       brainEngine !== null &&
-      typeof newEnableAiProvider === 'boolean'
+      typeof newEnableAiProvider === 'boolean' &&
+      brainEngine.enableAiProvider !== newEnableAiProvider
     ) {
       brainEngine.enableAiProvider = newEnableAiProvider;
     }
@@ -116,7 +126,8 @@ export function setupStoreSubscribers({
     if (
       typeof brainEngine === 'object' &&
       brainEngine !== null &&
-      typeof newPreloadWebLLM === 'boolean'
+      typeof newPreloadWebLLM === 'boolean' &&
+      brainEngine.preloadWebLLM !== newPreloadWebLLM
     ) {
       brainEngine.preloadWebLLM = newPreloadWebLLM;
     }
@@ -129,7 +140,8 @@ export function setupStoreSubscribers({
       if (
         typeof brainEngine === 'object' &&
         brainEngine !== null &&
-        typeof newAutoFallbackWebLLM === 'boolean'
+        typeof newAutoFallbackWebLLM === 'boolean' &&
+        brainEngine.autoFallbackWebLLM !== newAutoFallbackWebLLM
       ) {
         brainEngine.autoFallbackWebLLM = newAutoFallbackWebLLM;
       }
@@ -143,7 +155,8 @@ export function setupStoreSubscribers({
       if (
         typeof brainEngine === 'object' &&
         brainEngine !== null &&
-        typeof newEnableAutoContinue === 'boolean'
+        typeof newEnableAutoContinue === 'boolean' &&
+        brainEngine.enableAutoContinue !== newEnableAutoContinue
       ) {
         brainEngine.enableAutoContinue = newEnableAutoContinue;
       }
@@ -157,7 +170,8 @@ export function setupStoreSubscribers({
       if (
         typeof brainEngine === 'object' &&
         brainEngine !== null &&
-        typeof newMaxAutoContinuations === 'number'
+        typeof newMaxAutoContinuations === 'number' &&
+        brainEngine.maxAutoContinuations !== newMaxAutoContinuations
       ) {
         brainEngine.maxAutoContinuations = newMaxAutoContinuations;
       }
@@ -169,7 +183,8 @@ export function setupStoreSubscribers({
     if (
       typeof brainEngine === 'object' &&
       brainEngine !== null &&
-      typeof newAutoContinueMode === 'string'
+      typeof newAutoContinueMode === 'string' &&
+      brainEngine.autoContinueMode !== newAutoContinueMode
     ) {
       brainEngine.autoContinueMode = newAutoContinueMode;
     }
@@ -184,10 +199,13 @@ export function setupStoreSubscribers({
         brainEngine !== null &&
         (typeof newAutoContinuePrompt === 'string' ||
           typeof newAutoContinuePrompt === 'function' ||
-          newAutoContinuePrompt === null)
+          newAutoContinuePrompt === null) &&
+        brainEngine.autoContinuePrompt !== newAutoContinuePrompt
       ) {
         brainEngine.autoContinuePrompt = newAutoContinuePrompt as
-          string | ((...args: unknown[]) => string) | null;
+          | string
+          | ((...args: unknown[]) => string)
+          | null;
       }
     }
   );
@@ -272,6 +290,33 @@ export function setupStoreSubscribers({
       speechEngine.setLocale(newLocale);
     }
   });
+
+  rootStore.subscribe('enableModelDrop', (newEnableModelDrop: unknown) => {
+    if (
+      typeof newEnableModelDrop === 'boolean' &&
+      typeof updateModelDropListeners === 'function'
+    ) {
+      updateModelDropListeners(newEnableModelDrop);
+    }
+  });
+
+  rootStore.subscribe(
+    'enableSkinModeToggle',
+    (newEnableSkinModeToggle: unknown) => {
+      if (typeof newEnableSkinModeToggle !== 'boolean') {
+        return;
+      }
+      const uiDom = getUiDom();
+      if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
+        const { skinEngine } = getEngines();
+        initSkinModeChangeButton(widget, {
+          has2D: skinEngine?.has2D === true,
+          has3D: skinEngine?.has3D === true,
+          enableSkinModeToggle: newEnableSkinModeToggle
+        });
+      }
+    }
+  );
 
   const suggestionStateKeys = [
     'suggestedQuestions',

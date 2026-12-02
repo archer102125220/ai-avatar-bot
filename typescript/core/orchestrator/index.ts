@@ -127,8 +127,7 @@ export async function initAvatarBot(
     initialMinimal,
     getUiDom,
     getEngines,
-    handleUser,
-    updateModelDropListeners
+    handleUser
   });
 
   setupStoreSubscribers({
@@ -136,7 +135,8 @@ export async function initAvatarBot(
     rootStore,
     i18nEngine,
     getUiDom,
-    getEngines
+    getEngines,
+    updateModelDropListeners
   });
 
   setupI18nSubscribers({
