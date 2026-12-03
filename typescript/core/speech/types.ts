@@ -450,14 +450,6 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
   locale: string;
   /** Sets speech language locale. */
   setLocale(locale: string): void;
-  /**
-   * Splits streaming sentence buffer into speakable sentences.
-   * @deprecated Use standalone drainSentences() function from '@ai-avatar-bot/sdk/speech' instead.
-   */
-  drainSentences(
-    state: { buf?: string; sentenceBuffer?: string },
-    force?: boolean
-  ): string[];
   /** Begins a new speech utterance stream and returns sequence ID. */
   beginSpeech(): number;
   /** Pushes a text chunk into the speech queue. */

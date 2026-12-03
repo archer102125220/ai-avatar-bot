@@ -28,7 +28,6 @@ describe('Orchestrator Pipelines & Interactions', () => {
   };
   let streamSpeechState: {
     sentenceBuffer: string;
-    buf: string;
   };
 
   function createMockEngines() {
@@ -62,19 +61,6 @@ describe('Orchestrator Pipelines & Interactions', () => {
         beginSpeech: vi.fn(() => 1),
         pushSpeech: vi.fn(),
         endSpeech: vi.fn(),
-        drainSentences: vi.fn((state: { buf: string }, isEnd: boolean) => {
-          if (isEnd === true && state.buf !== '') {
-            const res = [state.buf];
-            state.buf = '';
-            return res;
-          }
-          if (state.buf.includes('。')) {
-            const parts = state.buf.split('。');
-            state.buf = parts.pop() || '';
-            return parts.map((p: string) => p + '。');
-          }
-          return [];
-        }),
         onUtteranceEnd: vi.fn()
       },
       skinEngine: {
@@ -124,8 +110,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
     };
 
     streamSpeechState = {
-      sentenceBuffer: '',
-      buf: ''
+      sentenceBuffer: ''
     };
 
     mockEngines = createMockEngines();
@@ -601,14 +586,6 @@ describe('Orchestrator Pipelines & Interactions', () => {
 
       mockEngines.speechEngine.speakSeq = 10;
       mockEngines.speechEngine.beginSpeech = vi.fn(() => 10);
-      mockEngines.speechEngine.drainSentences = vi.fn(
-        (_state: unknown, isEnd: boolean) => {
-          if (isEnd === true) {
-            return ['剩餘第一句。', '剩餘第二句。'];
-          }
-          return [];
-        }
-      );
 
       const pipeline = createStreamPipeline({
         getEngines: getEnginesFn as unknown as Parameters<
@@ -622,9 +599,10 @@ describe('Orchestrator Pipelines & Interactions', () => {
         autoContinueState
       });
 
-      // Stream start establishes sequence 10
+      // Stream start establishes clean buffer; buffer remaining text before onStreamEnd
       pipeline.onStreamStart();
-      // Stream end should drain and push remaining
+      streamSpeechState.sentenceBuffer = '剩餘第一句。剩餘第二句。';
+      // Stream end should drain via pure drainSentences() and push remaining
       pipeline.onStreamEnd('全文內容');
 
       expect(mockEngines.speechEngine.pushSpeech).toHaveBeenCalledWith(
@@ -748,7 +726,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
     });
 
     it('should handle ttsMuted, missing speechEngine, and setStreamSpeechId', () => {
-      const localStreamSpeechState = { sentenceBuffer: '', buf: '' };
+      const localStreamSpeechState = { sentenceBuffer: '' };
       const localAutoContinueState = {
         isActive: false,
         continuationIndex: 0,
@@ -759,7 +737,6 @@ describe('Orchestrator Pipelines & Interactions', () => {
         ttsMuted?: boolean;
         beginSpeech: ReturnType<typeof vi.fn>;
         speakSeq: number;
-        drainSentences: ReturnType<typeof vi.fn>;
         pushSpeech: ReturnType<typeof vi.fn>;
         endSpeech: ReturnType<typeof vi.fn>;
         onUtteranceEnd: ReturnType<typeof vi.fn>;
@@ -767,7 +744,6 @@ describe('Orchestrator Pipelines & Interactions', () => {
         ttsMuted: true,
         beginSpeech: vi.fn(() => 10),
         speakSeq: 10,
-        drainSentences: vi.fn(() => ['句1']),
         pushSpeech: vi.fn(),
         endSpeech: vi.fn(),
         onUtteranceEnd: vi.fn()
@@ -811,7 +787,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
     });
 
     it('should handle speech sequence mismatch (barge-in chunk discard) and skinEngine gestureName', () => {
-      const localStreamSpeechState = { sentenceBuffer: '', buf: '' };
+      const localStreamSpeechState = { sentenceBuffer: '' };
       const localAutoContinueState = {
         isActive: false,
         continuationIndex: 0,
@@ -822,7 +798,6 @@ describe('Orchestrator Pipelines & Interactions', () => {
         ttsMuted: false,
         beginSpeech: vi.fn(() => 5),
         speakSeq: 6, // mismatch! (5 !== 6)
-        drainSentences: vi.fn(() => ['句']),
         pushSpeech: vi.fn(),
         endSpeech: vi.fn(),
         onUtteranceEnd: vi.fn()

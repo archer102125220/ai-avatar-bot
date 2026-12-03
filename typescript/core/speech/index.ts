@@ -705,13 +705,6 @@ export async function initSpeechEngine(
       emitLanguageChange(locale, label, shortLabel);
     },
 
-    drainSentences(
-      state: { buf?: string; sentenceBuffer?: string },
-      force?: boolean
-    ): string[] {
-      return drainSentences(state, force);
-    },
-
     beginSpeech(): number {
       speechEngine.stopSpeaking();
       if (ttsEngine !== null && typeof ttsEngine.beginSpeech === 'function') {
@@ -831,12 +824,7 @@ export async function initSpeechEngine(
       if (isNotAllowed === true) {
         speechEngine.convoOn = false;
         speechEngine.spokenDisplayText = errorMessage;
-        emitVoiceStatusChange(
-          speechEngine.convoOn,
-          '麥克風權限被拒絕',
-          '',
-          0
-        );
+        emitVoiceStatusChange(speechEngine.convoOn, '麥克風權限被拒絕', '', 0);
       } else {
         speechEngine.spokenDisplayText = errorMessage;
       }

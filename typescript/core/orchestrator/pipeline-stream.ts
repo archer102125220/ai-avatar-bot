@@ -1,3 +1,4 @@
+import { drainSentences } from '@/core/speech';
 import { callOptionEvent } from './options';
 import type { AiAvatarWidget, AvatarBotOptions, GetEnginesFn } from './types';
 import type {
@@ -15,7 +16,6 @@ export interface AutoContinueState {
 
 export interface StreamSpeechState {
   sentenceBuffer: string;
-  buf: string;
 }
 
 export interface StreamPipelineParams {
@@ -107,7 +107,6 @@ export function createStreamPipeline({
       hasSpeechStarted = false;
       streamSpeechId = 0;
       streamSpeechState.sentenceBuffer = '';
-      streamSpeechState.buf = '';
     },
 
     onReasoningStart(info?: ReasoningStartInfo) {
@@ -191,11 +190,7 @@ export function createStreamPipeline({
           return;
         }
         streamSpeechState.sentenceBuffer += chunkDelta;
-        streamSpeechState.buf += chunkDelta;
-        for (const sentence of speechEngine.drainSentences(
-          streamSpeechState,
-          false
-        )) {
+        for (const sentence of drainSentences(streamSpeechState, false)) {
           speechEngine.pushSpeech(streamSpeechId, sentence);
         }
       } else if (
@@ -204,9 +199,8 @@ export function createStreamPipeline({
         speechEngine.ttsMuted === true
       ) {
         streamSpeechState.sentenceBuffer += chunkDelta;
-        streamSpeechState.buf += chunkDelta;
-        speechEngine.drainSentences(streamSpeechState, false);
-        speechEngine.spokenDisplayText = streamSpeechState.buf;
+        drainSentences(streamSpeechState, false);
+        speechEngine.spokenDisplayText = streamSpeechState.sentenceBuffer;
       }
 
       callOptionEvent(
@@ -231,10 +225,7 @@ export function createStreamPipeline({
         speechEngine.ttsMuted !== true
       ) {
         if (hasSpeechStarted === false) {
-          const remainingSentences = speechEngine.drainSentences(
-            streamSpeechState,
-            true
-          );
+          const remainingSentences = drainSentences(streamSpeechState, true);
           if (remainingSentences.length > 0) {
             streamSpeechId = speechEngine.beginSpeech();
             hasSpeechStarted = true;
@@ -249,10 +240,7 @@ export function createStreamPipeline({
           streamSpeechId !== 0 &&
           streamSpeechId === speechEngine.speakSeq
         ) {
-          const remainingSentences = speechEngine.drainSentences(
-            streamSpeechState,
-            true
-          );
+          const remainingSentences = drainSentences(streamSpeechState, true);
           for (const sentence of remainingSentences) {
             speechEngine.pushSpeech(streamSpeechId, sentence);
           }
@@ -268,7 +256,7 @@ export function createStreamPipeline({
         typeof speechEngine === 'object' &&
         speechEngine.ttsMuted === true
       ) {
-        speechEngine.drainSentences(streamSpeechState, true);
+        drainSentences(streamSpeechState, true);
         speechEngine.spokenDisplayText = fullText;
         if (typeof speechEngine?.onUtteranceEnd === 'function') {
           speechEngine.onUtteranceEnd();

@@ -83,7 +83,7 @@ export async function initAvatarBot(
   });
   const getUiDom = () => uiDom;
 
-  const streamSpeechState = { sentenceBuffer: '', buf: '' };
+  const streamSpeechState = { sentenceBuffer: '' };
   const autoContinueState = {
     isActive: false,
     continuationIndex: 0,

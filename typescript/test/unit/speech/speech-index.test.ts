@@ -262,10 +262,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       engine.pushSpeech(seq, '測試串流語音播放。');
       engine.endSpeech(seq);
-
-      expect(engine.drainSentences({ buf: '測試。' }, true)).toEqual([
-        '測試。'
-      ]);
+      expect('drainSentences' in engine).toBe(false);
     });
 
     it('should test stopSpeaking, interruptForVoice, stopVoiceSession, and setMic', async () => {
