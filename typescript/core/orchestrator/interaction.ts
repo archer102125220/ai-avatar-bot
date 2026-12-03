@@ -4,7 +4,7 @@ import { callOptionEvent } from './options';
 import type {
   AiAvatarWidget,
   AvatarBotOptions,
-  BaseStore,
+  AvatarBotStore,
   I18nEngine,
   GetEnginesFn,
   SkinEngine
@@ -14,7 +14,7 @@ export interface TapAvatarParams {
   widget?: AiAvatarWidget;
   getWidget?: () => AiAvatarWidget;
   options: AvatarBotOptions;
-  rootStore: BaseStore;
+  rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
   getEngines: GetEnginesFn;
 }
@@ -59,8 +59,7 @@ export function createTapAvatarHandler({
       }
     } else {
       const avatarModel = skinEngine?.avatarModel as
-        | { motion?: (name: string) => void }
-        | undefined;
+        { motion?: (name: string) => void } | undefined;
       if (typeof avatarModel?.motion === 'function') {
         try {
           avatarModel.motion('Tap');
@@ -76,7 +75,7 @@ export function createTapAvatarHandler({
       typeof i18nEngine?.locale === 'string' && i18nEngine.locale !== ''
         ? i18nEngine.locale
         : typeof stateLocale === 'string' && stateLocale !== ''
-          ? (stateLocale as string)
+          ? stateLocale
           : 'zh-TW';
     const currentAvatarMode = String(rootStore.getState().avatarMode || '');
     const templateContext = {

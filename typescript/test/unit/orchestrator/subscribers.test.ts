@@ -7,7 +7,8 @@ import { createBaseStore } from '@/core/store';
 import { initI18nEngine } from '@/core/i18n';
 import type {
   AiAvatarWidget,
-  BaseStore,
+  AvatarBotStore,
+  AvatarBotStoreState,
   I18nEngine,
   GetEnginesFn,
   UiDom
@@ -51,17 +52,17 @@ interface MockEngines {
 }
 
 describe('Orchestrator Store & i18n Subscribers', () => {
-  let rootStore: BaseStore;
+  let rootStore: AvatarBotStore;
   let i18nEngine: I18nEngine;
   let mockWidget: AiAvatarWidget;
   let mockUiDom: MockUiDom;
   let mockEngines: MockEngines;
   let container: HTMLElement;
 
-  beforeEach(() => {
-    container = document.createElement('div');
-
-    rootStore = createBaseStore({
+  const createTestRootStore = (
+    overrides: Partial<AvatarBotStoreState> = {}
+  ): AvatarBotStore =>
+    createBaseStore<AvatarBotStoreState>({
       gender: 'female',
       brainGender: null,
       speechGender: null,
@@ -76,9 +77,21 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       maxAutoContinuations: 3,
       autoContinueMode: 'single_turn',
       autoContinuePrompt: null,
+      aiProviderStatus: 'idle',
+      aiProviderError: null,
+      modes: {},
       locale: 'zh-TW',
-      suggestedQuestions: []
+      isMinimal: false,
+      enableModelDrop: true,
+      enableSkinModeToggle: true,
+      suggestedQuestions: [],
+      ...overrides
     });
+
+  beforeEach(() => {
+    container = document.createElement('div');
+
+    rootStore = createTestRootStore();
 
     i18nEngine = initI18nEngine({ locale: 'zh-TW' });
 
@@ -535,7 +548,8 @@ describe('Orchestrator Store & i18n Subscribers', () => {
           getEngines: () => ({
             brainEngine: null,
             speechEngine: null,
-            skinEngine: null
+            skinEngine: null,
+            toolsEngine: null
           })
         });
       }).not.toThrow();
@@ -544,7 +558,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
     it('should sync enableModelDrop and enableSkinModeToggle via rootStore (including Headless UI guard)', () => {
       const updateModelDropListeners = vi.fn();
       const skinModeButtonEl = document.createElement('button');
-      const localStore = createBaseStore({
+      const localStore = createTestRootStore({
         enableModelDrop: false,
         enableSkinModeToggle: true,
         isMinimal: false
@@ -589,7 +603,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
 
       // Headless UI without skinModeButtonEl should not log console.error
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const headlessStore = createBaseStore({ enableSkinModeToggle: true });
+      const headlessStore = createTestRootStore({ enableSkinModeToggle: true });
       setupStoreSubscribers({
         widget: localWidget,
         rootStore: headlessStore,
@@ -618,7 +632,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
         }
       };
 
-      const localStore = createBaseStore({
+      const localStore = createTestRootStore({
         enableMemory: true
       });
 
@@ -646,7 +660,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
 
     it('should bidirectionally sync isMinimal between rootStore and uiDom without infinite loops', () => {
       const uiStore = createBaseStore({ isMinimal: false });
-      const localRootStore = createBaseStore({ isMinimal: false });
+      const localRootStore = createTestRootStore({ isMinimal: false });
       const showMinimalEl = vi.fn();
       const hiddenMinimalEl = vi.fn();
       const onMinimalTrigger = vi.fn();

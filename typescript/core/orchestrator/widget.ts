@@ -21,7 +21,8 @@ import type {
   AiAvatarWidget,
   AvatarBotOptions,
   AvatarBotStore,
-  AutoContinueMode
+  AutoContinueMode,
+  GetEnginesFn
 } from './types';
 import type { AutoContinuePromptResolver } from '@/core/types';
 
@@ -31,12 +32,7 @@ export interface CreateAvatarWidgetParams {
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
   getUiDom: () => UiDom;
-  getEngines: () => {
-    brainEngine: BrainEngine | null;
-    speechEngine: SpeechEngine | null;
-    skinEngine: SkinEngine | null;
-    toolsEngine: ToolsEngine | null;
-  };
+  getEngines: GetEnginesFn;
   handleUser: (text?: string) => Promise<void> | void;
 }
 

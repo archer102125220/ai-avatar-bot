@@ -1,6 +1,6 @@
 import type {
   AiAvatarWidget,
-  BaseStore,
+  AvatarBotStore,
   I18nEngine,
   GetEnginesFn
 } from './types';
@@ -9,7 +9,7 @@ import type { AutoContinueState } from './pipeline-stream';
 export interface UserPipelineParams {
   widget?: AiAvatarWidget;
   getWidget?: () => AiAvatarWidget;
-  rootStore: BaseStore;
+  rootStore: AvatarBotStore;
   i18nEngine?: I18nEngine | null;
   getEngines: GetEnginesFn;
   autoContinueState: AutoContinueState;

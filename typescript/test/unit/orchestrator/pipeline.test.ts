@@ -10,13 +10,14 @@ import { initI18nEngine } from '@/core/i18n';
 import type { I18nEngine } from '@core';
 import type {
   AiAvatarWidget,
+  AvatarBotStore,
+  AvatarBotStoreState,
   OrchestratorEngines
 } from '@/core/orchestrator/types';
 import type { UpdateBubbleOptions } from '@/core/ui/types';
-import type { BaseStore } from '@/core/store';
 
 describe('Orchestrator Pipelines & Interactions', () => {
-  let rootStore: BaseStore<Record<string, unknown>>;
+  let rootStore: AvatarBotStore;
   let i18nEngine: I18nEngine;
   let mockWidget: AiAvatarWidget;
   let mockEngines: ReturnType<typeof createMockEngines>;
@@ -89,11 +90,28 @@ describe('Orchestrator Pipelines & Interactions', () => {
   }
 
   beforeEach(() => {
-    rootStore = createBaseStore<Record<string, unknown>>({
+    rootStore = createBaseStore<AvatarBotStoreState>({
       gender: 'female',
+      brainGender: null,
+      speechGender: null,
+      skinGender: null,
       avatarMode: 'assistant',
+      enableMemory: true,
+      isolateModeHistory: false,
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: true,
+      enableAutoContinue: false,
+      maxAutoContinuations: 3,
+      autoContinueMode: 'stream',
+      autoContinuePrompt: null,
+      aiProviderStatus: 'idle',
+      aiProviderError: null,
+      modes: {},
       locale: 'zh-TW',
-      enableMemory: true
+      isMinimal: false,
+      enableModelDrop: true,
+      enableSkinModeToggle: true
     });
 
     i18nEngine = initI18nEngine({ locale: 'zh-TW' });

@@ -10,14 +10,15 @@ import type {
   I18nEngine,
   AiAvatarWidget,
   AvatarBotOptions,
+  AvatarBotStore,
+  AvatarBotStoreState,
   GetEnginesFn,
-  BaseStore,
   OrchestratorEngines,
   SkinEngine
 } from '@core';
 
 describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
-  let rootStore: BaseStore;
+  let rootStore: AvatarBotStore;
   let i18nEngine: I18nEngine;
   let mockWidget: { name: string };
   let mockEngines: {
@@ -41,11 +42,28 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
   };
 
   beforeEach(() => {
-    rootStore = createBaseStore<Record<string, unknown>>({
+    rootStore = createBaseStore<AvatarBotStoreState>({
       gender: 'female',
+      brainGender: null,
+      speechGender: null,
+      skinGender: null,
       avatarMode: AVATAR_MODE_MAP.assistant,
+      enableMemory: true,
+      isolateModeHistory: false,
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: true,
+      enableAutoContinue: false,
+      maxAutoContinuations: 3,
+      autoContinueMode: 'stream',
+      autoContinuePrompt: null,
+      aiProviderStatus: 'idle',
+      aiProviderError: null,
+      modes: {},
       locale: 'zh-TW',
-      enableMemory: true
+      isMinimal: false,
+      enableModelDrop: true,
+      enableSkinModeToggle: true
     });
 
     i18nEngine = initI18nEngine({ locale: 'zh-TW' });
@@ -293,8 +311,12 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
     });
 
     it('should invoke skinEngine.playTapGesture if available and handle rejected promise', async () => {
-      const playTapGestureMock = vi.fn().mockRejectedValue(new Error('Tap gesture failed'));
-      (mockEngines.skinEngine as unknown as Record<string, unknown>).playTapGesture = playTapGestureMock;
+      const playTapGestureMock = vi
+        .fn()
+        .mockRejectedValue(new Error('Tap gesture failed'));
+      (
+        mockEngines.skinEngine as unknown as Record<string, unknown>
+      ).playTapGesture = playTapGestureMock;
 
       const onTap = createTapAvatarHandler({
         widget: mockWidget as unknown as AiAvatarWidget,

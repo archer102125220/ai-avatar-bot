@@ -47,7 +47,12 @@ import type {
   ToolEventName,
   ToolsEngineOptions
 } from '@/core/tools';
-import type { AiAvatarWidget, AvatarBotOptions, AvatarBotStore } from './types';
+import type {
+  AiAvatarWidget,
+  AvatarBotOptions,
+  AvatarBotStore,
+  GetEnginesFn
+} from './types';
 import type { StreamPipeline } from './pipeline-stream';
 
 export interface SetupI18nParams {
@@ -151,12 +156,7 @@ export interface SetupBrainParams {
   widget: AiAvatarWidget;
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
-  getEngines: () => {
-    brainEngine: BrainEngine | null;
-    speechEngine: SpeechEngine | null;
-    skinEngine: SkinEngine | null;
-    toolsEngine: ToolsEngine | null;
-  };
+  getEngines: GetEnginesFn;
   getUiDom: () => UiDom | null;
   streamPipeline: StreamPipeline;
 }
@@ -830,12 +830,7 @@ export interface SetupSpeechParams {
   widget: AiAvatarWidget;
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
-  getEngines: () => {
-    brainEngine: BrainEngine | null;
-    speechEngine: SpeechEngine | null;
-    skinEngine: SkinEngine | null;
-    toolsEngine?: ToolsEngine | null;
-  };
+  getEngines: GetEnginesFn;
   getUiDom: () => UiDom | null;
   handleUser: (text?: string) => void;
   onTapAvatar: () => void;
@@ -1025,12 +1020,7 @@ export interface SetupToolsParams {
   widget: AiAvatarWidget;
   rootStore?: AvatarBotStore;
   i18nEngine?: I18nEngine | null;
-  getEngines: () => {
-    brainEngine: BrainEngine | null;
-    speechEngine: SpeechEngine | null;
-    skinEngine: SkinEngine | null;
-    toolsEngine?: ToolsEngine | null;
-  };
+  getEngines: GetEnginesFn;
   getUiDom: () => UiDom | null;
 }
 
@@ -1354,12 +1344,7 @@ export interface SetupSkinParams {
   options: AvatarBotOptions;
   widget: AiAvatarWidget;
   rootStore: AvatarBotStore;
-  getEngines: () => {
-    brainEngine: BrainEngine | null;
-    speechEngine: SpeechEngine | null;
-    skinEngine: SkinEngine | null;
-    toolsEngine?: ToolsEngine | null;
-  };
+  getEngines: GetEnginesFn;
   getUiDom: () => UiDom | null;
   stageEl: HTMLElement;
 }
