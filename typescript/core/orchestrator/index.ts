@@ -171,7 +171,7 @@ export async function initAvatarBot(
     safeNeuralVoice
   });
 
-  toolsEngine = setupToolsEngine({
+  toolsEngine = await setupToolsEngine({
     options,
     widget: aiAvatarWidget,
     rootStore,

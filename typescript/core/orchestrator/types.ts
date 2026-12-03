@@ -98,23 +98,40 @@ export type GetEnginesFn = () => OrchestratorEngines;
 
 /**
  * Custom sub-engines injection configuration.
+ *
+ * @remarks
+ * Core engine factories (`brain`, `speech`, `tools`, `skin`) receive two parameters:
+ * 1. `options`: The standard standalone `*EngineOptions` (pure contract; factories that do not need orchestrator context can accept only the first parameter).
+ * 2. `widget`: The integrated `AiAvatarWidget` controller (gives access to `widget.store` and cross-engine methods; engines initialized later in the boot sequence should be read lazily inside event callbacks via `widget.xxxEngine`).
  */
 export interface CustomEnginesConfig {
   skin?:
     | SkinEngine
-    | ((options: SkinEngineOptions) => Promise<SkinEngine> | SkinEngine)
+    | ((
+        options: SkinEngineOptions,
+        widget: AiAvatarWidget
+      ) => Promise<SkinEngine> | SkinEngine)
     | null;
   tools?:
     | ToolsEngine
-    | ((options: ToolsEngineOptions) => Promise<ToolsEngine> | ToolsEngine)
+    | ((
+        options: ToolsEngineOptions,
+        widget: AiAvatarWidget
+      ) => Promise<ToolsEngine> | ToolsEngine)
     | null;
   brain?:
     | BrainEngine
-    | ((options: BrainEngineOptions) => Promise<BrainEngine> | BrainEngine)
+    | ((
+        options: BrainEngineOptions,
+        widget: AiAvatarWidget
+      ) => Promise<BrainEngine> | BrainEngine)
     | null;
   speech?:
     | SpeechEngine
-    | ((options: SpeechEngineOptions) => Promise<SpeechEngine> | SpeechEngine)
+    | ((
+        options: SpeechEngineOptions,
+        widget: AiAvatarWidget
+      ) => Promise<SpeechEngine> | SpeechEngine)
     | null;
   stt?:
     | STTEngine

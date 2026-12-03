@@ -266,9 +266,7 @@ describe('Orchestrator Engine Factory', () => {
       toolsEngine: {
         getAiAvailableTools: vi.fn(() => []),
         getToolByName: vi.fn((name: string) =>
-          name === 'test_tool'
-            ? { name: 'test_tool', execute: vi.fn() }
-            : null
+          name === 'test_tool' ? { name: 'test_tool', execute: vi.fn() } : null
         ),
         tools: [{ name: 'test_tool', execute: vi.fn() }],
         executeToolDirectly: vi.fn(async (tool: unknown, args: unknown) => ({
@@ -611,7 +609,9 @@ describe('Orchestrator Engine Factory', () => {
         { model: 'gpt-4o' }
       );
       expect(rootStore.getState().aiProviderStatus).toBe('error');
-      expect(rootStore.getState().aiProviderError).toBe('AI Provider connection failed');
+      expect(rootStore.getState().aiProviderError).toBe(
+        'AI Provider connection failed'
+      );
       expect(mockUiDom.llmButtonEl.textContent).toBe('🧠✗');
       expect(mockUiDom.llmButtonEl.hasAttribute('css-llm-on')).toBe(false);
       expect(mockUiDom.llmButtonEl.getAttribute('aria-pressed')).toBe('false');
@@ -757,6 +757,13 @@ describe('Orchestrator Engine Factory', () => {
         streamPipeline: mockStreamPipeline
       });
 
+      expect(customBrainFactory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          webLlmFallbackModel: 'Qwen2.5-1.5B',
+          enableOomFallback: true
+        }),
+        mockWidget
+      );
       expect(capturedBrainOptions.webLlmFallbackModel).toBe('Qwen2.5-1.5B');
       expect(capturedBrainOptions.enableOomFallback).toBe(true);
       expect(capturedBrainOptions.onReasoningStart).toBe(
@@ -827,7 +834,8 @@ describe('Orchestrator Engine Factory', () => {
         options: {
           customEngines: {
             brain: (opts) => {
-              capturedBrainOptions = opts as unknown as MockCapturedBrainOptions;
+              capturedBrainOptions =
+                opts as unknown as MockCapturedBrainOptions;
               return validBrain;
             }
           },
@@ -842,14 +850,22 @@ describe('Orchestrator Engine Factory', () => {
         streamPipeline: mockStreamPipeline
       });
 
-      capturedBrainOptions.onAddChatMessage({ id: 'm1', role: 'user', text: '你好' });
+      capturedBrainOptions.onAddChatMessage({
+        id: 'm1',
+        role: 'user',
+        text: '你好'
+      });
       expect(multiArgAdd).toHaveBeenCalledWith({
         id: 'm1',
         role: 'user',
         text: '你好'
       });
 
-      capturedBrainOptions.onUpdateChatMessage({ id: 'm1', role: 'user', text: '更新你好' });
+      capturedBrainOptions.onUpdateChatMessage({
+        id: 'm1',
+        role: 'user',
+        text: '更新你好'
+      });
       expect(multiArgUpdate).toHaveBeenCalledWith({
         id: 'm1',
         role: 'user',
@@ -861,7 +877,8 @@ describe('Orchestrator Engine Factory', () => {
         options: {
           customEngines: {
             brain: (opts) => {
-              capturedBrainOptions = opts as unknown as MockCapturedBrainOptions;
+              capturedBrainOptions =
+                opts as unknown as MockCapturedBrainOptions;
               return validBrain;
             }
           },
@@ -876,14 +893,22 @@ describe('Orchestrator Engine Factory', () => {
         streamPipeline: mockStreamPipeline
       });
 
-      capturedBrainOptions.onAddChatMessage({ id: 'm2', role: 'assistant', text: '回覆' });
+      capturedBrainOptions.onAddChatMessage({
+        id: 'm2',
+        role: 'assistant',
+        text: '回覆'
+      });
       expect(singleArgAdd).toHaveBeenCalledWith({
         id: 'm2',
         role: 'assistant',
         text: '回覆'
       });
 
-      capturedBrainOptions.onUpdateChatMessage({ id: 'm2', role: 'assistant', text: '更新回覆' });
+      capturedBrainOptions.onUpdateChatMessage({
+        id: 'm2',
+        role: 'assistant',
+        text: '更新回覆'
+      });
       expect(singleArgUpdate).toHaveBeenCalledWith({
         id: 'm2',
         role: 'assistant',
@@ -952,10 +977,11 @@ describe('Orchestrator Engine Factory', () => {
       });
       expect(engineFromInstance).toBe(validCustomSpeechEngine);
 
-      // 2. Valid custom speech engine factory
+      // 2. Valid custom speech engine factory (receives speechOptions + widget)
+      const customSpeechFactory = vi.fn(async () => validCustomSpeechEngine);
       const engineFromFactory = await setupSpeechEngine({
         options: {
-          customEngines: { speech: async () => validCustomSpeechEngine }
+          customEngines: { speech: customSpeechFactory }
         },
         widget: mockWidget,
         rootStore,
@@ -968,6 +994,12 @@ describe('Orchestrator Engine Factory', () => {
         safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
       });
       expect(engineFromFactory).toBe(validCustomSpeechEngine);
+      expect(customSpeechFactory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          neuralVoice: 'zh-TW-HsiaoChenNeural'
+        }),
+        mockWidget
+      );
 
       // 3. Invalid custom speech engine -> fallback to default
       const engineFallbackInvalid = await setupSpeechEngine({
@@ -1117,11 +1149,7 @@ describe('Orchestrator Engine Factory', () => {
       // onLanguageChange -> top-level onLocaleChange
       capturedSpeechOptions.onLanguageChange('zh-TW', '繁體中文', '繁中');
       expect(mockUiDom.langButtonEl.textContent).toBe('繁中');
-      expect(onLocaleChange).toHaveBeenCalledWith(
-        'zh-TW',
-        '繁體中文',
-        '繁中'
-      );
+      expect(onLocaleChange).toHaveBeenCalledWith('zh-TW', '繁體中文', '繁中');
 
       // onSpeakStart, onSpeaking & onSpeakEnd
       capturedSpeechOptions.onSpeakStart('First sentence');
@@ -1139,8 +1167,8 @@ describe('Orchestrator Engine Factory', () => {
   });
 
   describe('setupToolsEngine', () => {
-    it('should create default tools engine and merge emotion tools if enabled', () => {
-      const toolsEngine = setupToolsEngine({
+    it('should create default tools engine and merge emotion tools if enabled', async () => {
+      const toolsEngine = await setupToolsEngine({
         options: {
           tools: [{ name: 'custom_search', description: 'search' }],
           enableEmotionTools: true
@@ -1159,7 +1187,7 @@ describe('Orchestrator Engine Factory', () => {
       expect(toolNames).toContain(DEFAULT_EMOTION_TOOL_NAME);
     });
 
-    it('should accept custom tools engine if valid and merge tools', () => {
+    it('should accept custom tools engine if valid and merge tools (including async factory with widget)', async () => {
       const customTools = {
         name: 'CustomTools',
         tools: [{ name: 'preset_tool', execute: vi.fn() }],
@@ -1176,7 +1204,7 @@ describe('Orchestrator Engine Factory', () => {
         handleToolResult: vi.fn()
       };
 
-      const toolsEngine = setupToolsEngine({
+      const toolsEngine = await setupToolsEngine({
         options: {
           tools: [{ name: 'injected_tool' }],
           customEngines: { tools: customTools as unknown as ToolsEngine },
@@ -1192,9 +1220,41 @@ describe('Orchestrator Engine Factory', () => {
       expect(toolNames).toContain('preset_tool');
       expect(toolNames).toContain('injected_tool');
       expect(toolNames).toContain(DEFAULT_EMOTION_TOOL_NAME);
+
+      const asyncCustomTools = {
+        ...customTools,
+        tools: [{ name: 'async_preset_tool', execute: vi.fn() }]
+      };
+      const asyncToolsFactory = vi.fn(async () => {
+        return asyncCustomTools as unknown as ToolsEngine;
+      });
+      const asyncToolsEngine = await setupToolsEngine({
+        options: {
+          tools: [{ name: 'injected_async_tool' }],
+          customEngines: { tools: asyncToolsFactory },
+          enableEmotionTools: false
+        },
+        widget: mockWidget,
+        getEngines,
+        getUiDom
+      });
+
+      expect(asyncToolsEngine).toBe(asyncCustomTools);
+      expect(asyncToolsFactory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tools: expect.arrayContaining([
+            expect.objectContaining({ name: 'injected_async_tool' })
+          ])
+        }),
+        mockWidget
+      );
+      expect(asyncCustomTools.tools.map((t) => t.name)).toEqual([
+        'async_preset_tool',
+        'injected_async_tool'
+      ]);
     });
 
-    it('should test tools callbacks and history toggling in setupToolsEngine', () => {
+    it('should test tools callbacks and history toggling in setupToolsEngine', async () => {
       let capturedToolsOptions!: MockCapturedToolsOptions;
       const customToolsFactory = vi.fn((opts: unknown) => {
         capturedToolsOptions = opts as MockCapturedToolsOptions;
@@ -1234,7 +1294,7 @@ describe('Orchestrator Engine Factory', () => {
         chatSeq: 4
       };
 
-      setupToolsEngine({
+      await setupToolsEngine({
         options: {
           customEngines: { tools: customToolsFactory },
           confirmationTimeoutMs: 5000,
@@ -1260,7 +1320,10 @@ describe('Orchestrator Engine Factory', () => {
       expect(capturedToolsOptions.confirmationTimeoutMs).toBe(5000);
 
       // context getter
-      const contextResolver = capturedToolsOptions.context as () => Record<string, unknown>;
+      const contextResolver = capturedToolsOptions.context as () => Record<
+        string,
+        unknown
+      >;
       const resolvedCtx = contextResolver();
       expect(resolvedCtx.brainEngine).toBe(mockEngines.brainEngine);
       expect(resolvedCtx.skinEngine).toBe(mockEngines.skinEngine);
@@ -1272,7 +1335,10 @@ describe('Orchestrator Engine Factory', () => {
       expect(onToolCall).toHaveBeenCalled();
 
       // Tool event callbacks
-      const untypedOptions = capturedToolsOptions as Record<string, (payload: unknown, extra?: unknown) => void>;
+      const untypedOptions = capturedToolsOptions as Record<
+        string,
+        (payload: unknown, extra?: unknown) => void
+      >;
       untypedOptions.onToolOffer({ name: 'calc', confirmation: true });
       expect(onToolOffer).toHaveBeenCalledWith(
         { name: 'calc', confirmation: true },
@@ -1292,10 +1358,7 @@ describe('Orchestrator Engine Factory', () => {
       );
 
       untypedOptions.onToolConfirm({ name: 'calc' });
-      expect(onToolConfirm).toHaveBeenCalledWith(
-        { name: 'calc' },
-        mockWidget
-      );
+      expect(onToolConfirm).toHaveBeenCalledWith({ name: 'calc' }, mockWidget);
 
       untypedOptions.onToolCancel({ name: 'calc', reason: 'user_cancel' });
       expect(onToolCancel).toHaveBeenCalledWith(
@@ -1377,8 +1440,8 @@ describe('Orchestrator Engine Factory', () => {
       expect(capturedToolsOptions.isConvoOn()).toBe(false);
     });
 
-    it('should fallback to default tools engine when custom engine is invalid or throws', () => {
-      const toolsEngineInvalid = setupToolsEngine({
+    it('should fallback to default tools engine when custom engine is invalid or throws', async () => {
+      const toolsEngineInvalid = await setupToolsEngine({
         options: {
           customEngines: { tools: { invalid: true } as unknown as ToolsEngine }
         },
@@ -1388,7 +1451,7 @@ describe('Orchestrator Engine Factory', () => {
       });
       expect(toolsEngineInvalid).toBeDefined();
 
-      const toolsEngineThrows = setupToolsEngine({
+      const toolsEngineThrows = await setupToolsEngine({
         options: {
           customEngines: {
             tools: () => {
@@ -1403,7 +1466,7 @@ describe('Orchestrator Engine Factory', () => {
       expect(toolsEngineThrows).toBeDefined();
     });
 
-    it('should protect onAddChatMessage lifeline returning messageId and prevent duplicate broadcast', () => {
+    it('should protect onAddChatMessage lifeline returning messageId and prevent duplicate broadcast', async () => {
       let capturedToolsOptions!: MockCapturedToolsOptions;
       const customToolsFactory = vi.fn((opts: unknown) => {
         capturedToolsOptions = opts as MockCapturedToolsOptions;
@@ -1432,7 +1495,7 @@ describe('Orchestrator Engine Factory', () => {
         chatSeq: 0
       };
 
-      setupToolsEngine({
+      await setupToolsEngine({
         options: {
           customEngines: { tools: customToolsFactory },
           onAddChatMessage,
@@ -1444,9 +1507,13 @@ describe('Orchestrator Engine Factory', () => {
       });
 
       // 1. With brainEngine: must return messageId and not duplicate options.onAddChatMessage / onUpdateChatMessage
-      const resId = capturedToolsOptions.onAddChatMessage('assistant', 'Tool msg', {
-        id: 'custom_id'
-      });
+      const resId = capturedToolsOptions.onAddChatMessage(
+        'assistant',
+        'Tool msg',
+        {
+          id: 'custom_id'
+        }
+      );
       expect(resId).toBe('returned_message_id_999');
       expect(mockEngines.brainEngine.addChatMessage).toHaveBeenCalledWith(
         'assistant',
@@ -1469,10 +1536,15 @@ describe('Orchestrator Engine Factory', () => {
       expect(onUpdateChatMessage).not.toHaveBeenCalled();
 
       // 2. Without brainEngine: constructs unified ChatLogItem and returns message ID
-      mockEngines.brainEngine = null as unknown as typeof mockEngines.brainEngine;
-      const fallbackRes = capturedToolsOptions.onAddChatMessage('user', 'User msg', {
-        id: 'fallback_1'
-      });
+      mockEngines.brainEngine =
+        null as unknown as typeof mockEngines.brainEngine;
+      const fallbackRes = capturedToolsOptions.onAddChatMessage(
+        'user',
+        'User msg',
+        {
+          id: 'fallback_1'
+        }
+      );
       expect(fallbackRes).toBe('fallback_1');
       expect(onAddChatMessage).toHaveBeenCalledWith({
         id: 'fallback_1',
@@ -1513,7 +1585,7 @@ describe('Orchestrator Engine Factory', () => {
       expect(typeof skinEngine?.setEmotion).toBe('function');
     });
 
-    it('should accept custom skin engine if valid', async () => {
+    it('should accept custom skin engine if valid (instance and async factory with full SkinEngineOptions + widget)', async () => {
       const stageEl = document.createElement('div');
       const customSkin = {
         name: 'CustomSkin',
@@ -1536,6 +1608,45 @@ describe('Orchestrator Engine Factory', () => {
       });
 
       expect(skinEngine).toBe(customSkin);
+
+      const customSkinFactory = vi.fn(
+        async () => customSkin as unknown as SkinEngine
+      );
+      const customUnifiedGesture = vi.fn();
+      const skinEngineFromFactory = await setupSkinEngine({
+        options: {
+          live2dUrl: '/models/custom.model3.json',
+          vrmUrl: '/models/custom.vrm',
+          startMode: ENGINE_MODE_MAP.threeDimensional,
+          fitMode: 'full',
+          skin2d: { zoom: 1.5 },
+          skin3d: { pointerLook: false },
+          gesture: customUnifiedGesture,
+          customEngines: { skin: customSkinFactory }
+        },
+        widget: mockWidget,
+        rootStore,
+        getEngines,
+        getUiDom,
+        stageEl
+      });
+
+      expect(skinEngineFromFactory).toBe(customSkin);
+      expect(customSkinFactory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stageEl,
+          live2dUrl: '/models/custom.model3.json',
+          vrmUrl: '/models/custom.vrm',
+          startMode: ENGINE_MODE_MAP.threeDimensional,
+          fitMode: 'full',
+          skin2d: { zoom: 1.5 },
+          skin3d: { pointerLook: false },
+          gesture: customUnifiedGesture,
+          computeMouth: expect.any(Function),
+          onMounted: expect.any(Function)
+        }),
+        mockWidget
+      );
     });
 
     it('should test all skin callbacks and canvas pointerdown bindings', async () => {
@@ -1597,7 +1708,9 @@ describe('Orchestrator Engine Factory', () => {
       expect(capturedSkinOptions.gesture).toBe(customUnifiedGesture);
       expect(capturedSkinOptions.skin3d?.tapGestures).toEqual(['custom_tap']);
       expect(capturedSkinOptions.skin2d?.tapMotions).toEqual(['custom_motion']);
-      expect(capturedSkinOptions.skin2d?.motionMap).toEqual({ wave: 'CustomWave' });
+      expect(capturedSkinOptions.skin2d?.motionMap).toEqual({
+        wave: 'CustomWave'
+      });
       expect(capturedSkinOptions.skin2d?.expressionMap).toEqual({
         happy: 'CustomHappy'
       });

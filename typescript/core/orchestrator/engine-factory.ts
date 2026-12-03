@@ -23,7 +23,7 @@ import type {
   UpdateChatMessageOptions
 } from '@/core/brain';
 import type { SpeechEngine, SpeechEngineOptions } from '@/core/speech';
-import type { SkinEngine } from '@/core/skin';
+import type { SkinEngine, SkinEngineOptions } from '@/core/skin';
 import type {
   ToolsEngine,
   ToolDefinition,
@@ -691,12 +691,8 @@ export async function setupBrainEngine({
     try {
       const customInstance =
         typeof customEngines.brain === 'function'
-          ? await (
-              customEngines.brain as (
-                opts: unknown
-              ) => Promise<BrainEngine> | BrainEngine
-            )(brainOptions)
-          : (customEngines.brain as BrainEngine);
+          ? await customEngines.brain(brainOptions, widget)
+          : customEngines.brain;
 
       const validation = validateBrainEngine(customInstance);
       if (validation.isValid === true) {
@@ -854,11 +850,7 @@ export async function setupSpeechEngine({
     onSpeechWait: (speechSequenceId?: string | number) => {
       streamPipeline.onSpeechWait(speechSequenceId);
     },
-    onLanguageChange(
-      locale: string,
-      localeLabel: string,
-      shortLabel?: string
-    ) {
+    onLanguageChange(locale: string, localeLabel: string, shortLabel?: string) {
       const uiDom = getUiDom();
       if (uiDom?.langButtonEl instanceof HTMLButtonElement) {
         uiDom.langButtonEl.textContent =
@@ -901,7 +893,7 @@ export async function setupSpeechEngine({
     try {
       const customInstance =
         typeof customEngines.speech === 'function'
-          ? await customEngines.speech(speechOptions)
+          ? await customEngines.speech(speechOptions, widget)
           : customEngines.speech;
       const validation = validateSpeechEngine(customInstance);
       if (validation.isValid === true) {
@@ -939,14 +931,14 @@ export interface SetupToolsParams {
 /**
  * Creates and initializes the Tools engine instance for external function calls.
  */
-export function setupToolsEngine({
+export async function setupToolsEngine({
   options,
   widget,
   rootStore,
   i18nEngine,
   getEngines,
   getUiDom
-}: SetupToolsParams): ToolsEngine | null {
+}: SetupToolsParams): Promise<ToolsEngine | null> {
   const { customEngines = {} } = options;
 
   const customTools =
@@ -1212,10 +1204,8 @@ export function setupToolsEngine({
     try {
       const customInstance =
         typeof customEngines.tools === 'function'
-          ? (customEngines.tools as (opts: unknown) => ToolsEngine)(
-              toolsOptions
-            )
-          : (customEngines.tools as ToolsEngine);
+          ? await customEngines.tools(toolsOptions, widget)
+          : customEngines.tools;
 
       const validation = validateToolsEngine(customInstance);
       if (validation.isValid === true) {
@@ -1290,6 +1280,158 @@ export async function setupSkinEngine({
     customEngines = {}
   } = options;
 
+  const skinOptions: SkinEngineOptions = {
+    stageEl,
+    live2dUrl,
+    startMode,
+    fitMode,
+    skin2d,
+    vrmUrl,
+    skin3d,
+    gesture,
+    get gender() {
+      return rootStore.getState().skinGender || rootStore.getState().gender;
+    },
+
+    computeMouth() {
+      const { speechEngine } = getEngines();
+      return speechEngine?.computeMouth
+        ? speechEngine.computeMouth()
+        : undefined;
+    },
+    async onMounted() {
+      const { brainEngine, speechEngine } = getEngines();
+      if (speechEngine !== null && typeof speechEngine === 'object') {
+        const welcomeMsg = await brainEngine?.getWelcomeText();
+        speechEngine.spokenDisplayText =
+          typeof welcomeMsg === 'string' ? welcomeMsg : '';
+      }
+      if (typeof widget.onReady === 'function') {
+        widget.onReady(widget);
+      }
+    },
+    on3DError(error?: unknown, ...args: unknown[]) {
+      if (typeof widget.onError === 'function') {
+        const errObj =
+          error instanceof Error ? error : new Error(String(error || ''));
+        widget.onError(errObj, widget);
+      }
+      return callOptionEvent(options, widget, 'on3DError', error, ...args);
+    },
+    on2DError(error?: unknown, ...args: unknown[]) {
+      const errorMsg =
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof (error as { message?: unknown }).message === 'string'
+          ? (error as { message: string }).message
+          : String(error || '');
+      const uiDom = getUiDom();
+      const directWarnEl = uiDom?.directWarnEl;
+      if (
+        directWarnEl instanceof HTMLParagraphElement ||
+        directWarnEl instanceof HTMLDivElement
+      ) {
+        directWarnEl.textContent = '2D 啟動失敗：' + errorMsg;
+        directWarnEl.style.display = 'flex';
+      }
+      if (typeof widget.onError === 'function') {
+        const errObj = error instanceof Error ? error : new Error(errorMsg);
+        widget.onError(errObj, widget);
+      }
+      return callOptionEvent(options, widget, 'on2DError', error, ...args);
+    },
+    onVrmFileChangeFail(error?: unknown, ...args: unknown[]) {
+      console.error(error);
+      const errorMsg =
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof (error as { message?: unknown }).message === 'string'
+          ? (error as { message: string }).message
+          : String(error || '');
+      const { speechEngine } = getEngines();
+      if (speechEngine !== null && typeof speechEngine === 'object') {
+        speechEngine.spokenDisplayText = errorMsg;
+      }
+      if (typeof widget.onError === 'function') {
+        const errObj = error instanceof Error ? error : new Error(errorMsg);
+        widget.onError(errObj, widget);
+      }
+      return callOptionEvent(
+        options,
+        widget,
+        'onVrmFileChangeFail',
+        error,
+        ...args
+      );
+    },
+    onVrmFileChangeSuccess() {
+      const { skinEngine: currentSkin, speechEngine } = getEngines();
+      const rootState = rootStore?.getState?.() || {};
+      const enableSkinModeToggle =
+        typeof rootState.enableSkinModeToggle === 'boolean'
+          ? rootState.enableSkinModeToggle
+          : true;
+
+      initSkinModeChangeButton(widget, {
+        has2D: currentSkin?.has2D === true,
+        has3D: currentSkin?.has3D === true,
+        enableSkinModeToggle
+      });
+
+      if (speechEngine !== null && typeof speechEngine === 'object') {
+        speechEngine.spokenDisplayText = '換上你的角色了！🎭';
+      }
+      callOptionEvent(options, widget, 'onVrmFileChangeSuccess');
+    },
+    onModelChangeStart(newEngineMode: string) {
+      const uiDom = getUiDom();
+      if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
+        if (newEngineMode === ENGINE_MODE_MAP.threeDimensional) {
+          uiDom.skinModeButtonEl.textContent = '3D';
+        } else {
+          uiDom.skinModeButtonEl.textContent = '2D';
+        }
+      }
+      callOptionEvent(options, widget, 'onModelChangeStart', newEngineMode);
+    },
+    onModelChangeEnd() {
+      const uiDom = getUiDom();
+      const { skinEngine: currentSkin, speechEngine } = getEngines();
+      if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
+        if (currentSkin?.engineMode === ENGINE_MODE_MAP.threeDimensional) {
+          uiDom.skinModeButtonEl.textContent = '3D';
+        } else {
+          uiDom.skinModeButtonEl.textContent = '2D';
+        }
+      }
+
+      if (
+        typeof currentSkin?.avatarModel === 'object' &&
+        currentSkin.avatarModel !== null &&
+        typeof currentSkin.avatarModel.on === 'function'
+      ) {
+        currentSkin.avatarModel.on('hit', () => {
+          speechEngine?.triggerTap();
+        });
+      }
+      if (
+        typeof currentSkin?.renderer?.canvas?.addEventListener === 'function'
+      ) {
+        currentSkin.renderer.canvas.addEventListener('pointerdown', () => {
+          const { speechEngine } = getEngines();
+          if (typeof speechEngine?.triggerTap === 'function') {
+            speechEngine.triggerTap();
+          } else if (typeof widget?.tap === 'function') {
+            widget.tap();
+          }
+        });
+      }
+      callOptionEvent(options, widget, 'onModelChangeEnd');
+    }
+  };
+
   let skinEngine: SkinEngine | null = null;
   let useCustomSkinEngine = false;
 
@@ -1300,16 +1442,8 @@ export async function setupSkinEngine({
     try {
       const customInstance =
         typeof customEngines.skin === 'function'
-          ? await (
-              customEngines.skin as (
-                params: unknown
-              ) => Promise<SkinEngine> | SkinEngine
-            )({
-              stageEl,
-              aiAvatarWidget: widget,
-              speechEngine: getEngines().speechEngine
-            })
-          : (customEngines.skin as SkinEngine);
+          ? await customEngines.skin(skinOptions, widget)
+          : customEngines.skin;
 
       const validation = validateSkinEngine(customInstance);
       if (validation.isValid === true) {
@@ -1330,159 +1464,7 @@ export async function setupSkinEngine({
   }
 
   if (useCustomSkinEngine === false) {
-    skinEngine =
-      initSkinEngine({
-        stageEl,
-        live2dUrl,
-        startMode,
-        fitMode,
-        skin2d,
-        vrmUrl,
-        skin3d,
-        gesture,
-        get gender() {
-          return rootStore.getState().skinGender || rootStore.getState().gender;
-        },
-
-        computeMouth() {
-          const { speechEngine } = getEngines();
-          return speechEngine?.computeMouth
-            ? speechEngine.computeMouth()
-            : undefined;
-        },
-        async onMounted() {
-          const { brainEngine, speechEngine } = getEngines();
-          if (speechEngine !== null && typeof speechEngine === 'object') {
-            const welcomeMsg = await brainEngine?.getWelcomeText();
-            speechEngine.spokenDisplayText =
-              typeof welcomeMsg === 'string' ? welcomeMsg : '';
-          }
-          if (typeof widget.onReady === 'function') {
-            widget.onReady(widget);
-          }
-        },
-        on3DError(error?: unknown, ...args: unknown[]) {
-          if (typeof widget.onError === 'function') {
-            const errObj =
-              error instanceof Error ? error : new Error(String(error || ''));
-            widget.onError(errObj, widget);
-          }
-          return callOptionEvent(options, widget, 'on3DError', error, ...args);
-        },
-        on2DError(error?: unknown, ...args: unknown[]) {
-          const errorMsg =
-            typeof error === 'object' &&
-            error !== null &&
-            'message' in error &&
-            typeof (error as { message?: unknown }).message === 'string'
-              ? (error as { message: string }).message
-              : String(error || '');
-          const uiDom = getUiDom();
-          const directWarnEl = uiDom?.directWarnEl;
-          if (
-            directWarnEl instanceof HTMLParagraphElement ||
-            directWarnEl instanceof HTMLDivElement
-          ) {
-            directWarnEl.textContent = '2D 啟動失敗：' + errorMsg;
-            directWarnEl.style.display = 'flex';
-          }
-          if (typeof widget.onError === 'function') {
-            const errObj = error instanceof Error ? error : new Error(errorMsg);
-            widget.onError(errObj, widget);
-          }
-          return callOptionEvent(options, widget, 'on2DError', error, ...args);
-        },
-        onVrmFileChangeFail(error?: unknown, ...args: unknown[]) {
-          console.error(error);
-          const errorMsg =
-            typeof error === 'object' &&
-            error !== null &&
-            'message' in error &&
-            typeof (error as { message?: unknown }).message === 'string'
-              ? (error as { message: string }).message
-              : String(error || '');
-          const { speechEngine } = getEngines();
-          if (speechEngine !== null && typeof speechEngine === 'object') {
-            speechEngine.spokenDisplayText = errorMsg;
-          }
-          if (typeof widget.onError === 'function') {
-            const errObj = error instanceof Error ? error : new Error(errorMsg);
-            widget.onError(errObj, widget);
-          }
-          return callOptionEvent(
-            options,
-            widget,
-            'onVrmFileChangeFail',
-            error,
-            ...args
-          );
-        },
-        onVrmFileChangeSuccess() {
-          const { skinEngine: currentSkin, speechEngine } = getEngines();
-          const rootState = rootStore?.getState?.() || {};
-          const enableSkinModeToggle =
-            typeof rootState.enableSkinModeToggle === 'boolean'
-              ? rootState.enableSkinModeToggle
-              : true;
-
-          initSkinModeChangeButton(widget, {
-            has2D: currentSkin?.has2D === true,
-            has3D: currentSkin?.has3D === true,
-            enableSkinModeToggle
-          });
-
-          if (speechEngine !== null && typeof speechEngine === 'object') {
-            speechEngine.spokenDisplayText = '換上你的角色了！🎭';
-          }
-          callOptionEvent(options, widget, 'onVrmFileChangeSuccess');
-        },
-        onModelChangeStart(newEngineMode: string) {
-          const uiDom = getUiDom();
-          if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
-            if (newEngineMode === ENGINE_MODE_MAP.threeDimensional) {
-              uiDom.skinModeButtonEl.textContent = '3D';
-            } else {
-              uiDom.skinModeButtonEl.textContent = '2D';
-            }
-          }
-          callOptionEvent(options, widget, 'onModelChangeStart', newEngineMode);
-        },
-        onModelChangeEnd() {
-          const uiDom = getUiDom();
-          const { skinEngine: currentSkin, speechEngine } = getEngines();
-          if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
-            if (currentSkin?.engineMode === ENGINE_MODE_MAP.threeDimensional) {
-              uiDom.skinModeButtonEl.textContent = '3D';
-            } else {
-              uiDom.skinModeButtonEl.textContent = '2D';
-            }
-          }
-
-          if (
-            typeof currentSkin?.avatarModel === 'object' &&
-            currentSkin.avatarModel !== null &&
-            typeof currentSkin.avatarModel.on === 'function'
-          ) {
-            currentSkin.avatarModel.on('hit', () => {
-              speechEngine?.triggerTap();
-            });
-          }
-          if (
-            typeof currentSkin?.renderer?.canvas?.addEventListener ===
-            'function'
-          ) {
-            currentSkin.renderer.canvas.addEventListener('pointerdown', () => {
-              const { speechEngine } = getEngines();
-              if (typeof speechEngine?.triggerTap === 'function') {
-                speechEngine.triggerTap();
-              } else if (typeof widget?.tap === 'function') {
-                widget.tap();
-              }
-            });
-          }
-          callOptionEvent(options, widget, 'onModelChangeEnd');
-        }
-      }) || null;
+    skinEngine = initSkinEngine(skinOptions) || null;
   }
 
   return skinEngine;
