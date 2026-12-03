@@ -356,10 +356,15 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(streamPipeline.isThinking()).toBe(false);
 
       // 2. Reasoning starts - avatar switches to thinking gesture and emotion
-      streamPipeline.onReasoningStart({ model: 'Hermes-3-8B', timestamp: 123456 });
+      streamPipeline.onReasoningStart({
+        model: 'Hermes-3-8B',
+        timestamp: 123456
+      });
       expect(streamPipeline.isThinking()).toBe(true);
       expect(mockEngines.skinEngine.gestureName).toBe('thinking');
-      expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith('thinking');
+      expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith(
+        'thinking'
+      );
       expect(mockEngines.speechEngine.beginSpeech).not.toHaveBeenCalled();
       expect(options.onReasoningStart).toHaveBeenCalledWith({
         model: 'Hermes-3-8B',
@@ -375,10 +380,11 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.speechEngine.pushSpeech).not.toHaveBeenCalled();
       expect(mockEngines.speechEngine.beginSpeech).not.toHaveBeenCalled();
       expect(options.onReasoningChunk).toHaveBeenCalledWith(
-        expect.objectContaining({ chunkDelta: '思考中...' }),
-        '思考中...',
-        '思考中...',
-        { rawId: 'c1' }
+        expect.objectContaining({
+          chunkDelta: '思考中...',
+          accumulatedReasoning: '思考中...',
+          rawChunk: { rawId: 'c1' }
+        })
       );
 
       // 4. Reasoning ends - switches emotion to neutral and prepares answer
@@ -392,13 +398,17 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.skinEngine.gestureName).toBe('neutral');
       expect(mockEngines.speechEngine.beginSpeech).not.toHaveBeenCalled();
       expect(options.onReasoningEnd).toHaveBeenCalledWith(
-        expect.objectContaining({ fullReasoning: '思考完成。' }),
-        '思考完成。',
-        1500
+        expect.objectContaining({
+          fullReasoning: '思考完成。',
+          durationMs: 1500,
+          model: 'Hermes-3-8B'
+        })
       );
 
       // 5. Answer chunks start arriving - now speech begins and gesture is neutral
-      const rawAnswerChunk = { choices: [{ delta: { content: '正式回答第一句。' } }] };
+      const rawAnswerChunk = {
+        choices: [{ delta: { content: '正式回答第一句。' } }]
+      };
       streamPipeline.onStreamChunk('正式回答第一句。', rawAnswerChunk);
       expect(mockEngines.speechEngine.beginSpeech).toHaveBeenCalled();
       expect(streamPipeline.getStreamSpeechId()).toBe(1);
@@ -443,19 +453,19 @@ describe('Orchestrator Pipelines & Interactions', () => {
       const mockBubbleEl = document.createElement('p');
       const mockUiDom = {
         bubbleEl: mockBubbleEl,
-        updateBubble: vi.fn(
-          (text?: string, options?: UpdateBubbleOptions) => {
-            if (typeof text === 'string') mockBubbleEl.textContent = text;
-            if (typeof options?.show === 'boolean') {
-              if (options.show === true) mockBubbleEl.setAttribute('css-is-show', 'true');
-              else mockBubbleEl.removeAttribute('css-is-show');
-            }
-            if (typeof options?.isThinking === 'boolean') {
-              if (options.isThinking === true) mockBubbleEl.setAttribute('css-is-thinking', 'true');
-              else mockBubbleEl.removeAttribute('css-is-thinking');
-            }
+        updateBubble: vi.fn((text?: string, options?: UpdateBubbleOptions) => {
+          if (typeof text === 'string') mockBubbleEl.textContent = text;
+          if (typeof options?.show === 'boolean') {
+            if (options.show === true)
+              mockBubbleEl.setAttribute('css-is-show', 'true');
+            else mockBubbleEl.removeAttribute('css-is-show');
           }
-        )
+          if (typeof options?.isThinking === 'boolean') {
+            if (options.isThinking === true)
+              mockBubbleEl.setAttribute('css-is-thinking', 'true');
+            else mockBubbleEl.removeAttribute('css-is-thinking');
+          }
+        })
       };
 
       const customWidget = {
@@ -535,19 +545,19 @@ describe('Orchestrator Pipelines & Interactions', () => {
       const mockBubbleEl = document.createElement('p');
       const mockUiDom = {
         bubbleEl: mockBubbleEl,
-        updateBubble: vi.fn(
-          (text?: string, options?: UpdateBubbleOptions) => {
-            if (typeof text === 'string') mockBubbleEl.textContent = text;
-            if (typeof options?.show === 'boolean') {
-              if (options.show === true) mockBubbleEl.setAttribute('css-is-show', 'true');
-              else mockBubbleEl.removeAttribute('css-is-show');
-            }
-            if (typeof options?.isThinking === 'boolean') {
-              if (options.isThinking === true) mockBubbleEl.setAttribute('css-is-thinking', 'true');
-              else mockBubbleEl.removeAttribute('css-is-thinking');
-            }
+        updateBubble: vi.fn((text?: string, options?: UpdateBubbleOptions) => {
+          if (typeof text === 'string') mockBubbleEl.textContent = text;
+          if (typeof options?.show === 'boolean') {
+            if (options.show === true)
+              mockBubbleEl.setAttribute('css-is-show', 'true');
+            else mockBubbleEl.removeAttribute('css-is-show');
           }
-        )
+          if (typeof options?.isThinking === 'boolean') {
+            if (options.isThinking === true)
+              mockBubbleEl.setAttribute('css-is-thinking', 'true');
+            else mockBubbleEl.removeAttribute('css-is-thinking');
+          }
+        })
       };
 
       const customWidget = {
@@ -574,7 +584,9 @@ describe('Orchestrator Pipelines & Interactions', () => {
           isThinking: false
         }
       );
-      expect(mockBubbleEl.textContent).toBe('這是完整的第一段。這是完整的第二段。');
+      expect(mockBubbleEl.textContent).toBe(
+        '這是完整的第一段。這是完整的第二段。'
+      );
       expect(mockBubbleEl.getAttribute('css-is-show')).toBe('true');
       expect(mockBubbleEl.getAttribute('css-is-thinking')).toBeNull();
       expect(mockEngines.speechEngine.spokenDisplayText).toBe(

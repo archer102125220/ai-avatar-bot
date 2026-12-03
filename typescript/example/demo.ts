@@ -1019,22 +1019,27 @@ async function bootstrapDemo(): Promise<void> {
       );
       appendPlaygroundLog('💭 AI 思考鏈靜默推論中 (<think>)…');
     },
-    onReasoningChunk(_info, chunkDelta) {
-      console.log('[avatar] 💭 [Experimental] reasoning chunk:', chunkDelta);
-    },
-    onReasoningEnd(_info, _fullReasoning, durationMs) {
+    onReasoningChunk(info) {
       console.log(
-        `[avatar] 💡 [Experimental] reasoning finished in ${durationMs}ms`
+        '[avatar] 💭 [Experimental] reasoning chunk:',
+        info.chunkDelta
       );
-      appendPlaygroundLog(`💡 思考鏈推論完成 (${durationMs}ms)，開始串流回答`);
     },
-    onLlmOomFallback(_info, primaryModel, fallbackModel, error) {
-      console.warn(
-        `[avatar] ⚠️ WebGPU OOM detected: Falling back from ${primaryModel} to ${fallbackModel}`,
-        error
+    onReasoningEnd(info) {
+      console.log(
+        `[avatar] 💡 [Experimental] reasoning finished in ${info.durationMs}ms`
       );
       appendPlaygroundLog(
-        `⚠️ WebGPU 顯存不足，已自動降級至輕量模型 ${fallbackModel}`
+        `💡 思考鏈推論完成 (${info.durationMs}ms)，開始串流回答`
+      );
+    },
+    onLlmOomFallback(info) {
+      console.warn(
+        `[avatar] ⚠️ WebGPU OOM detected: Falling back from ${info.failedModel} to ${info.fallbackModel}`,
+        info.error
+      );
+      appendPlaygroundLog(
+        `⚠️ WebGPU 顯存不足，已自動降級至輕量模型 ${info.fallbackModel}`
       );
     },
     onMinimalTrigger(newIsMinimal) {

@@ -151,15 +151,7 @@ export function createStreamPipeline({
         typeof info === 'object' && info !== null
           ? info
           : { chunkDelta: '', accumulatedReasoning: '' };
-      callOptionEvent(
-        options,
-        resolveWidget(),
-        'onReasoningChunk',
-        safeInfo,
-        safeInfo.chunkDelta,
-        safeInfo.accumulatedReasoning,
-        safeInfo.rawChunk
-      );
+      callOptionEvent(options, resolveWidget(), 'onReasoningChunk', safeInfo);
     },
 
     onReasoningEnd(info?: ReasoningEndInfo) {
@@ -183,14 +175,7 @@ export function createStreamPipeline({
         typeof info === 'object' && info !== null
           ? info
           : { fullReasoning: '', durationMs: 0 };
-      callOptionEvent(
-        options,
-        resolveWidget(),
-        'onReasoningEnd',
-        safeInfo,
-        safeInfo.fullReasoning,
-        safeInfo.durationMs
-      );
+      callOptionEvent(options, resolveWidget(), 'onReasoningEnd', safeInfo);
     },
 
     onStreamChunk(chunkDelta: string, rawChunk?: unknown) {
