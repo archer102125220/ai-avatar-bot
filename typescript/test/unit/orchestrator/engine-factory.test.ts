@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  setupI18nEngine,
+  setupUiEngine,
   setupBrainEngine,
   setupSpeechEngine,
   setupToolsEngine,
@@ -1971,6 +1973,130 @@ describe('Orchestrator Engine Factory', () => {
       expect(mockEngines.speechEngine?.triggerTap).toHaveBeenCalled();
 
       initSkinSpy.mockRestore();
+    });
+  });
+
+  describe('setupI18nEngine', () => {
+    it('should create default i18n engine and support async customEngines.i18n factory', async () => {
+      const defaultEngine = await setupI18nEngine({
+        options: {
+          locale: 'en-US',
+          localeLabels: {
+            'en-US': { label: 'English Custom', shortLabel: 'EN*' }
+          }
+        }
+      });
+      expect(defaultEngine.locale).toBe('en-US');
+      expect(defaultEngine.labels.shortLabel).toBe('EN*');
+
+      const customI18n = initI18nEngine({ locale: 'ja-JP' });
+      const asyncFactory = vi.fn(async () => customI18n);
+      const fromFactory = await setupI18nEngine({
+        options: {
+          locale: 'ja-JP',
+          i18nMessages: { 'ja-JP': { customKey: 'カスタム' } },
+          localeLabels: { 'ja-JP': { label: '日本語', shortLabel: 'JP' } },
+          customEngines: { i18n: asyncFactory }
+        }
+      });
+
+      expect(fromFactory).toBe(customI18n);
+      expect(asyncFactory).toHaveBeenCalledWith({
+        locale: 'ja-JP',
+        messages: { 'ja-JP': { customKey: 'カスタム' } },
+        localeLabels: { 'ja-JP': { label: '日本語', shortLabel: 'JP' } }
+      });
+    });
+
+    it('should fallback to default i18n engine when custom i18n fails validation or throws', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const fallbackInvalid = await setupI18nEngine({
+        options: {
+          locale: 'en-US',
+          customEngines: {
+            i18n: { invalid: true } as unknown as I18nEngine
+          }
+        }
+      });
+      expect(fallbackInvalid.locale).toBe('en-US');
+      expect(typeof fallbackInvalid.t).toBe('function');
+
+      const fallbackThrow = await setupI18nEngine({
+        options: {
+          locale: 'ko-KR',
+          customEngines: {
+            i18n: async () => {
+              throw new Error('i18n factory failed');
+            }
+          }
+        }
+      });
+      expect(fallbackThrow.locale).toBe('ko-KR');
+      expect(typeof fallbackThrow.t).toBe('function');
+      expect(errorSpy).toHaveBeenCalledTimes(2);
+
+      errorSpy.mockRestore();
+    });
+  });
+
+  describe('setupUiEngine', () => {
+    it('should support headless custom UI object/async factory and fallback to default initUi on invalid return or throw', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const container = document.createElement('div');
+      const stageEl = document.createElement('div');
+      stageEl.id = 'stage';
+
+      const headlessUi = {
+        updateVoiceStatus: vi.fn(),
+        updateMicState: vi.fn(),
+        updateBubble: vi.fn(),
+        toast: vi.fn(),
+        isMinimal: false
+      } as unknown as UiDom;
+
+      const asyncUiFactory = vi.fn(async () => headlessUi);
+      const fromFactory = await setupUiEngine({
+        options: { customEngines: { ui: asyncUiFactory } },
+        container,
+        stageEl,
+        i18nEngine
+      });
+      expect(fromFactory).toBe(headlessUi);
+      expect(asyncUiFactory).toHaveBeenCalledWith(container, stageEl, i18nEngine);
+
+      const fallbackInvalid = await setupUiEngine({
+        options: {
+          customEngines: {
+            ui: (async () => null) as unknown as NonNullable<
+              Parameters<typeof setupUiEngine>[0]['options']['customEngines']
+            >['ui']
+          }
+        },
+        container: document.createElement('div'),
+        stageEl: document.createElement('div'),
+        i18nEngine
+      });
+      expect(fallbackInvalid).toBeDefined();
+      expect(typeof fallbackInvalid.updateBubble).toBe('function');
+
+      const fallbackThrow = await setupUiEngine({
+        options: {
+          customEngines: {
+            ui: async () => {
+              throw new Error('UI factory crashed');
+            }
+          }
+        },
+        container: document.createElement('div'),
+        stageEl: document.createElement('div'),
+        i18nEngine
+      });
+      expect(fallbackThrow).toBeDefined();
+      expect(typeof fallbackThrow.updateBubble).toBe('function');
+      expect(errorSpy).toHaveBeenCalledTimes(2);
+
+      errorSpy.mockRestore();
     });
   });
 });

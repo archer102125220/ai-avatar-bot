@@ -1,5 +1,4 @@
 import {
-  initUi,
   renderSuggestions,
   bindTyping,
   bindUiEvent,
@@ -13,6 +12,8 @@ import { createUserPipeline } from './pipeline-user';
 import { createStreamPipeline } from './pipeline-stream';
 import { createTapAvatarHandler, createModelDropHandler } from './interaction';
 import {
+  setupI18nEngine,
+  setupUiEngine,
   setupBrainEngine,
   setupSpeechEngine,
   setupToolsEngine,
@@ -43,6 +44,12 @@ export async function initAvatarBot(
     return;
   }
 
+  if (rawOptions.container instanceof HTMLElement === false) {
+    throw new Error('container must be an HTMLElement');
+  }
+
+  const prebuiltI18nEngine = await setupI18nEngine({ options: rawOptions });
+
   const {
     rawOptions: options,
     container,
@@ -52,20 +59,16 @@ export async function initAvatarBot(
     enableModelDrop,
     enableSkinModeToggle,
     safeNeuralVoice
-  } = normalizeOptions(rawOptions);
+  } = normalizeOptions(rawOptions, prebuiltI18nEngine);
 
   const stageEl = document.createElement('div');
   stageEl.setAttribute('id', 'stage');
-  const customUi = options.customEngines?.ui;
-  const uiDom =
-    typeof customUi === 'function'
-      ? await customUi(container, stageEl, i18nEngine)
-      : typeof customUi === 'object' && customUi !== null
-        ? customUi
-        : initUi(container, stageEl, i18nEngine);
-  if (!uiDom) {
-    throw new Error('[aiAvatarBot] Failed to initialize UI DOM');
-  }
+  const uiDom = await setupUiEngine({
+    options,
+    container,
+    stageEl,
+    i18nEngine
+  });
 
   let brainEngine: BrainEngine | null = null;
   let speechEngine: SpeechEngine | null = null;

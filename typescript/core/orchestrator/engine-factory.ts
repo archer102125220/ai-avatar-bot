@@ -2,6 +2,12 @@ import { initBrainEngine, validateBrainEngine } from '@/core/brain';
 import { initSpeechEngine, validateSpeechEngine } from '@/core/speech';
 import { initToolsEngine, validateToolsEngine } from '@/core/tools';
 import { initSkinEngine, validateSkinEngine } from '@/core/skin';
+import {
+  initI18nEngine,
+  validateI18nEngine,
+  type I18nEngine,
+  type I18nEngineOptions
+} from '@/core/i18n';
 import { createEmotionToolsPlugin } from '@/core/plugins';
 import {
   DEFAULT_LLM_MODEL,
@@ -13,9 +19,13 @@ import {
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
 import type { AvatarMode, LlmOomFallbackInfo } from '@/core/types';
-import { renderHistory, initSkinModeChangeButton, type UiDom } from '@/core/ui';
+import {
+  initUi,
+  renderHistory,
+  initSkinModeChangeButton,
+  type UiDom
+} from '@/core/ui';
 import { callOptionEvent } from './options';
-import type { I18nEngine } from '@/core/i18n';
 import type {
   BrainEngine,
   BrainEngineOptions,
@@ -39,6 +49,102 @@ import type {
 } from '@/core/tools';
 import type { AiAvatarWidget, AvatarBotOptions, AvatarBotStore } from './types';
 import type { StreamPipeline } from './pipeline-stream';
+
+export interface SetupI18nParams {
+  options: AvatarBotOptions;
+}
+
+/**
+ * Creates and initializes the Internationalization (i18n) engine instance.
+ * Supports synchronous/asynchronous custom engines via `customEngines.i18n` with interface validation and automatic fallback.
+ */
+export async function setupI18nEngine({
+  options
+}: SetupI18nParams): Promise<I18nEngine> {
+  const { locale = 'zh-TW', customEngines = {} } = options;
+  const i18nOptions: I18nEngineOptions = {
+    locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
+    messages: options.i18nMessages,
+    localeLabels: options.localeLabels
+  };
+
+  if (
+    typeof customEngines.i18n === 'function' ||
+    (typeof customEngines.i18n === 'object' && customEngines.i18n !== null)
+  ) {
+    try {
+      const customInstance =
+        typeof customEngines.i18n === 'function'
+          ? await customEngines.i18n(i18nOptions)
+          : customEngines.i18n;
+      const validation = validateI18nEngine(customInstance);
+      if (validation.isValid === true) {
+        return customInstance;
+      }
+      console.error(
+        `[AvatarBot] 自訂 i18nEngine 驗證失敗，缺少以下實作: ${validation.missing.join(', ')}。將退回使用預設引擎。`
+      );
+    } catch (error) {
+      console.error(
+        `[AvatarBot] 初始化自訂 i18nEngine 發生錯誤:`,
+        error,
+        `將退回使用預設引擎。`
+      );
+    }
+  }
+
+  return initI18nEngine(i18nOptions);
+}
+
+export interface SetupUiParams {
+  options: AvatarBotOptions;
+  container: HTMLElement;
+  stageEl: HTMLElement;
+  i18nEngine: I18nEngine;
+}
+
+/**
+ * Creates and initializes the UI DOM / Headless UI engine instance.
+ * Supports synchronous/asynchronous custom UI via `customEngines.ui` with error recovery fallback to default `initUi`.
+ */
+export async function setupUiEngine({
+  options,
+  container,
+  stageEl,
+  i18nEngine
+}: SetupUiParams): Promise<UiDom> {
+  const customUi = options.customEngines?.ui;
+
+  if (
+    typeof customUi === 'function' ||
+    (typeof customUi === 'object' && customUi !== null)
+  ) {
+    try {
+      const customInstance =
+        typeof customUi === 'function'
+          ? await customUi(container, stageEl, i18nEngine)
+          : customUi;
+      if (typeof customInstance === 'object' && customInstance !== null) {
+        return customInstance;
+      }
+      console.error(
+        `[AvatarBot] 自訂 uiEngine 驗證失敗：必須回傳非空物件。將退回使用預設介面引擎。`
+      );
+    } catch (error) {
+      console.error(
+        `[AvatarBot] 初始化自訂 uiEngine 發生錯誤:`,
+        error,
+        `將退回使用預設介面引擎。`
+      );
+    }
+  }
+
+  const defaultUiDom = initUi(container, stageEl, i18nEngine);
+  if (typeof defaultUiDom !== 'object' || defaultUiDom === null) {
+    throw new Error('[aiAvatarBot] Failed to initialize UI DOM');
+  }
+  return defaultUiDom;
+}
 
 export interface SetupBrainParams {
   options: AvatarBotOptions;

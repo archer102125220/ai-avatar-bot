@@ -70,7 +70,8 @@ export interface NormalizedOptionsResult {
  * Validates and normalizes raw AvatarBotOptions, initializing the root reactive store and i18n engine.
  */
 export function normalizeOptions(
-  rawOptions: AvatarBotOptions = {}
+  rawOptions: AvatarBotOptions = {},
+  prebuiltI18nEngine?: I18nEngine
 ): NormalizedOptionsResult {
   const {
     container = null,
@@ -138,7 +139,9 @@ export function normalizeOptions(
   }
 
   let i18nEngine: I18nEngine;
-  if (
+  if (typeof prebuiltI18nEngine === 'object' && prebuiltI18nEngine !== null) {
+    i18nEngine = prebuiltI18nEngine;
+  } else if (
     typeof customEngines?.i18n === 'function' ||
     (typeof customEngines?.i18n === 'object' && customEngines?.i18n !== null)
   ) {
