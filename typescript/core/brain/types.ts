@@ -832,10 +832,15 @@ export interface BrainEngineOptions {
     ...args: unknown[]
   ) => unknown;
   aiProviderCreateFetchSetting?:
-    ((...args: unknown[]) => RequestInit) | RequestInit | null;
+    | AiProviderFetchSettingFactory
+    | ((...args: unknown[]) => RequestInit)
+    | RequestInit
+    | null;
   aiProviderCreateFetchPayload?:
-    | ((...args: unknown[]) => Record<string, unknown>)
+    | AiProviderFetchPayloadFactory
+    | ((...args: unknown[]) => Record<string, unknown> | BodyInit)
     | Record<string, unknown>
+    | BodyInit
     | null;
   aiProviderResponseFormat?: string | Record<string, unknown> | null;
   aiProviderPingUrl?: string;
@@ -843,7 +848,11 @@ export interface BrainEngineOptions {
   aiProviderChatUrl?: string;
   aiProviderMaxTokens?: number;
   aiProviderIsStream?: boolean;
-  aiProviderExtractToolCalls?: ((...args: unknown[]) => unknown) | null;
+  aiProviderExtractToolCalls?:
+    | AiProviderToolCallExtractor
+    | ((chunk: string) => unknown)
+    | ((...args: unknown[]) => unknown)
+    | null;
   /** Pre-registered static tool definitions provided to the brain engine directly. */
   tools?: ToolDefinition[];
   getTools?: () => ToolDefinition[];
@@ -852,22 +861,24 @@ export interface BrainEngineOptions {
     tool: ToolDefinition,
     args: Record<string, unknown>,
     options?: unknown
-  ) => Promise<boolean> | boolean;
+  ) => Promise<boolean> | boolean | void;
   executeTool?: (
     tool: ToolDefinition | string,
     args: Record<string, unknown>,
     options?: unknown
   ) => Promise<unknown> | unknown;
-  buildLLMMessages?: (question: string, engineType: string) => LLMMessage[];
+  buildLLMMessages?: (
+    ...args: unknown[]
+  ) => Promise<LLMMessage[]> | LLMMessage[];
   i18nEngine?: I18nEngine | null;
   locale?: string;
-  systemContextTemplate?: string | ((...args: unknown[]) => string);
-  companionSystemContextTemplate?: string | ((...args: unknown[]) => string);
-  ragTemplate?: string | ((...args: unknown[]) => string);
+  systemContextTemplate?: DynamicTextOrResolver;
+  companionSystemContextTemplate?: DynamicTextOrResolver;
+  ragTemplate?: DynamicTextOrResolver;
   customContext?: Record<string, unknown> | null;
-  languageRule?: string | ((...args: unknown[]) => string);
+  languageRule?: DynamicTextOrResolver;
   gender?: Gender;
-  genderRule?: string | ((...args: unknown[]) => string);
+  genderRule?: DynamicTextOrResolver;
   enableAutoContinue?: boolean;
   maxAutoContinuations?: number;
   autoContinueMode?: AutoContinueMode;
@@ -956,7 +967,7 @@ export interface BrainEngine {
         tool: ToolDefinition,
         args: Record<string, unknown>,
         options?: unknown
-      ) => Promise<boolean> | boolean)
+      ) => Promise<boolean> | boolean | void)
     | null;
   executeTool:
     | ((

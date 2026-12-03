@@ -12,13 +12,13 @@ import {
   ENGINE_MODE_MAP,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
-import type { AvatarMode } from '@/core/types';
+import type { AvatarMode, LlmOomFallbackInfo } from '@/core/types';
 import { renderHistory, initSkinModeChangeButton, type UiDom } from '@/core/ui';
 import { callOptionEvent } from './options';
 import type { I18nEngine } from '@/core/i18n';
 import type {
   BrainEngine,
-  BrainCompressionOptions,
+  BrainEngineOptions,
   ChatLogItem,
   UpdateChatMessageOptions
 } from '@/core/brain';
@@ -70,31 +70,31 @@ export async function setupBrainEngine({
   const {
     webLlmModel,
     webLlmFallbackModel,
-    enableOomFallback = options.enableOomFallback,
+    enableOomFallback,
     llmMaxTokens,
     maxHistoryTurns,
     memoryKey,
     memoryAdapter,
-    sharedKnowledge = options.sharedKnowledge,
-    sharedKnowledgeUrl = options.sharedKnowledgeUrl,
-    assistantKnowledgeUrl = options.assistantKnowledgeUrl,
-    knowledgeUrl = options.knowledgeUrl,
-    companionKnowledgeUrl = options.companionKnowledgeUrl,
-    assistantKnowledge = options.assistantKnowledge,
-    knowledge = options.knowledge,
-    companionKnowledge = options.companionKnowledge,
-    companionFallback = options.companionFallback || [],
-    knowledgeLimit = options.knowledgeLimit,
-    ragTopK = options.ragTopK,
-    knowledgeFilter = options.knowledgeFilter,
+    sharedKnowledge,
+    sharedKnowledgeUrl,
+    assistantKnowledgeUrl,
+    knowledgeUrl,
+    companionKnowledgeUrl,
+    assistantKnowledge,
+    knowledge,
+    companionKnowledge,
+    companionFallback = [],
+    knowledgeLimit,
+    ragTopK,
+    knowledgeFilter,
     aiProviderBaseUrl = '',
     aiProviderModel = DEFAULT_AI_PROVIDER_MODEL,
     aiProviderHeaders,
     aiProviderCreateFetchSetting,
     aiProviderCreateFetchPayload,
     aiProviderResponseFormat,
-    aiProviderPingUrl = options.aiProviderPingUrl,
-    aiProviderAutoPing = options.aiProviderAutoPing,
+    aiProviderPingUrl,
+    aiProviderAutoPing,
     aiProviderMaxTokens,
     aiProviderIsStream,
     customEngines = {},
@@ -122,29 +122,19 @@ export async function setupBrainEngine({
       ? llmMaxTokens
       : DEFAULT_LLM_MAX_TOKENS;
 
-  const brainOptions: Record<string, unknown> = {
+  const brainOptions: BrainEngineOptions = {
     webLlmModel: resolvedWebLlmModel,
     webLlmFallbackModel: resolvedWebLlmFallbackModel,
     enableOomFallback:
       typeof enableOomFallback === 'boolean' ? enableOomFallback : true,
     reasoning: options.reasoning,
-    onLlmOomFallback: (
-      primaryModel: string,
-      fallbackModel: string,
-      error: unknown
-    ) => {
+    onLlmOomFallback: (info: LlmOomFallbackInfo, ...args: unknown[]) => {
       return callOptionEvent(
         options,
         widget,
         'onLlmOomFallback',
-        {
-          failedModel: primaryModel,
-          fallbackModel,
-          error
-        },
-        primaryModel,
-        fallbackModel,
-        error
+        info,
+        ...args
       );
     },
     llmMaxTokens: resolvedLlmMaxTokens,
@@ -278,7 +268,7 @@ export async function setupBrainEngine({
     executeTool: async (
       tool: ToolDefinition | unknown,
       toolArguments?: unknown,
-      toolOptions?: Record<string, unknown> | null
+      toolOptions?: unknown
     ) => {
       const { toolsEngine, skinEngine, brainEngine, speechEngine } =
         getEngines();
@@ -296,15 +286,21 @@ export async function setupBrainEngine({
           i18nEngine
         };
 
+        const toolOptionsRecord =
+          typeof toolOptions === 'object' && toolOptions !== null
+            ? (toolOptions as Record<string, unknown>)
+            : null;
         const toolOptionsInput =
-          typeof toolOptions?.input === 'object' && toolOptions.input !== null
-            ? (toolOptions.input as Record<string, unknown>)
+          toolOptionsRecord !== null &&
+          typeof toolOptionsRecord.input === 'object' &&
+          toolOptionsRecord.input !== null
+            ? (toolOptionsRecord.input as Record<string, unknown>)
             : {};
 
         const resolvedOptions =
-          typeof toolOptions === 'object' && toolOptions !== null
+          toolOptionsRecord !== null
             ? {
-                ...toolOptions,
+                ...toolOptionsRecord,
                 input: {
                   ...toolOptionsInput,
                   context: {
@@ -344,14 +340,7 @@ export async function setupBrainEngine({
     customContext,
     languageRule,
     genderRule,
-    compression:
-      options.compression ||
-      (
-        options as {
-          brain?: { compression?: BrainCompressionOptions };
-        }
-      ).brain?.compression ||
-      compression,
+    compression,
 
     welcomeText: options.welcomeText,
     companionWelcomeText: options.companionWelcomeText,

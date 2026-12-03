@@ -714,11 +714,11 @@ describe('Orchestrator Engine Factory', () => {
       let capturedBrainOptions!: Record<string, unknown> & {
         webLlmFallbackModel: string;
         enableOomFallback: boolean;
-        onLlmOomFallback: (
-          primary: string,
-          fallback: string,
-          error: unknown
-        ) => unknown;
+        onLlmOomFallback: (info: {
+          failedModel: string;
+          fallbackModel: string;
+          error: unknown;
+        }) => unknown;
         onReasoningStart: unknown;
         onReasoningChunk: unknown;
         onReasoningEnd: unknown;
@@ -769,20 +769,15 @@ describe('Orchestrator Engine Factory', () => {
         mockStreamPipeline.onReasoningEnd
       );
 
-      capturedBrainOptions.onLlmOomFallback(
-        'Hermes-8B',
-        'Qwen-1.5B',
-        new Error('OOM')
-      );
-      expect(onLlmOomFallback).toHaveBeenCalledWith(
-        expect.objectContaining({
-          failedModel: 'Hermes-8B',
-          fallbackModel: 'Qwen-1.5B'
-        }),
-        'Hermes-8B',
-        'Qwen-1.5B',
-        expect.any(Error)
-      );
+      const oomError = new Error('OOM');
+      const oomInfo = {
+        failedModel: 'Hermes-8B',
+        fallbackModel: 'Qwen-1.5B',
+        error: oomError
+      };
+      capturedBrainOptions.onLlmOomFallback(oomInfo);
+      expect(onLlmOomFallback).toHaveBeenCalledTimes(1);
+      expect(onLlmOomFallback).toHaveBeenCalledWith(oomInfo);
     });
 
     it('should handle custom brain factory throwing error and fallback to default', async () => {
