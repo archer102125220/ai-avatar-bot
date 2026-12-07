@@ -170,8 +170,62 @@ export function createUserPipeline({
       }
     }
 
+    const resetThinkingGesture = (): void => {
+      const currentSkin = getEngines().skinEngine;
+      if (
+        typeof currentSkin === 'object' &&
+        currentSkin !== null &&
+        currentSkin.gestureName === 'thinking'
+      ) {
+        currentSkin.gestureName = 'neutral';
+      }
+    };
+
+    const handleAnswerError = (error: unknown): void => {
+      console.error('[AvatarBot] brainEngine.answerQuestion failed:', error);
+      resetThinkingGesture();
+      const currentSpeech = getEngines().speechEngine;
+      if (
+        currentSpeech !== null &&
+        typeof currentSpeech === 'object' &&
+        currentSpeech.isSpeaking !== true
+      ) {
+        currentSpeech.isProcessing = false;
+      }
+    };
+
     if (typeof brainEngine?.answerQuestion === 'function') {
-      brainEngine.answerQuestion(text);
+      try {
+        const answerResult: unknown = brainEngine.answerQuestion(text);
+        if (
+          typeof answerResult === 'object' &&
+          answerResult !== null &&
+          'then' in answerResult &&
+          typeof (answerResult as Promise<unknown>).then === 'function'
+        ) {
+          (answerResult as Promise<unknown>).then(
+            () => {
+              resetThinkingGesture();
+            },
+            (error: unknown) => {
+              handleAnswerError(error);
+            }
+          );
+        } else {
+          resetThinkingGesture();
+        }
+      } catch (error: unknown) {
+        handleAnswerError(error);
+      }
+    } else {
+      resetThinkingGesture();
+      if (
+        speechEngine !== null &&
+        typeof speechEngine === 'object' &&
+        speechEngine.isSpeaking !== true
+      ) {
+        speechEngine.isProcessing = false;
+      }
     }
   };
 }

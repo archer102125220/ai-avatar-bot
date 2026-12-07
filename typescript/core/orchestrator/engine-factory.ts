@@ -721,9 +721,24 @@ export async function setupBrainEngine({
       );
     },
     onSpokenAudioPlayNow(text: string, ...args: unknown[]) {
-      const { speechEngine } = getEngines();
+      const { speechEngine, skinEngine } = getEngines();
+      if (
+        typeof skinEngine === 'object' &&
+        skinEngine !== null &&
+        skinEngine.gestureName === 'thinking'
+      ) {
+        skinEngine.gestureName = 'neutral';
+      }
       if (typeof speechEngine?.speak === 'function') {
         speechEngine.speak(text);
+      }
+      if (
+        speechEngine !== null &&
+        typeof speechEngine === 'object' &&
+        speechEngine.ttsMuted === true &&
+        typeof speechEngine.onUtteranceEnd === 'function'
+      ) {
+        speechEngine.onUtteranceEnd();
       }
       return callOptionEvent(
         options,

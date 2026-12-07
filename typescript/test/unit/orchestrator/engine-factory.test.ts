@@ -530,6 +530,24 @@ describe('Orchestrator Engine Factory', () => {
         skinWithoutSetEmotion as unknown as MockSkinEngine;
       capturedBrainOptions.onEmotionChange('sad');
       expect(skinWithoutSetEmotion.gestureName).toBe('sad');
+
+      // test onSpokenAudioPlayNow resets thinking gesture and calls onUtteranceEnd when ttsMuted
+      const onUtteranceEndSpy = vi.fn();
+      mockEngines.skinEngine = {
+        ...mockEngines.skinEngine,
+        gestureName: 'thinking'
+      } as unknown as MockSkinEngine;
+      mockEngines.speechEngine = {
+        ...mockEngines.speechEngine,
+        ttsMuted: true,
+        onUtteranceEnd: onUtteranceEndSpy
+      } as unknown as typeof mockEngines.speechEngine;
+      capturedBrainOptions.onSpokenAudioPlayNow('檢索式回答內容');
+      expect(mockEngines.skinEngine.gestureName).toBe('neutral');
+      expect(mockEngines.speechEngine.speak).toHaveBeenCalledWith(
+        '檢索式回答內容'
+      );
+      expect(onUtteranceEndSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should test all AI provider callbacks and state transitions in setupBrainEngine', async () => {

@@ -138,9 +138,17 @@ describe('Orchestrator Pipelines & Interactions', () => {
   const getWidget = () => mockWidget;
 
   describe('createUserPipeline (handleUser)', () => {
-    it('should reset autoContinueState, stop previous speech, add turn, and answer question', () => {
+    it('should reset autoContinueState, stop previous speech, add turn, and answer question', async () => {
       autoContinueState.isActive = true;
       autoContinueState.continuationIndex = 2;
+
+      let resolveAnswer!: () => void;
+      mockEngines.brainEngine.answerQuestion = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveAnswer = resolve;
+          })
+      );
 
       const handleUser = createUserPipeline({
         getWidget,
@@ -173,6 +181,53 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.brainEngine.answerQuestion).toHaveBeenCalledWith(
         '你好，請問天氣如何？'
       );
+
+      // Once non-streaming answer resolves, thinking gesture resets to neutral
+      resolveAnswer();
+      await Promise.resolve();
+      expect(mockEngines.skinEngine.gestureName).toBe('neutral');
+    });
+
+    it('should reset thinking gesture and isProcessing on synchronous completion or answerQuestion error', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const handleUser = createUserPipeline({
+        getWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        autoContinueState
+      });
+
+      // 1. Synchronous answerQuestion (e.g. custom sync retrieval) resets thinking on return
+      let gestureDuringAnswer = '';
+      mockEngines.brainEngine.answerQuestion = vi.fn(() => {
+        gestureDuringAnswer = mockEngines.skinEngine.gestureName;
+      });
+      handleUser('同步知識庫問題');
+      expect(gestureDuringAnswer).toBe('thinking');
+      expect(mockEngines.skinEngine.gestureName).toBe('neutral');
+
+      // 2. Rejected Promise resets both thinking gesture and isProcessing (when not speaking)
+      mockEngines.brainEngine.answerQuestion = vi.fn(() =>
+        Promise.reject(new Error('Network down'))
+      );
+      handleUser('非同步失敗問題');
+      expect(mockEngines.skinEngine.gestureName).toBe('thinking');
+      expect(mockEngines.speechEngine.isProcessing).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(mockEngines.skinEngine.gestureName).toBe('neutral');
+      expect(mockEngines.speechEngine.isProcessing).toBe(false);
+
+      // 3. Synchronous throw resets both thinking gesture and isProcessing
+      mockEngines.brainEngine.answerQuestion = vi.fn(() => {
+        throw new Error('Sync failure');
+      });
+      handleUser('同步失敗問題');
+      expect(mockEngines.skinEngine.gestureName).toBe('neutral');
+      expect(mockEngines.speechEngine.isProcessing).toBe(false);
+      expect(errorSpy).toHaveBeenCalledTimes(2);
+
+      errorSpy.mockRestore();
     });
 
     it('should handle wipe memory request when user asks to forget', () => {
@@ -1025,6 +1080,10 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.toolsEngine.prepareTool).toHaveBeenCalled();
 
       // 4. Normal question
+      let gestureDuringNormalQuestion = '';
+      mockEngines.brainEngine.answerQuestion = vi.fn(() => {
+        gestureDuringNormalQuestion = mockEngines.skinEngine.gestureName;
+      });
       mockEngines.toolsEngine.routeTool = vi.fn().mockReturnValue({
         ambiguous: [],
         match: null
@@ -1033,7 +1092,8 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.brainEngine.answerQuestion).toHaveBeenCalledWith(
         '一般問題'
       );
-      expect(mockEngines.skinEngine.gestureName).toBe('thinking');
+      expect(gestureDuringNormalQuestion).toBe('thinking');
+      expect(mockEngines.skinEngine.gestureName).toBe('neutral');
     });
 
     it('should test pendingTool confirmations/choices/inputs early returns and direct widget in createUserPipeline', () => {
