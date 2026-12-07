@@ -22,11 +22,11 @@
 - **介面引擎 (`core/ui`)**：❌ **全專案唯一缺乏獨立 Store 的引擎！**
 
 這導致了以下三大嚴重問題：
-1. **區域閉包與命令式 DOM 操作混雜**：[`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L22-L26) 內依賴 `let currentListening = false;` 等閉包變數，外部原本需傳入多達 5 個位置參數呼叫 `updateVoiceStatus`、`updateMicState`、`updateBubble`，出現大量「布林盲區」（Boolean Blindness）與可讀性極差的 `(undefined, undefined, false)` 傳參。
+1. **區域閉包與命令式 DOM 操作混雜**：[`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts) 過去依賴 `let currentListening = false;` 等閉包變數，外部原本需傳入多達 5 個位置參數呼叫 `updateVoiceStatus`、`updateMicState`、`updateBubble`，出現大量「布林盲區」（Boolean Blindness）與可讀性極差的 `(undefined, undefined, false)` 傳參。
 2. **大腦「思考不發聲」狀態誤放至語音引擎，造成跨領域繞道與寄生**：
    - 當初為了讓大腦在「思考過程（如 `'讓我想想…'`）」與「串流逐字打字」時只顯示文字而不唸出聲音，衍生了 `spokenDisplayText`（不發聲顯示）與 `spokenAudioText`（發聲朗讀）雙軌概念，但卻誤將兩者都放在下游的 `SpeechEngine` 內。
    - 結果導致大腦為了顯示不發聲的文字，還得繞道寫入 `speechEngine.spokenDisplayText`；同時 UI 各控制按鈕（靜音、語速、語言、清除歷史、AI 大腦狀態、複製回答）也因為 UI 缺乏自己的 Store，全數直接賦值 `speechEngine.spokenDisplayText = ...` 來借用其 6 秒計時器！
-   - 更嚴重的是，在 [`pipeline-stream.ts#L219-L225`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L219-L225) 中，當使用者開啟靜音（`ttsMuted === true`）時，還得特別寫一段 `else if` 特判去塞 `spokenDisplayText`，否則畫面氣泡就會跟著停止更新。
+   - 更嚴重的是，在 [`pipeline-stream.ts#L254-L263`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L254-L263) 中，當使用者開啟靜音（`ttsMuted === true`）時，還得特別寫一段 `else if` 特判去塞 `spokenDisplayText`，否則畫面氣泡就會跟著停止更新。
 3. **無法支援 Headless UI**：外部開發者若想使用 Vue 3、React 或自訂 UI 元件替換預設 DOM，無法單純透過訂閱 UI 狀態來驅動自訂組件。
 
 ### 1.2 終極解耦目標：「源頭大腦雙軌分流、終端 UI Store 匯流」 (Target Architecture)
@@ -246,7 +246,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
    - UI 介面表現層狀態：維持 **`isThinking`**（視覺面氣泡與動態動畫），由協調層負責事件銜接。
 7. **I18n 引擎實例注入參數命名與語系按鈕標籤對齊（詳見 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)）**：
    - **統一 `i18nEngine` 參數名**：目前 [`core/ui/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L71-L85) 的 `VoiceStatusOptions` 與 `MicStateOptions` 使用縮寫 `i18n?: I18nEngine | null`，而 `UiContext`、`initUi`、`updateUIStrings`、`BrainEngineOptions` 與 `AiAvatarWidget` 皆命名為 `i18nEngine`，應統一對齊為 `i18nEngine`（或直接由 `initUi` 閉包內的 `currentI18nEngine` 自動提供，免除每次更新狀態時重複傳遞）。
-   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 `engine-factory.ts` L916 的 `speechOptions.onLanguageChanged` 重複寫入待協調層收網時一併移除)*。
+   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L972-L988`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L972-L988) 的 `speechOptions.onLanguageChanged` 重複寫入待協調層收網時一併移除)*。
    - **語言切換按鈕支援動態自訂語系輪詢**：[`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L169) 的 `langButtonEl.onclick` 目前寫死輪詢靜態常數 `SUPPORTED_LOCALES`（4 語系），若開發者透過 `i18nEngine` 註冊了額外語系（如 `'zh-CN'`、`'fr-FR'`）將無法透過按鈕切換，應改由 `i18nEngine` 提供當前可用語系清單。
    - **`initUi` 初始化自動套用 `updateUIStrings`**：當獨立使用 `@ai-avatar-bot/sdk/ui` 的 `initUi(container, stageEl, i18nEngine)` 且傳入非 `zh-TW` 的 `i18nEngine` 時，應於 `initUi` 內部自動執行一次 `updateUIStrings(container, i18nEngine)`，避免初始 DOM 殘留寫死的繁中預設文字。
 
@@ -273,11 +273,11 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
   - **`spokenText`**（語音發聲軌，僅含需朗讀之完句，思考時不觸發）➔ 由 `SpeechEngine` 監聽並觸發 `speak()`。
 - [ ] 自 `speech/index.ts`、`speech/types.ts` 與 `orchestrator`（`engine-factory.ts`、`pipeline-stream.ts`、`pipeline-user.ts`）徹底移除 `spokenDisplayText`、`spokenAudioText` 與 `spokenDisplayTextTimer`（正式版前不留舊相容代理），並移除 `pipeline-stream.ts` 的 `ttsMuted` 靜音特判 Hack。
 - [ ] 配合 TODO 4 耦合項 06，將 `events.ts` 與 `history.ts` 內的 `ttsMuted`、`convoOn` 遷移為標準語音命名（`isMuted`、`continuousMode`）。
-- [ ] 配合 I18nEngine 整理，補齊 `events.ts` L256–L286 內部 5 處未國際化的大腦提示字串。
+- [ ] 配合 I18nEngine 整理，補齊 `events.ts` L257–L286 內部 5 處未國際化的大腦提示字串。
 
 ### 階段三：大腦封裝保護與歷史型別收斂 (Tier 3 - 待與 TODO 1 & ToolsEngine 收網時執行 📋)
-- [ ] 配合 TODO 1 耦合點 05，移除 `events.ts` L220 對 `brainEngine.chatLog.length = 0` 的直接截斷，改呼叫大腦公開方法 `clearHistory()`。
-- [ ] 配合 TODO 1 耦合點 05，將 `events.ts` L236–L295（`llmButtonEl.onclick`）對 `brainEngine.aiProvider` 與 `brainEngine.llm` 的私有狀態白箱穿透存取，收斂為大腦公開狀態查詢與載入門面方法。
+- [ ] 配合 TODO 1 耦合點 05，移除 `events.ts` L223 對 `brainEngine.chatLog.length = 0` 的直接截斷，改呼叫大腦公開方法 `clearHistory()`。
+- [ ] 配合 TODO 1 耦合點 05，將 `events.ts` L237–L291（`llmButtonEl.onclick`）對 `brainEngine.aiProvider` 與 `brainEngine.llm` 的私有狀態白箱穿透存取，收斂為大腦公開狀態查詢與載入門面方法。
 - [ ] 配合 ToolsEngine 整理，將 `history.ts` 對 `ToolChatMessage` 的依賴改回大腦基礎 `ChatLogItem` 型別。
 - [ ] 擴充跨引擎單元測試，驗證大腦雙軌分流、UI Store 監聽與全引擎解耦 100% 通過。
 
