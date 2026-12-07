@@ -543,4 +543,123 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
     expect(onAddChatMessage.mock.calls[2]).toHaveLength(1);
     expect(onAddChatMessage.mock.calls[3]).toHaveLength(1);
   });
+
+  it('Chain 3: routes express_emotion and play_gesture independently via auto-injected context.skinEngine, tolerates playGesture failure, and respects enableGestureTools: false', async () => {
+    let spySkin: SpySkinEngine | null = null;
+
+    const widget = await initAvatarBot({
+      container,
+      locale: 'zh-TW',
+      gender: 'female',
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: false,
+      customEngines: {
+        skin: (skinOptions) => {
+          spySkin = createSpySkinEngine(
+            skinOptions.stageEl,
+            skinOptions.gender
+          );
+          return spySkin;
+        }
+      }
+    });
+
+    expect(widget).toBeDefined();
+    expect(spySkin).not.toBeNull();
+    expect(widget?.toolsEngine).not.toBeNull();
+
+    const registeredToolNames = (widget?.toolsEngine?.tools ?? []).map(
+      (tool) => tool.name
+    );
+    expect(registeredToolNames).toContain('express_emotion');
+    expect(registeredToolNames).toContain('play_gesture');
+
+    const emotionTool = widget?.toolsEngine?.getToolByName('express_emotion');
+    const gestureTool = widget?.toolsEngine?.getToolByName('play_gesture');
+    expect(emotionTool).not.toBeNull();
+    expect(gestureTool).not.toBeNull();
+
+    // 1. Execute express_emotion without manually passing skinEngine -> only setEmotion fires
+    spySkin!.setEmotion.mockClear();
+    spySkin!.playGesture.mockClear();
+
+    const emotionResult = await widget!.toolsEngine!.executeToolDirectly(
+      emotionTool!,
+      { emotion: 'happy' }
+    );
+    expect(emotionResult).toEqual({
+      success: true,
+      currentEmotion: 'happy'
+    });
+    expect(spySkin!.setEmotion).toHaveBeenCalledTimes(1);
+    expect(spySkin!.setEmotion).toHaveBeenCalledWith('happy');
+    expect(spySkin!.playGesture).not.toHaveBeenCalled();
+
+    // 2. Execute play_gesture without manually passing skinEngine -> only playGesture fires
+    spySkin!.setEmotion.mockClear();
+    spySkin!.playGesture.mockClear();
+
+    const gestureResult = await widget!.toolsEngine!.executeToolDirectly(
+      gestureTool!,
+      { gesture: 'bow' }
+    );
+    expect(gestureResult).toEqual({
+      success: true,
+      currentGesture: 'bow'
+    });
+    expect(spySkin!.playGesture).toHaveBeenCalledTimes(1);
+    expect(spySkin!.playGesture).toHaveBeenCalledWith('bow');
+    expect(spySkin!.setEmotion).not.toHaveBeenCalled();
+
+    // 3. playGesture rejection (e.g. missing VRMA file) must not break the tool execution pipeline
+    spySkin!.playGesture.mockRejectedValueOnce(
+      new Error('Missing VRMA animation file: goodbye.vrma')
+    );
+
+    const resilientResult = await widget!.toolsEngine!.executeToolDirectly(
+      gestureTool!,
+      { gesture: 'goodbye' }
+    );
+    expect(resilientResult).toEqual({
+      success: true,
+      currentGesture: 'goodbye'
+    });
+    expect(spySkin!.playGesture).toHaveBeenCalledWith('goodbye');
+
+    // 4. Independent switch: enableGestureTools: false registers only express_emotion
+    const secondContainer = document.createElement('div');
+    document.body.appendChild(secondContainer);
+    try {
+      const widgetNoGesture = await initAvatarBot({
+        container: secondContainer,
+        locale: 'zh-TW',
+        gender: 'female',
+        enableAiProvider: false,
+        preloadWebLLM: false,
+        autoFallbackWebLLM: false,
+        enableGestureTools: false,
+        customEngines: {
+          skin: (skinOptions) =>
+            createSpySkinEngine(skinOptions.stageEl, skinOptions.gender)
+        }
+      });
+
+      const noGestureToolNames = (
+        widgetNoGesture?.toolsEngine?.tools ?? []
+      ).map((tool) => tool.name);
+      expect(noGestureToolNames).toContain('express_emotion');
+      expect(noGestureToolNames).not.toContain('play_gesture');
+      expect(
+        widgetNoGesture?.toolsEngine?.getToolByName('express_emotion')
+      ).not.toBeNull();
+      expect(
+        widgetNoGesture?.toolsEngine?.getToolByName('play_gesture')
+      ).toBeNull();
+    } finally {
+      if (secondContainer.parentNode !== null) {
+        secondContainer.parentNode.removeChild(secondContainer);
+      }
+    }
+  });
 });
