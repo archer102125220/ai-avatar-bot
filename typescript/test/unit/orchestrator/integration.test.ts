@@ -341,7 +341,9 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
     const onReasoningEnd = vi.fn((_info: ReasoningEndInfo) => {
       ttsCountSnapshotsDuringReasoning.push(ttsFetchUrls.length);
     });
-    const onStreamChunk = vi.fn((_chunkDelta: string, _rawChunk?: unknown) => {});
+    const onStreamChunk = vi.fn(
+      (_chunkDelta: string, _rawChunk?: unknown) => {}
+    );
     const onStreamEnd = vi.fn((_fullText: string) => {});
 
     const widget = await initAvatarBot({
@@ -356,7 +358,10 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
       reasoning: { mode: 'always' },
       customEngines: {
         skin: (skinOptions) => {
-          spySkin = createSpySkinEngine(skinOptions.stageEl, skinOptions.gender);
+          spySkin = createSpySkinEngine(
+            skinOptions.stageEl,
+            skinOptions.gender
+          );
           return spySkin;
         }
       },
@@ -383,13 +388,15 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
       () => onStreamEnd.mock.calls.length === 1 && ttsFetchUrls.length >= 2
     );
 
-    expect(llmChatUrls).toEqual(['https://llm.example.com/v1/chat/completions']);
+    expect(llmChatUrls).toEqual([
+      'https://llm.example.com/v1/chat/completions'
+    ]);
 
     // 1. Reasoning lifecycle: zero TTS requests during thinking & strict single-object callbacks
     expect(ttsCountSnapshotsDuringReasoning.length).toBeGreaterThan(0);
-    expect(
-      ttsCountSnapshotsDuringReasoning.every((count) => count === 0)
-    ).toBe(true);
+    expect(ttsCountSnapshotsDuringReasoning.every((count) => count === 0)).toBe(
+      true
+    );
     expect(skinGestureDuringReasoning).toBe('thinking');
 
     expect(onReasoningStart).toHaveBeenCalledTimes(1);
@@ -793,6 +800,115 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
     );
 
     widget?.speechEngine?.speak('切回預設女聲');
+    await waitForCondition(() => ttsFetchUrls.length === 3);
+    expect(ttsFetchUrls[2]).toContain('voice=zh-TW-HsiaoChenNeural');
+  });
+
+  it('Chain 5: enforces sub-engine gender override priority (speechGender/brainGender/skinGender vs global gender) and restores global tracking on null', async () => {
+    const { AudioContextClass } = createMockAudioContextClass(5);
+    window.AudioContext = AudioContextClass;
+
+    const ttsFetchUrls: string[] = [];
+    const fakeAudioBytes = new Uint8Array(1024).buffer;
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/tts') === true) {
+        ttsFetchUrls.push(url);
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          arrayBuffer: async () => fakeAudioBytes
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({})
+      } as unknown as Response;
+    });
+
+    let spySkin: SpySkinEngine | null = null;
+
+    const widget = await initAvatarBot({
+      container,
+      gender: 'female',
+      speechGender: 'male',
+      locale: 'zh-TW',
+      ttsEndpoint: 'https://tts.example.com/api/tts',
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: false,
+      customEngines: {
+        skin: (skinOptions) => {
+          spySkin = createSpySkinEngine(
+            skinOptions.stageEl,
+            skinOptions.gender
+          );
+          return spySkin;
+        }
+      }
+    });
+
+    expect(widget).toBeDefined();
+    expect(spySkin).not.toBeNull();
+
+    // 1. Initial state: skin & brain follow global 'female', speech locked to 'male'
+    expect(widget?.gender).toBe('female');
+    expect(widget?.speechGender).toBe('male');
+    expect(widget?.brainGender).toBeNull();
+    expect(widget?.skinGender).toBeNull();
+    expect(spySkin!.gender).toBe('female');
+    expect(widget?.brainEngine?.gender).toBe('female');
+    expect(widget?.speechEngine?.gender).toBe('male');
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+    widget?.speechEngine?.speak('初始男聲覆寫');
+    await waitForCondition(() => ttsFetchUrls.length === 1);
+    expect(ttsFetchUrls[0]).toContain('voice=zh-TW-YunJheNeural');
+
+    // 2. Switching global gender ('male' -> 'female') updates unlocked engines but keeps speech locked to 'male'
+    widget!.gender = 'male';
+    expect(spySkin!.gender).toBe('male');
+    expect(widget?.brainEngine?.gender).toBe('male');
+    expect(widget?.speechEngine?.gender).toBe('male');
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+    widget!.gender = 'female';
+    expect(spySkin!.gender).toBe('female');
+    expect(widget?.brainEngine?.gender).toBe('female');
+    expect(widget?.speechEngine?.gender).toBe('male');
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+    widget?.speechEngine?.speak('鎖定男聲不受全域影響');
+    await waitForCondition(() => ttsFetchUrls.length === 2);
+    expect(ttsFetchUrls[1]).toContain('voice=zh-TW-YunJheNeural');
+
+    // 3. Independent brainGender & skinGender overrides also resist global gender changes and restore on null
+    widget!.brainGender = 'male';
+    widget!.skinGender = 'male';
+    expect(widget?.brainEngine?.gender).toBe('male');
+    expect(spySkin!.gender).toBe('male');
+
+    widget!.gender = 'male';
+    widget!.gender = 'female';
+    expect(widget?.brainEngine?.gender).toBe('male');
+    expect(spySkin!.gender).toBe('male');
+
+    widget!.brainGender = null;
+    widget!.skinGender = null;
+    expect(widget?.brainEngine?.gender).toBe('female');
+    expect(spySkin!.gender).toBe('female');
+
+    // 4. Clearing speechGender = null immediately restores global 'female' voice in TTS fetch
+    widget!.speechGender = null;
+    expect(widget?.speechGender).toBeNull();
+    expect(widget?.speechEngine?.gender).toBe('female');
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
+
+    widget?.speechEngine?.speak('解除覆寫恢復全域女聲');
     await waitForCondition(() => ttsFetchUrls.length === 3);
     expect(ttsFetchUrls[2]).toContain('voice=zh-TW-HsiaoChenNeural');
   });
