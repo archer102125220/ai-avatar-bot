@@ -99,12 +99,20 @@ describe('Unit Test: core/speech/tts.js', () => {
   });
 
   describe('localeVoice', () => {
-    it('should return correct default neural voices for each supported locale', () => {
+    it('should return correct default neural voices for each supported locale and gender', () => {
+      // Female (default)
       expect(localeVoice('en-US')).toBe('en-US-JennyNeural');
       expect(localeVoice('ja-JP')).toBe('ja-JP-NanamiNeural');
       expect(localeVoice('ko-KR')).toBe('ko-KR-SunHiNeural');
       expect(localeVoice('zh-TW')).toBe('zh-TW-HsiaoChenNeural');
       expect(localeVoice('')).toBe('zh-TW-HsiaoChenNeural');
+
+      // Male
+      expect(localeVoice('en-US', GENDER_MAP.male)).toBe('en-US-GuyNeural');
+      expect(localeVoice('ja-JP', GENDER_MAP.male)).toBe('ja-JP-KeitaNeural');
+      expect(localeVoice('ko-KR', GENDER_MAP.male)).toBe('ko-KR-InJoonNeural');
+      expect(localeVoice('zh-TW', GENDER_MAP.male)).toBe('zh-TW-YunJheNeural');
+      expect(localeVoice('', GENDER_MAP.male)).toBe('zh-TW-YunJheNeural');
     });
   });
 
@@ -354,13 +362,24 @@ describe('Unit Test: core/speech/tts.js', () => {
       expect(tts.getState().mouthValue).toBe(0);
     });
 
-    it('should update gender and locale with matched voice', () => {
-      const tts: TTSEngine = initDefaultTTSEngine();
+    it('should update gender and locale with matched voice (both male and female neural voices)', () => {
+      const tts: TTSEngine = initDefaultTTSEngine({
+        gender: GENDER_MAP.female,
+        locale: 'zh-TW',
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
+      });
+
       tts.setGender(GENDER_MAP.male);
       expect(tts.getState().gender).toBe(GENDER_MAP.male);
+      expect(tts.getState().neuralVoice).toBe('zh-TW-YunJheNeural');
 
+      // Switching locale while male preserves male gender voice
       tts.setLocale('ja-JP');
       expect(tts.locale).toBe('ja-JP');
+      expect(tts.getState().neuralVoice).toBe('ja-JP-KeitaNeural');
+
+      // Switching back to female in ja-JP updates neuralVoice to female voice
+      tts.setGender(GENDER_MAP.female);
       expect(tts.getState().neuralVoice).toBe('ja-JP-NanamiNeural');
     });
 

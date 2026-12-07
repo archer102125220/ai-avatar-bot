@@ -114,6 +114,18 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       expect(engine.gender).toBe(GENDER_MAP.male);
       engine.setGender(GENDER_MAP.female);
       expect(engine.gender).toBe(GENDER_MAP.female);
+      expect(engine.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
+
+      engine.setGender(GENDER_MAP.male);
+      expect(engine.gender).toBe(GENDER_MAP.male);
+      expect(engine.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+      engine.setLocale('en-US');
+      expect(engine.neuralVoice).toBe('en-US-GuyNeural');
+
+      engine.setGender(GENDER_MAP.female);
+      expect(engine.neuralVoice).toBe('en-US-JennyNeural');
+      engine.setLocale('zh-TW');
 
       engine.playbackRate = 1.5;
       expect(engine.playbackRate).toBe(1.5);

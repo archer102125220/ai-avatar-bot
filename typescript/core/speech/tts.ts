@@ -1,4 +1,8 @@
-import { GENDER_MAP } from '@/core/constants';
+import {
+  GENDER_MAP,
+  DEFAULT_FEMALE_NEURAL_VOICE,
+  DEFAULT_MALE_NEURAL_VOICE
+} from '@/core/constants';
 import { createBaseStore } from '@/core/store';
 import type {
   TTSEngine,
@@ -288,20 +292,29 @@ export function splitSentences(text: string): string[] {
 }
 
 /**
- * Resolves the default neural voice model identifier for the specified language locale.
+ * Resolves the default neural voice model identifier for the specified language locale and gender.
  *
  * @param locale - Language locale code (e.g., 'zh-TW', 'en-US', 'ja-JP', 'ko-KR').
+ * @param gender - Character voice gender ('female' | 'male'). Defaults to 'female'.
  * @returns Default neural voice model identifier string.
  */
-export function localeVoice(locale?: string): string {
+export function localeVoice(
+  locale?: string,
+  gender: string = GENDER_MAP.female
+): string {
   const normalizedLocale = typeof locale === 'string' ? locale : '';
-  return /^en/i.test(normalizedLocale) === true
-    ? 'en-US-JennyNeural'
-    : /^ja/i.test(normalizedLocale) === true
-      ? 'ja-JP-NanamiNeural'
-      : /^ko/i.test(normalizedLocale) === true
-        ? 'ko-KR-SunHiNeural'
-        : 'zh-TW-HsiaoChenNeural';
+  const isMale = gender === GENDER_MAP.male;
+
+  if (/^en/i.test(normalizedLocale) === true) {
+    return isMale ? 'en-US-GuyNeural' : 'en-US-JennyNeural';
+  }
+  if (/^ja/i.test(normalizedLocale) === true) {
+    return isMale ? 'ja-JP-KeitaNeural' : 'ja-JP-NanamiNeural';
+  }
+  if (/^ko/i.test(normalizedLocale) === true) {
+    return isMale ? 'ko-KR-InJoonNeural' : 'ko-KR-SunHiNeural';
+  }
+  return isMale ? DEFAULT_MALE_NEURAL_VOICE : DEFAULT_FEMALE_NEURAL_VOICE;
 }
 
 /**
@@ -560,9 +573,11 @@ export function initDefaultTTSEngine(
     },
 
     setGender(newGender: string): void {
+      const currentLocale = store.getState().locale;
       store.setState({
         gender: newGender,
-        browserVoice: loadVoice(newGender, store.getState().locale)
+        neuralVoice: localeVoice(currentLocale, newGender),
+        browserVoice: loadVoice(newGender, currentLocale)
       });
     },
 
@@ -580,10 +595,11 @@ export function initDefaultTTSEngine(
           (supportedLocale) =>
             supportedLocale.toLowerCase() === targetLocale.toLowerCase()
         ) || 'zh-TW';
+      const currentGender = store.getState().gender;
       store.setState({
         locale: matchedLocale,
-        neuralVoice: localeVoice(matchedLocale),
-        browserVoice: loadVoice(store.getState().gender, matchedLocale)
+        neuralVoice: localeVoice(matchedLocale, currentGender),
+        browserVoice: loadVoice(currentGender, matchedLocale)
       });
     },
 

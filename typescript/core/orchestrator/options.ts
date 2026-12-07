@@ -4,13 +4,13 @@ import {
   type TranslationDictionary
 } from '@/core/i18n';
 import { sanitizeAiProviderHeaders } from '@/core/brain';
+import { localeVoice } from '@/core/speech';
 import { createBaseStore } from '@/core/store';
 import {
   AVATAR_MODE_MAP,
   DEFAULT_AVATAR_MODE,
   GENDER_MAP,
   DEFAULT_GENDER,
-  getDefaultNeuralVoice,
   DEFAULT_ENABLE_MODEL_DROP,
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   DEFAULT_ENABLE_AUTO_CONTINUE,
@@ -126,11 +126,6 @@ export function normalizeOptions(
     safeGender = gender;
   }
 
-  let safeNeuralVoice = neuralVoice;
-  if (typeof neuralVoice !== 'string' || neuralVoice === '') {
-    safeNeuralVoice = getDefaultNeuralVoice(safeGender);
-  }
-
   let initialMinimal = false;
   if (isIframe === true) {
     initialMinimal = false;
@@ -167,6 +162,28 @@ export function normalizeOptions(
       messages: rawOptions.i18nMessages,
       localeLabels: rawOptions.localeLabels
     });
+  }
+
+  const resolvedLocale =
+    typeof i18nEngine?.locale === 'string' && i18nEngine.locale !== ''
+      ? i18nEngine.locale
+      : typeof locale === 'string' && locale !== ''
+        ? locale
+        : 'zh-TW';
+
+  const safeSpeechGender: Gender | null =
+    typeof speechGender === 'string' &&
+    speechGender !== '' &&
+    (Object.values(GENDER_MAP) as string[]).includes(speechGender)
+      ? speechGender
+      : null;
+
+  let safeNeuralVoice = neuralVoice;
+  if (typeof neuralVoice !== 'string' || neuralVoice === '') {
+    safeNeuralVoice = localeVoice(
+      resolvedLocale,
+      safeSpeechGender || safeGender
+    );
   }
 
   const enableModelDrop =
@@ -208,12 +225,7 @@ export function normalizeOptions(
       (Object.values(GENDER_MAP) as string[]).includes(brainGender)
         ? brainGender
         : null,
-    speechGender:
-      typeof speechGender === 'string' &&
-      speechGender !== '' &&
-      (Object.values(GENDER_MAP) as string[]).includes(speechGender)
-        ? speechGender
-        : null,
+    speechGender: safeSpeechGender,
     skinGender:
       typeof skinGender === 'string' &&
       skinGender !== '' &&
@@ -257,12 +269,7 @@ export function normalizeOptions(
         ? autoContinuePrompt
         : null,
     modes: typeof modes === 'object' && modes !== null ? modes : {},
-    locale:
-      typeof i18nEngine?.locale === 'string' && i18nEngine.locale !== ''
-        ? i18nEngine.locale
-        : typeof locale === 'string' && locale !== ''
-          ? locale
-          : 'zh-TW',
+    locale: resolvedLocale,
     isMinimal: initialMinimal,
     enableModelDrop,
     enableSkinModeToggle,

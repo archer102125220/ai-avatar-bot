@@ -182,6 +182,16 @@ describe('Orchestrator Options & Configuration', () => {
         neuralVoice: 'custom-neural-voice'
       });
       expect(normalizedCustomVoice.safeNeuralVoice).toBe('custom-neural-voice');
+
+      const normalizedSpeechGenderAndLocale = normalizeOptions({
+        container,
+        gender: GENDER_MAP.female,
+        speechGender: GENDER_MAP.male,
+        locale: 'en-US'
+      });
+      expect(normalizedSpeechGenderAndLocale.safeNeuralVoice).toBe(
+        'en-US-GuyNeural'
+      );
     });
 
     it('should compute initialMinimal correctly based on isMinimal and isIframe', () => {

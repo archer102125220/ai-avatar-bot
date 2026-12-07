@@ -292,9 +292,23 @@ export async function initSpeechEngine(
     }
   });
 
+  const syncNeuralVoiceFromTts = (): void => {
+    if (ttsEngine !== null && typeof ttsEngine.getState === 'function') {
+      const ttsNeuralVoice = ttsEngine.getState().neuralVoice;
+      if (
+        typeof ttsNeuralVoice === 'string' &&
+        ttsNeuralVoice !== '' &&
+        store.getState().neuralVoice !== ttsNeuralVoice
+      ) {
+        store.setState({ neuralVoice: ttsNeuralVoice });
+      }
+    }
+  };
+
   store.subscribe('gender', (newGender: Gender) => {
     if (ttsEngine !== null && typeof ttsEngine.setGender === 'function') {
       ttsEngine.setGender(newGender);
+      syncNeuralVoiceFromTts();
     }
   });
 
@@ -304,6 +318,7 @@ export async function initSpeechEngine(
     }
     if (ttsEngine !== null && typeof ttsEngine.setLocale === 'function') {
       ttsEngine.setLocale(newLocale);
+      syncNeuralVoiceFromTts();
     }
   });
 
@@ -328,8 +343,14 @@ export async function initSpeechEngine(
   });
 
   store.subscribe('neuralVoice', (newVoice?: string) => {
-    if (ttsEngine !== null && typeof ttsEngine.setState === 'function') {
-      ttsEngine.setState({ neuralVoice: newVoice || '' });
+    const resolvedVoice = newVoice || '';
+    if (
+      ttsEngine !== null &&
+      typeof ttsEngine.setState === 'function' &&
+      (typeof ttsEngine.getState !== 'function' ||
+        ttsEngine.getState().neuralVoice !== resolvedVoice)
+    ) {
+      ttsEngine.setState({ neuralVoice: resolvedVoice });
     }
   });
 
