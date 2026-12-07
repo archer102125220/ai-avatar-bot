@@ -8,6 +8,7 @@ import {
   ENGINE_MODE_MAP,
   type EngineMode
 } from '@/core/constants';
+import type { ChatLogItem } from '@/core/brain';
 import type {
   Skin2DConfig,
   Skin3DActionOption,
@@ -428,5 +429,118 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
     expect(streamedAnswer).toBe('正式回答第一句。第二句。');
     expect(onStreamEnd).toHaveBeenCalledWith('正式回答第一句。第二句。');
     expect(spySkin!.gestureName).toBe('neutral');
+  });
+
+  it('Chain 2: completes non-streaming knowledge retrieval -> emitAnswer -> chatLog, single-arg onAddChatMessage, and thinking/isProcessing reset (normal & muted)', async () => {
+    const { AudioContextClass } = createMockAudioContextClass(5);
+    window.AudioContext = AudioContextClass;
+
+    const ttsFetchUrls: string[] = [];
+    const fakeAudioBytes = new Uint8Array(1024).buffer;
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/tts') === true) {
+        ttsFetchUrls.push(url);
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          arrayBuffer: async () => fakeAudioBytes
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({})
+      } as unknown as Response;
+    });
+
+    let spySkin: SpySkinEngine | null = null;
+    const onAddChatMessage = vi.fn((_item?: ChatLogItem) => {});
+
+    const widget = await initAvatarBot({
+      container,
+      locale: 'zh-TW',
+      gender: 'female',
+      ttsEndpoint: 'https://tts.example.com/api/tts',
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: false,
+      knowledge: [{ q: '你是誰', a: '我是虛擬助理。' }],
+      customEngines: {
+        skin: (skinOptions) => {
+          spySkin = createSpySkinEngine(
+            skinOptions.stageEl,
+            skinOptions.gender
+          );
+          return spySkin;
+        }
+      },
+      onAddChatMessage
+    });
+
+    expect(widget).toBeDefined();
+    expect(spySkin).not.toBeNull();
+
+    // Case 2A: Normal non-streaming knowledge retrieval
+    widget?.handleUser('你是誰');
+
+    await waitForCondition(
+      () =>
+        Array.isArray(widget?.brainEngine?.chatLog) === true &&
+        widget.brainEngine.chatLog.length === 2 &&
+        ttsFetchUrls.length === 1 &&
+        widget?.speechEngine?.isProcessing === false
+    );
+
+    const chatLogAfterFirstTurn = widget?.brainEngine?.chatLog ?? [];
+    expect(chatLogAfterFirstTurn).toHaveLength(2);
+    expect(chatLogAfterFirstTurn[0].role).toBe('user');
+    expect(chatLogAfterFirstTurn[0].text).toBe('你是誰');
+    expect(chatLogAfterFirstTurn[1].role).toBe('assistant');
+    expect(chatLogAfterFirstTurn[1].text).toBe('我是虛擬助理。');
+
+    // Verify single-argument ChatLogItem contract on onAddChatMessage
+    expect(onAddChatMessage).toHaveBeenCalledTimes(2);
+    for (const callArgs of onAddChatMessage.mock.calls) {
+      expect(callArgs).toHaveLength(1);
+      const item = callArgs[0];
+      expect(typeof item).toBe('object');
+      expect(item).not.toBeNull();
+      expect(typeof item?.id).toBe('string');
+      expect(item?.id).not.toBe('');
+      expect(typeof item?.role).toBe('string');
+      expect(typeof item?.text).toBe('string');
+    }
+    expect(onAddChatMessage.mock.calls[0][0]?.role).toBe('user');
+    expect(onAddChatMessage.mock.calls[0][0]?.text).toBe('你是誰');
+    expect(onAddChatMessage.mock.calls[1][0]?.role).toBe('assistant');
+    expect(onAddChatMessage.mock.calls[1][0]?.text).toBe('我是虛擬助理。');
+
+    const spokenText = new URL(ttsFetchUrls[0]).searchParams.get('text') ?? '';
+    expect(spokenText).toBe('我是虛擬助理。');
+    expect(spySkin!.gestureName).toBe('neutral');
+    expect(widget?.speechEngine?.isProcessing).toBe(false);
+
+    // Case 2B: Muted non-streaming retrieval must still reset thinking & isProcessing
+    ttsFetchUrls.length = 0;
+    widget!.speechEngine!.ttsMuted = true;
+    widget?.handleUser('你是誰');
+
+    await waitForCondition(
+      () =>
+        Array.isArray(widget?.brainEngine?.chatLog) === true &&
+        widget.brainEngine.chatLog.length === 4 &&
+        widget?.speechEngine?.isProcessing === false
+    );
+
+    expect(ttsFetchUrls).toHaveLength(0);
+    expect(spySkin!.gestureName).toBe('neutral');
+    expect(widget?.speechEngine?.isProcessing).toBe(false);
+    expect(onAddChatMessage).toHaveBeenCalledTimes(4);
+    expect(onAddChatMessage.mock.calls[2]).toHaveLength(1);
+    expect(onAddChatMessage.mock.calls[3]).toHaveLength(1);
   });
 });
