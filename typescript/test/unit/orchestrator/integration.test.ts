@@ -1,0 +1,432 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { initAvatarBot } from '@/core/orchestrator';
+import { createBaseStore } from '@/core/store';
+import {
+  DEFAULT_FIT_MODE,
+  DEFAULT_GENDER,
+  DEFAULT_START_MODE,
+  ENGINE_MODE_MAP,
+  type EngineMode
+} from '@/core/constants';
+import type {
+  Skin2DConfig,
+  Skin3DActionOption,
+  Skin3DConfig,
+  SkinEngine,
+  SkinEngineState
+} from '@/core/skin';
+import type {
+  FitMode,
+  Gender,
+  ReasoningChunkInfo,
+  ReasoningEndInfo,
+  ReasoningStartInfo
+} from '@/core/types';
+
+interface MockBufferSourceNode {
+  buffer: AudioBuffer | null;
+  playbackRate: { value: number };
+  connect: ReturnType<typeof vi.fn>;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  onended: (() => void) | null;
+}
+
+interface MockAudioContextFactoryResult {
+  AudioContextClass: typeof window.AudioContext;
+  sources: MockBufferSourceNode[];
+}
+
+/**
+ * Creates a reusable mock AudioContext class for jsdom TTS playback tests.
+ * Automatically triggers `onended` after `start()` so queued sentences drain cleanly.
+ */
+function createMockAudioContextClass(
+  autoEndDelayMs: number = 5
+): MockAudioContextFactoryResult {
+  const sources: MockBufferSourceNode[] = [];
+
+  class MockAudioContext {
+    state = 'running';
+    destination = {};
+    resume = vi.fn(async () => {});
+    decodeAudioData = vi.fn(async () => ({
+      duration: 0.05,
+      numberOfChannels: 1,
+      length: 1200,
+      sampleRate: 24000
+    }));
+    createBufferSource = vi.fn(() => {
+      const sourceNode: MockBufferSourceNode = {
+        buffer: null,
+        playbackRate: { value: 1 },
+        connect: vi.fn(),
+        start: vi.fn(() => {
+          setTimeout(() => {
+            if (typeof sourceNode.onended === 'function') {
+              sourceNode.onended();
+            }
+          }, autoEndDelayMs);
+        }),
+        stop: vi.fn(),
+        onended: null
+      };
+      sources.push(sourceNode);
+      return sourceNode;
+    });
+    createAnalyser = vi.fn(() => ({
+      fftSize: 128,
+      smoothingTimeConstant: 0,
+      frequencyBinCount: 64,
+      connect: vi.fn(),
+      getByteFrequencyData: vi.fn(),
+      getByteTimeDomainData: vi.fn((target: Uint8Array) => {
+        target.fill(128);
+      })
+    }));
+  }
+
+  return {
+    AudioContextClass:
+      MockAudioContext as unknown as typeof window.AudioContext,
+    sources
+  };
+}
+
+/**
+ * Creates a standard SSE Response backed by a ReadableStream of UTF-8 chunks.
+ */
+function createSseResponse(chunks: string[]): Response {
+  const encoder = new TextEncoder();
+  let chunkIndex = 0;
+
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (chunkIndex >= chunks.length) {
+        controller.close();
+        return;
+      }
+      const nextChunk = chunks[chunkIndex];
+      chunkIndex += 1;
+      await Promise.resolve();
+      controller.enqueue(encoder.encode(nextChunk));
+    }
+  });
+
+  return {
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    headers: new Headers({ 'Content-Type': 'text/event-stream' }),
+    body: stream,
+    text: async () => chunks.join(''),
+    json: async () => ({})
+  } as unknown as Response;
+}
+
+interface SpySkinEngine extends SkinEngine {
+  setGender: ReturnType<typeof vi.fn<(gender: Gender) => void>>;
+  loadVRMFile: ReturnType<typeof vi.fn<(file: File) => void>>;
+  setEmotion: ReturnType<typeof vi.fn<(emotion: string) => void>>;
+  setIsSpeaking: ReturnType<typeof vi.fn<(isSpeaking: boolean) => void>>;
+  setFitMode: ReturnType<typeof vi.fn<(fitMode: FitMode) => void>>;
+  setSkin2d: ReturnType<typeof vi.fn<(updates: Partial<Skin2DConfig>) => void>>;
+  setSkin3d: ReturnType<typeof vi.fn<(updates: Partial<Skin3DConfig>) => void>>;
+  playGesture: ReturnType<
+    typeof vi.fn<
+      (name: string, optionOverride?: Skin3DActionOption) => Promise<void>
+    >
+  >;
+}
+
+/**
+ * Creates a lightweight SkinEngine test double that satisfies `validateSkinEngine`
+ * without attempting to load external Live2D/Three.js CDN scripts in jsdom.
+ */
+function createSpySkinEngine(
+  stageEl: HTMLElement,
+  initialGender: Gender = DEFAULT_GENDER
+): SpySkinEngine {
+  const store = createBaseStore<SkinEngineState>({
+    gender: initialGender,
+    emotion: 'neutral',
+    isSpeaking: false,
+    fitMode: DEFAULT_FIT_MODE as FitMode,
+    skin2d: {},
+    skin3d: {}
+  });
+
+  const setGender = vi.fn((gender: Gender) => {
+    store.setState({ gender });
+  });
+  const loadVRMFile = vi.fn((_file: File) => {});
+  const setEmotion = vi.fn((emotion: string) => {
+    store.setState({ emotion });
+  });
+  const setIsSpeaking = vi.fn((isSpeaking: boolean) => {
+    store.setState({ isSpeaking });
+  });
+  const setFitMode = vi.fn((fitMode: FitMode) => {
+    store.setState({ fitMode });
+  });
+  const setSkin2d = vi.fn((updates: Partial<Skin2DConfig>) => {
+    store.setState({
+      skin2d: { ...store.getState().skin2d, ...updates }
+    });
+  });
+  const setSkin3d = vi.fn((updates: Partial<Skin3DConfig>) => {
+    store.setState({
+      skin3d: { ...store.getState().skin3d, ...updates }
+    });
+  });
+  const playGesture = vi.fn(
+    async (_name: string, _optionOverride?: Skin3DActionOption) => {}
+  );
+
+  let currentEngineMode: EngineMode | null = ENGINE_MODE_MAP.threeDimensional;
+  let currentGestureName = 'neutral';
+
+  const spySkin: SpySkinEngine = {
+    subscribe: store.subscribe,
+    getState: store.getState,
+    setState: store.setState,
+    stageEl,
+    has2D: true,
+    has3D: true,
+    get engineMode() {
+      return currentEngineMode;
+    },
+    set engineMode(mode: EngineMode | null) {
+      currentEngineMode = mode;
+    },
+    renderer: null,
+    setGender,
+    loadVRMFile,
+    setEmotion,
+    setIsSpeaking,
+    setFitMode,
+    setSkin2d,
+    setSkin3d,
+    playGesture,
+    get skin2d() {
+      return store.getState().skin2d;
+    },
+    get skin3d() {
+      return store.getState().skin3d;
+    },
+    get gender() {
+      return store.getState().gender;
+    },
+    live2dUrl: '',
+    vrmUrl: '',
+    get gestureName() {
+      return currentGestureName;
+    },
+    set gestureName(name: string) {
+      currentGestureName = name;
+    },
+    startMode: DEFAULT_START_MODE as EngineMode,
+    fitMode: DEFAULT_FIT_MODE as FitMode
+  };
+
+  return spySkin;
+}
+
+/**
+ * Polls a condition until true or throws after timeoutMs.
+ */
+async function waitForCondition(
+  predicate: () => boolean,
+  timeoutMs: number = 2000
+): Promise<void> {
+  const startTime = Date.now();
+  while (predicate() === false) {
+    if (Date.now() - startTime > timeoutMs) {
+      throw new Error(
+        `[integration.test] Condition not met within ${timeoutMs}ms`
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+describe('Orchestrator Cross-Layer Integration Tests', () => {
+  let container: HTMLDivElement;
+  let originalFetch: typeof global.fetch;
+  let originalAudioContext: typeof window.AudioContext;
+
+  beforeEach(() => {
+    originalFetch = global.fetch;
+    originalAudioContext = window.AudioContext;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    window.AudioContext = originalAudioContext;
+    if (container.parentNode !== null) {
+      container.parentNode.removeChild(container);
+    }
+    vi.restoreAllMocks();
+  });
+
+  it('Chain 1: streams <think> reasoning and formal answer across AI Provider, stream-parser, pipeline-stream, drainSentences, speechEngine, and skinEngine', async () => {
+    const { AudioContextClass } = createMockAudioContextClass(5);
+    window.AudioContext = AudioContextClass;
+
+    const ttsFetchUrls: string[] = [];
+    const llmChatUrls: string[] = [];
+    const fakeAudioBytes = new Uint8Array(1024).buffer;
+
+    const sseChunks = [
+      `data: ${JSON.stringify({ choices: [{ delta: { content: '<think>先分析' } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: '問題</think>' } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: '正式回答第一句。' } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: '第二句。' } }] })}\n\n`,
+      'data: [DONE]\n\n'
+    ];
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/models') === true) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => ({ data: [{ id: 'mock-reasoning-model' }] })
+        } as unknown as Response;
+      }
+      if (url.includes('/chat/completions') === true) {
+        llmChatUrls.push(url);
+        return createSseResponse(sseChunks);
+      }
+      if (url.includes('/api/tts') === true) {
+        ttsFetchUrls.push(url);
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          arrayBuffer: async () => fakeAudioBytes
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({})
+      } as unknown as Response;
+    });
+
+    let spySkin: SpySkinEngine | null = null;
+    const ttsCountSnapshotsDuringReasoning: number[] = [];
+    let skinGestureDuringReasoning = '';
+
+    const onReasoningStart = vi.fn((_info: ReasoningStartInfo) => {
+      ttsCountSnapshotsDuringReasoning.push(ttsFetchUrls.length);
+      if (spySkin !== null) {
+        skinGestureDuringReasoning = spySkin.gestureName;
+      }
+    });
+    const onReasoningChunk = vi.fn((_info: ReasoningChunkInfo) => {
+      ttsCountSnapshotsDuringReasoning.push(ttsFetchUrls.length);
+    });
+    const onReasoningEnd = vi.fn((_info: ReasoningEndInfo) => {
+      ttsCountSnapshotsDuringReasoning.push(ttsFetchUrls.length);
+    });
+    const onStreamChunk = vi.fn((_chunkDelta: string, _rawChunk?: unknown) => {});
+    const onStreamEnd = vi.fn((_fullText: string) => {});
+
+    const widget = await initAvatarBot({
+      container,
+      locale: 'zh-TW',
+      gender: 'female',
+      ttsEndpoint: 'https://tts.example.com/api/tts',
+      aiProviderBaseUrl: 'https://llm.example.com/v1',
+      aiProviderModel: 'mock-reasoning-model',
+      aiProviderIsStream: true,
+      aiProviderAutoPing: false,
+      reasoning: { mode: 'always' },
+      customEngines: {
+        skin: (skinOptions) => {
+          spySkin = createSpySkinEngine(skinOptions.stageEl, skinOptions.gender);
+          return spySkin;
+        }
+      },
+      onReasoningStart,
+      onReasoningChunk,
+      onReasoningEnd,
+      onStreamChunk,
+      onStreamEnd
+    });
+
+    expect(widget).toBeDefined();
+    expect(spySkin).not.toBeNull();
+
+    // Establish AI Provider readiness via real ping() flow
+    const pingOk = await widget?.brainEngine?.aiProvider?.ping();
+    expect(pingOk).toBe(true);
+    expect(widget?.brainEngine?.aiProvider?.ready).toBe(true);
+
+    // Trigger user pipeline end-to-end
+    widget?.handleUser('請推論後回答');
+
+    // Wait for stream completion and both drained sentences to hit TTS fetch
+    await waitForCondition(
+      () => onStreamEnd.mock.calls.length === 1 && ttsFetchUrls.length >= 2
+    );
+
+    expect(llmChatUrls).toEqual(['https://llm.example.com/v1/chat/completions']);
+
+    // 1. Reasoning lifecycle: zero TTS requests during thinking & strict single-object callbacks
+    expect(ttsCountSnapshotsDuringReasoning.length).toBeGreaterThan(0);
+    expect(
+      ttsCountSnapshotsDuringReasoning.every((count) => count === 0)
+    ).toBe(true);
+    expect(skinGestureDuringReasoning).toBe('thinking');
+
+    expect(onReasoningStart).toHaveBeenCalledTimes(1);
+    expect(onReasoningStart.mock.calls[0]).toHaveLength(1);
+
+    expect(onReasoningChunk.mock.calls.length).toBeGreaterThan(0);
+    const reconstructedReasoning = onReasoningChunk.mock.calls
+      .map((callArgs) => {
+        expect(callArgs).toHaveLength(1);
+        const info = callArgs[0];
+        expect(typeof info).toBe('object');
+        expect(info).not.toBeNull();
+        expect(typeof info.chunkDelta).toBe('string');
+        expect(info.chunkDelta).not.toBe('');
+        return info.chunkDelta;
+      })
+      .join('');
+    expect(reconstructedReasoning).toBe('先分析問題');
+
+    expect(onReasoningEnd).toHaveBeenCalledTimes(1);
+    expect(onReasoningEnd.mock.calls[0]).toHaveLength(1);
+    const reasoningEndInfo = onReasoningEnd.mock.calls[0][0];
+    expect(reasoningEndInfo.fullReasoning).toBe('先分析問題');
+    expect(typeof reasoningEndInfo.durationMs).toBe('number');
+    expect(Number.isFinite(reasoningEndInfo.durationMs)).toBe(true);
+    expect(reasoningEndInfo.durationMs).toBeGreaterThanOrEqual(0);
+
+    // 2. Formal answer sentences drained via pure drainSentences() -> TTS fetch without <think>
+    const decodedTtsTexts = ttsFetchUrls.map((rawUrl) => {
+      const parsed = new URL(rawUrl);
+      return parsed.searchParams.get('text') ?? '';
+    });
+    expect(decodedTtsTexts).toEqual(['正式回答第一句。', '第二句。']);
+    for (const spokenSentence of decodedTtsTexts) {
+      expect(spokenSentence).not.toContain('<think>');
+      expect(spokenSentence).not.toContain('先分析問題');
+    }
+
+    // 3. Stream answer chunks and final onStreamEnd receive clean formal answer; skin gesture resets
+    const streamedAnswer = onStreamChunk.mock.calls
+      .map((callArgs) => callArgs[0])
+      .join('');
+    expect(streamedAnswer).toBe('正式回答第一句。第二句。');
+    expect(onStreamEnd).toHaveBeenCalledWith('正式回答第一句。第二句。');
+    expect(spySkin!.gestureName).toBe('neutral');
+  });
+});
