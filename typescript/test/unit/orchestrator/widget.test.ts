@@ -1291,4 +1291,101 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       expect(onMinimalTrigger).toHaveBeenLastCalledWith(false, botWidget);
     }
   });
+
+  it('should dynamically update Neural TTS fetch ?voice= query when switching widget.gender and widget.locale', async () => {
+    const originalFetch = global.fetch;
+    const originalAudioContext = window.AudioContext;
+    const fetchedUrls: string[] = [];
+
+    class MockAudioContext {
+      state = 'running';
+      resume = vi.fn(async () => {});
+      decodeAudioData = vi.fn(async () => ({
+        duration: 0.1,
+        numberOfChannels: 1,
+        length: 100,
+        sampleRate: 24000
+      }));
+      createBufferSource = vi.fn(() => ({
+        buffer: null as unknown,
+        playbackRate: { value: 1 },
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+        onended: null as (() => void) | null
+      }));
+      createAnalyser = vi.fn(() => ({
+        fftSize: 2048,
+        smoothingTimeConstant: 0.8,
+        frequencyBinCount: 1024,
+        connect: vi.fn(),
+        getByteFrequencyData: vi.fn(),
+        getByteTimeDomainData: vi.fn()
+      }));
+      destination = {};
+    }
+
+    const fakeAudioBytes = new Uint8Array(1024).buffer;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      fetchedUrls.push(String(input));
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => fakeAudioBytes
+      } as unknown as Response;
+    });
+    window.AudioContext =
+      MockAudioContext as unknown as typeof window.AudioContext;
+
+    try {
+      const botWidget = await initAvatarBot({
+        container,
+        gender: 'male',
+        locale: 'zh-TW',
+        ttsEndpoint: 'https://tts.example.com/api/tts'
+      });
+
+      expect(botWidget).toBeDefined();
+      expect(botWidget?.speechEngine?.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+      // 1. Initial male voice in zh-TW
+      botWidget?.speechEngine?.speak('初始男聲測試');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchedUrls[fetchedUrls.length - 1]).toContain(
+        'voice=zh-TW-YunJheNeural'
+      );
+
+      // 2. Dynamically switch to female in zh-TW -> voice must switch immediately
+      botWidget!.gender = 'female';
+      expect(botWidget?.speechEngine?.neuralVoice).toBe(
+        'zh-TW-HsiaoChenNeural'
+      );
+      botWidget?.speechEngine?.speak('切換女聲測試');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchedUrls[fetchedUrls.length - 1]).toContain(
+        'voice=zh-TW-HsiaoChenNeural'
+      );
+
+      // 3. Switch locale to en-US while female -> en-US-JennyNeural
+      botWidget!.locale = 'en-US';
+      expect(botWidget?.speechEngine?.neuralVoice).toBe('en-US-JennyNeural');
+      botWidget?.speechEngine?.speak('Hello female');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchedUrls[fetchedUrls.length - 1]).toContain(
+        'voice=en-US-JennyNeural'
+      );
+
+      // 4. Switch back to male while en-US -> en-US-GuyNeural
+      botWidget!.gender = 'male';
+      expect(botWidget?.speechEngine?.neuralVoice).toBe('en-US-GuyNeural');
+      botWidget?.speechEngine?.speak('Hello male');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(fetchedUrls[fetchedUrls.length - 1]).toContain(
+        'voice=en-US-GuyNeural'
+      );
+    } finally {
+      global.fetch = originalFetch;
+      window.AudioContext = originalAudioContext;
+    }
+  });
 });
