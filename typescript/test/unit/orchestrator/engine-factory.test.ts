@@ -9,7 +9,11 @@ import {
 } from '@/core/orchestrator/engine-factory';
 import { createBaseStore } from '@/core/store';
 import { initI18nEngine } from '@/core/i18n';
-import { ENGINE_MODE_MAP, DEFAULT_EMOTION_TOOL_NAME } from '@/core/constants';
+import {
+  ENGINE_MODE_MAP,
+  DEFAULT_EMOTION_TOOL_NAME,
+  DEFAULT_GESTURE_TOOL_NAME
+} from '@/core/constants';
 import type {
   I18nEngine,
   BrainEngine,
@@ -1187,11 +1191,12 @@ describe('Orchestrator Engine Factory', () => {
   });
 
   describe('setupToolsEngine', () => {
-    it('should create default tools engine and merge emotion tools if enabled', async () => {
+    it('should create default tools engine and merge emotion and gesture tools if enabled', async () => {
       const toolsEngine = await setupToolsEngine({
         options: {
           tools: [{ name: 'custom_search', description: 'search' }],
-          enableEmotionTools: true
+          enableEmotionTools: true,
+          enableGestureTools: true
         },
         widget: mockWidget,
         getEngines,
@@ -1205,6 +1210,36 @@ describe('Orchestrator Engine Factory', () => {
       );
       expect(toolNames).toContain('custom_search');
       expect(toolNames).toContain(DEFAULT_EMOTION_TOOL_NAME);
+      expect(toolNames).toContain(DEFAULT_GESTURE_TOOL_NAME);
+
+      const customGestureOnly = await setupToolsEngine({
+        options: {
+          enableEmotionTools: false,
+          enableGestureTools: true,
+          gestureToolsOptions: {
+            toolName: 'perform_custom_gesture',
+            gestures: ['bow']
+          }
+        },
+        widget: mockWidget,
+        getEngines,
+        getUiDom
+      });
+      const gestureOnlyNames = (customGestureOnly?.tools || []).map(
+        (t) => (t as { name?: string }).name
+      );
+      expect(gestureOnlyNames).toEqual(['perform_custom_gesture']);
+
+      const disabledBoth = await setupToolsEngine({
+        options: {
+          enableEmotionTools: false,
+          enableGestureTools: false
+        },
+        widget: mockWidget,
+        getEngines,
+        getUiDom
+      });
+      expect(disabledBoth?.tools || []).toEqual([]);
     });
 
     it('should accept custom tools engine if valid and merge tools (including async factory with widget)', async () => {
@@ -1252,7 +1287,8 @@ describe('Orchestrator Engine Factory', () => {
         options: {
           tools: [{ name: 'injected_async_tool' }],
           customEngines: { tools: asyncToolsFactory },
-          enableEmotionTools: false
+          enableEmotionTools: false,
+          enableGestureTools: false
         },
         widget: mockWidget,
         getEngines,
@@ -2081,7 +2117,11 @@ describe('Orchestrator Engine Factory', () => {
         i18nEngine
       });
       expect(fromFactory).toBe(headlessUi);
-      expect(asyncUiFactory).toHaveBeenCalledWith(container, stageEl, i18nEngine);
+      expect(asyncUiFactory).toHaveBeenCalledWith(
+        container,
+        stageEl,
+        i18nEngine
+      );
 
       const fallbackInvalid = await setupUiEngine({
         options: {

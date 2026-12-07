@@ -8,7 +8,10 @@ import {
   type I18nEngine,
   type I18nEngineOptions
 } from '@/core/i18n';
-import { createEmotionToolsPlugin } from '@/core/plugins';
+import {
+  createEmotionToolsPlugin,
+  createGestureToolsPlugin
+} from '@/core/plugins';
 import {
   DEFAULT_LLM_MODEL,
   DEFAULT_LLM_MAX_TOKENS,
@@ -1062,7 +1065,12 @@ export async function setupToolsEngine({
       ? createEmotionToolsPlugin(options.emotionToolsOptions || {})
       : [];
 
-  const initialTools = [...customTools, ...emotionTools];
+  const gestureTools =
+    options.enableGestureTools !== false
+      ? createGestureToolsPlugin(options.gestureToolsOptions || {})
+      : [];
+
+  const initialTools = [...customTools, ...emotionTools, ...gestureTools];
 
   const toolsOptions: ToolsEngineOptions = {
     tools: initialTools,

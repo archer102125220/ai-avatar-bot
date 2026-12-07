@@ -52,7 +52,10 @@ import type {
   LocaleLabelInfo,
   TranslationDictionary
 } from '@/core/i18n';
-import type { EmotionToolsPluginOptions } from '@/core/plugins';
+import type {
+  EmotionToolsPluginOptions,
+  GestureToolsPluginOptions
+} from '@/core/plugins';
 import {
   AI_PROVIDER_PING_STRATEGY_MAP,
   AI_PROVIDER_STATUS_MAP,
@@ -341,10 +344,14 @@ export interface AvatarBotOptions {
    * @experimental AI reasoning output is currently an experimental feature and stability may vary across models and runtimes.
    */
   reasoning?: ReasoningOptions;
-  /** Whether to enable built-in emotion tool plugin. */
+  /** Whether to enable built-in facial emotion tool plugin. */
   enableEmotionTools?: boolean;
-  /** Options for built-in emotion tool plugin. */
+  /** Options for built-in facial emotion tool plugin. */
   emotionToolsOptions?: EmotionToolsPluginOptions;
+  /** Whether to enable built-in body gesture tool plugin. */
+  enableGestureTools?: boolean;
+  /** Options for built-in body gesture tool plugin. */
+  gestureToolsOptions?: GestureToolsPluginOptions;
   /** Tool confirmation timeout in milliseconds. */
   confirmationTimeoutMs?: number;
   /** Custom message builder function for LLM inference. */
@@ -761,6 +768,7 @@ export type {
   ToolsEngine,
   ToolsEngineOptions,
   EmotionToolsPluginOptions,
+  GestureToolsPluginOptions,
   ToolDefinition,
   ToolEventName,
   ToolOfferInfo,
