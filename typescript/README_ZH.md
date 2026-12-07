@@ -586,7 +586,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | 陪伴模式系統提示詞範本或動態解析器。 |
 | `ragTemplate` | `DynamicTextOrResolver` | `undefined` | RAG 參考資料提示詞範本。 |
 | `customContext` | `Record<string, unknown>` | `undefined` | 附加注入至提示詞的自訂上下文物件。 |
-| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）。 |
+| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；四大核心引擎工廠（`brain`、`speech`、`tools`、`skin`）對稱接收 `(engineOptions, widget)`。 |
 
 ### 語音與外觀渲染
 
@@ -630,8 +630,10 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | 選項名稱 | 型別定義 | 預設值 | 說明 |
 | :--- | :--- | :--- | :--- |
 | `tools` | `ToolDefinition[]` | `[]` | 註冊至 Function Calling 引擎的型別化工具清單。 |
-| `enableEmotionTools` | `boolean` | `true` | 是否啟用內建的情緒手勢動作工具外掛。 |
-| `emotionToolsOptions` | `EmotionToolsPluginOptions` | `undefined` | 內建情緒與手勢工具外掛的強型別設定選項。 |
+| `enableEmotionTools` | `boolean` | `true` | 是否啟用內建的純臉部情緒工具外掛（`express_emotion` ➔ `setEmotion`）。 |
+| `emotionToolsOptions` | `EmotionToolsPluginOptions` | `undefined` | 內建臉部情緒工具外掛的強型別設定選項。 |
+| `enableGestureTools` | `boolean` | `true` | 是否啟用內建的純肢體動作工具外掛（`play_gesture` ➔ `playGesture`）。 |
+| `gestureToolsOptions` | `GestureToolsPluginOptions` | `undefined` | 內建肢體動作工具外掛的強型別設定選項。 |
 | `confirmationTimeoutMs` | `number` | `60000` | 使用者授權確認對話框的超時毫秒數。 |
 
 ### 生命週期事件回呼
@@ -646,9 +648,9 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | 正式回答文字串流增量抵達時觸發（透傳底層原生 Chunk）。 |
 | `onStreamEnd` | `(fullText: string) => void` | 大腦 LLM 串流生成文字完全結束時觸發。 |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程開始時觸發（靜音軌）。 |
-| `onReasoningChunk` | `(info: ReasoningChunkInfo, chunkDelta: string, accumulated: string, rawChunk?: unknown) => void` | ⚠️ **[實驗性 Experimental]** 推論串流增量抵達時觸發。 |
-| `onReasoningEnd` | `(info: ReasoningEndInfo, fullReasoning: string, durationMs: number) => void` | ⚠️ **[實驗性 Experimental]** 推論過程完全結束時觸發。 |
-| `onLlmOomFallback` | `(info: LlmOomFallbackInfo, primaryModel: string, fallbackModel: string, error: unknown) => void` | 瀏覽器 WebLLM 發生 WebGPU 顯存不足並自動降級模型時觸發。 |
+| `onReasoningChunk` | `(info: ReasoningChunkInfo) => void` | ⚠️ **[實驗性 Experimental]** 推論串流增量抵達時觸發（自 `info.chunkDelta`、`info.accumulatedReasoning`、`info.rawChunk` 取值）。 |
+| `onReasoningEnd` | `(info: ReasoningEndInfo) => void` | ⚠️ **[實驗性 Experimental]** 推論過程完全結束時觸發（自 `info.fullReasoning`、`info.durationMs` 取值）。 |
+| `onLlmOomFallback` | `(info: LlmOomFallbackInfo) => void` | 瀏覽器 WebLLM 發生 WebGPU 顯存不足並自動降級模型時觸發（自 `info.failedModel`、`info.fallbackModel`、`info.error` 取值）。 |
 | `onAutoContinueStart` | `(info: AutoContinueStartInfo) => void` | 自動接續回答開始時觸發。 |
 | `onAutoContinueWait` | `(info: AutoContinueStartInfo) => void` | 等待接續串流的空檔（切換至思考姿態）觸發。 |
 | `onAutoContinueResume` | `(info: AutoContinueResumeInfo) => void` | 接續串流抵達並恢復說話時觸發。 |
@@ -1002,17 +1004,17 @@ const widget = await initAvatarBot({
   onReasoningStart: (info: ReasoningStartInfo) => {
     console.log('AI 開始思考...', info.model);
   },
-  onReasoningChunk: (info: ReasoningChunkInfo, delta: string) => {
-    console.log('思考過程 Delta：', delta);
+  onReasoningChunk: (info: ReasoningChunkInfo) => {
+    console.log('思考過程 Delta：', info.chunkDelta);
   },
-  onReasoningEnd: (info: ReasoningEndInfo, fullReasoning: string, durationMs: number) => {
-    console.log(`思考完畢，耗時 ${durationMs}ms`);
+  onReasoningEnd: (info: ReasoningEndInfo) => {
+    console.log(`思考完畢，耗時 ${info.durationMs}ms`);
   },
   onStreamChunk: (chunkDelta: string, rawChunk?: unknown) => {
     console.log('口述回答 Chunk：', chunkDelta);
   },
-  onLlmOomFallback: (info: LlmOomFallbackInfo, primary: string, fallback: string, err: unknown) => {
-    console.warn(`觸發 WebGPU OOM 降級：${primary} -> ${fallback}`);
+  onLlmOomFallback: (info: LlmOomFallbackInfo) => {
+    console.warn(`觸發 WebGPU OOM 降級：${info.failedModel} -> ${info.fallbackModel}`);
   }
 });
 ```
@@ -1817,9 +1819,9 @@ yarn test:smoke
     - 抽離獨立型別檔 `core/i18n/types.ts` 並新增 `validateI18nEngine()`；建立 `core/i18n/locales/index.ts` 將 `defaultLocales` 正名為 `DEFAULT_I18N_MESSAGES`，並於 `core/i18n/constants.ts` 與頂層 `core/constants.ts` 二次導出。
     - 拆分純 `BaseStore` 資料訂閱（`i18nEngine.subscribe('locale')` 對齊標準 2 參數 `(newLocale, prevLocale)`）與專屬領域事件 `onLocaleChange(newLocale, labels, prevLocale)`；保留 `t` 與 `translate` 雙方法。
     - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，並將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`。
-  - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除 `onLanguageChanged` 三重觸發與接入 `customEngines.i18n` 非同步驗證。
+  - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除 `onLanguageChanged` 三重觸發 *(註：`customEngines.i18n` 非同步工廠與 `validateI18nEngine` 驗證已於 TODO-7 階段四完成 ✅)*。
 
-### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～三已完成 ✅ / 階段四～六推進中 📋）
+### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～四已完成 ✅ / 階段五～六推進中 📋）
 - **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)。
 - **背景**：各子引擎本體重構完畢後，針對協調器與引擎外共用層進行全面盤點，分為六個階段逐步討論與收斂。
 - **階段成果與規劃**：
@@ -1837,7 +1839,14 @@ yarn test:smoke
     - 修補 `options.onError` 漏綁定，並將 `onReady`、`onMinimalTrigger` 與 `onError` 提前至 `createAvatarWidget()` 建立實例時立即綁定（確保子引擎與 `customEngines.*` 初始化期間皆可觸發）；同步將 `AiAvatarWidget.onMinimalTrigger` 第二參數收緊為 `AiAvatarWidget`。
     - 消除 `widget.ts` 9 個大腦設定 Setter 的雙重賦值，統一由 `rootStore` 單向驅動並於 `subscribers.ts` 加上寫入前相等性守衛、於 `widget.ts` 加上 `customEngines.brain` 偏離補寫防卡死守衛；補齊 `enableModelDrop` 與 `enableSkinModeToggle`（含 Headless UI DOM 守衛）訂閱；停止在 `suggested*` Setter 覆寫 `widget.options` 快照。
     - 將 `isMinimal` 納入 `rootStore`（`AvatarBotStoreState`），於 `subscribers.ts` 建立帶相等性守衛之 `rootStore ⇄ uiDom.isMinimal` 雙向安全橋接（完整相容 `customEngines.ui` / Headless UI、`isIframe` 與首次初始化回呼）。
-  - **階段四～階段六（待後續 Session 逐步推進 📋）**：依序處理協調器內部管線/工廠與 `emotion-tools.ts` 3D 動作分流修復、`TODO-1/4/5/6` 跨引擎收網同步，以及全套件跨引擎參數與狀態屬性命名一致性總體檢。
+  - **階段四：協調器內部管線、工廠、內建表情／動作插件拆分與語音性別同步修復（已完成 ✅）**：
+    - 將 `setupBrainEngine` 內 `brainOptions` 強型別化為 `BrainEngineOptions`（同步對齊 `BrainEngineOptions` 聯集型別），修復 `onLlmOomFallback` 二次包裹 `failedModel` 之 Bug，移除 13 處解構自我預設冗餘與隱藏 `options.brain?.compression`；移除 `onReasoningChunk` / `onReasoningEnd` 多餘拆解位置參數並同步更新 `example/demo.ts`。
+    - 統一六大引擎工廠至 `engine-factory.ts`：四大核心引擎（`brain`、`speech`、`tools`、`skin`）工廠對稱傳入 `(engineOptions, widget)`（補齊 `customEngines.skin` 完整 `SkinEngineOptions`）、將 `setupToolsEngine` 改為 `async`、新增 `async setupI18nEngine`（接入 `validateI18nEngine` 降級保護並維持 `normalizeOptions` 純同步）與 `async setupUiEngine`（`try/catch` 與 Headless 安全降級保護）；其餘插槽（`tts`/`stt`/`ui`/`i18n`）之整合實例注入規劃另建 [TODO-8](./docs/TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md) 追蹤。
+    - 移除 `StreamSpeechState.buf` 雙緩衝、`pipeline-stream.ts` 改用 `@ai-avatar-bot/sdk/speech` 頂層純函式 `drainSentences()` 並徹底移除 `@deprecated SpeechEngine.drainSentences` 實例方法；協調器內部全面統一為 `AvatarBotStore` 與 `GetEnginesFn`。
+    - 修復非串流（`emitAnswer` / 例外）路徑下 `skinEngine.gestureName = 'thinking'` 與靜音／異常 `speechEngine.isProcessing` 未歸位問題。
+    - 將臉部表情與肢體動作徹底拆分為獨立純淨插件：淨化 `DEFAULT_SUPPORTED_EMOTIONS`（7 個純臉部表情）與 `createEmotionToolsPlugin`（`express_emotion` ➔ `setEmotion`）；新增 `DEFAULT_SUPPORTED_GESTURES`（6 個動作）、`DEFAULT_GESTURE_TOOL_NAME`（`'play_gesture'`）、`createGestureToolsPlugin`（`play_gesture` ➔ `await playGesture` 含容錯）及頂層 `enableGestureTools` / `gestureToolsOptions`。
+    - 修復動態切換性別與語系時 Neural TTS 音色未連動切換 Bug：擴充 `localeVoice(locale, gender)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步，並於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色。
+  - **階段五～階段六（待後續 Session 逐步推進 📋）**：檢視剩餘 `TODO-1/4/5/6` 跨引擎收網規格，以及執行全套件跨引擎參數與狀態屬性命名一致性總體檢。
 
 ---
 

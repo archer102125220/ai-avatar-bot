@@ -81,10 +81,10 @@
   * **待收集規格**：在 Orchestrator 與 RootStore 重構時，統一將狀態屬性提升為標準的 `continuousMode` 與 `isMuted`，並隨耦合項 01 移除 `ToolsEngine` 的 `isConvoOn`。
   * **收集進度**：⏳ 待協調層整合時一併收網。
 
-- [ ] **耦合項 07（串流管線 `drainSentences` 純函式化與實例轉發方法移除）**：
-  * **現狀**：`core/orchestrator/pipeline-stream.ts` 內有 5 處（L208, L221, L247, L265, L284）透過 `speechEngine.drainSentences(...)` 調用實例上的包裝方法，且 `test/unit/orchestrator/pipeline.test.ts` 有 5 處 mock（Tier 1 採用方案 A 先行標註 `@deprecated` 保留以避免波及管線）。
-  * **待收集規格**：在協調層與串流管線收網時，將 `pipeline-stream.ts` 改為直接 `import { drainSentences } from '@/core/speech'` 呼叫頂層純函式，更新 `pipeline.test.ts`，並自 `SpeechEngine` 介面與實例徹底移除 `drainSentences`。
-  * **收集進度**：⏳ 待協調層整合時一併收網。
+- [x] **耦合項 07（串流管線 `drainSentences` 純函式化與實例轉發方法移除 — 已完成 ✅）**：
+  * **完成狀態**：已於 [`TODO-7` 階段四 (4.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成——移除 `StreamSpeechState.buf` 雙緩衝、`pipeline-stream.ts` 5 處全面改為直接呼叫頂層純函式 `import { drainSentences } from '@/core/speech'`，並自 `SpeechEngine` 介面與實例徹底移除 `@deprecated drainSentences` 方法，同時更新 `pipeline.test.ts` 與 `speech-index.test.ts` ✅。
+  * **附帶完成（動態性別／語系 Neural TTS 音色同步修復 ✅）**：配合 [`TODO-7` 階段四 (4.7)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步，並於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色。
+  * **收集進度**：✅ 已實作並全數通過單元測試與型別檢查。
 
 - [x] **耦合項 08（UI 與頂層 `AvatarBotOptions` 語音新舊別名全面收斂）**：
   * **現狀**：
@@ -224,12 +224,12 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
 
 當所有引擎盤點完畢、協調層執行最後收網時，逐一驗收確認：
 
-- [ ] `core/speech/` 完全清除 `spokenAudioText`、`spokenDisplayText`、`isProcessing`、`onTapTimer`、`triggerTap()`、實例方法 `drainSentences` 以及過渡期 `@deprecated` 別名（`preloadTapGreeting`、`ttsRate`、`noSpeechRuns`、`onSpeakingEnd`、舊式 `-ed` 回呼；註：`onSpeaking` 已轉正為每句播報事件而保留）。
+- [ ] `core/speech/` 完全清除 `spokenAudioText`、`spokenDisplayText`、`isProcessing`、`onTapTimer`、`triggerTap()` 以及剩餘過渡期 `@deprecated` 別名（`preloadTapGreeting`、`ttsRate`、`noSpeechRuns`、`onSpeakingEnd`、舊式 `-ed` 回呼；註：實例方法 `drainSentences` 已於 TODO-7 階段四移除 ✅，`onSpeaking` 已轉正為每句播報事件而保留）。
 - [ ] `core/tools/` 徹底移除 `onSpokenAudioPlayNow`，改發送中立通知回呼。
 - [ ] `core/i18n/` 完整接管語音模組的所有提示訊息字典與語言顯示標籤。
 - [ ] `core/ui/` 完整接管字幕氣泡 DOM 生命週期與 6 秒定時器，移除 `UiDom.onTapTimer` 死屬性，並於 `events.ts` 改用 `playbackRate` 與 `consecutiveNoSpeechCount`。
 - [ ] `core/orchestrator/interaction.ts` 自主維護點擊防抖，直接呼叫 `preloadAudio()` 與 `speak()`。
-- [ ] `core/orchestrator/pipeline-*.ts` 全面改用 `speechEngine.speak()`、`isMuted` 與頂層純函式 `import { drainSentences } from '@/core/speech'`。
+- [ ] `core/orchestrator/pipeline-*.ts` 全面改用 `speechEngine.speak()` 與 `isMuted` *(註：`pipeline-stream.ts` 改用頂層純函式 `import { drainSentences } from '@/core/speech'` 與移除 `StreamSpeechState.buf` 已於 TODO-7 階段四完成 ✅)*。
 - [x] `core/speech/` 與 `core/orchestrator/`（`AvatarBotOptions`、`engine-factory.ts`）已完成模式 A 三段式語音生命週期（`onSpeakStart` 初次開口 1 次 ➔ `onSpeaking` 每句連續播報 ➔ `onSpeakEnd` 全部結束）與回呼正名（`onMicStateChange`、`onVoiceStatusChange`、`onLocaleChange`）✅。
 - [ ] 單元測試全數通過（`yarn test:unit`）且型別檢查零錯誤（`yarn test:typecheck`）。
 - [ ] `README_ZH.md` 狀態更新為 `✅ TODO 4 (Implemented)`。

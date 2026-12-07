@@ -79,8 +79,8 @@
    - [`core/ui/events.ts#L169`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L169) 的語言切換按鈕改為輪詢 `Object.keys(context.i18nEngine?.messages || {})`（fallback 至 `SUPPORTED_LOCALES`），讓開發者新增的自訂語系也能透過 UI 按鈕切換。
    - [`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts) 的 `initUi()` 在傳入 `i18nEngine` 時，於結尾自動執行一次 `updateUIStrings(container, i18nEngine)`。
    - **評估 `ui.engine.ariaLabel` 鍵名語意對齊**：[`core/ui/dom.ts#L171`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L171) 的 2D/3D 外觀切換按鈕已於 TODO 5 正名為 `skinModeButtonEl`，但其無障礙屬性仍綁定舊鍵名 `data-i18n-aria="ui.engine.ariaLabel"`，收網時可評估正名為 `ui.skinMode.ariaLabel` 以消除 `engine` 歧義。
-3. **`CustomEnginesConfig.i18n` 非同步工廠與 `validateI18nEngine` 接入**：
-   - 將 `customEngines.i18n` 的初始化由同步的 `normalizeOptions` 移至 `initAvatarBot` / `engine-factory.ts` 非同步流程中，支援 `await customEngines.i18n(options)` 並透過 `validateI18nEngine()` 進行介面驗證與降級保護。
+3. ~~**`CustomEnginesConfig.i18n` 非同步工廠與 `validateI18nEngine` 接入**~~ *(已於 [`TODO-7` 階段四 (4.2-3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅)*：
+   - 已於 `core/orchestrator/engine-factory.ts` 拆出 `async setupI18nEngine({ options })`，支援同步／非同步 `customEngines.i18n` 工廠、經 `validateI18nEngine()` 驗證並附異常自動退回 `initI18nEngine` 保護，同時維持 `normalizeOptions(rawOptions, prebuiltI18nEngine?)` 純同步零破壞相容。
 4. **`resolveLocalized` 實例方法與獨立函式調用收斂**：
    - 目前 `core/brain/`、`core/ui/suggestions.ts`、`core/orchestrator/interaction.ts` 皆直接呼叫 4 參數獨立函式 `resolveLocalized(value, locale, fallbackValue, templateContext)`，而在已持有 `i18nEngine` 實例的場景下，可優先調用 3 參數實例方法 `i18nEngine.resolveLocalized(value, fallbackValue, templateContext)`（自動帶入當前 `i18nEngine.locale`）。
 
@@ -129,5 +129,5 @@
 - [ ] `core/ui/events.ts`、`core/speech/`、`core/orchestrator/engine-factory.ts`、`core/brain/compression.ts`、`core/tools/` 內之硬編碼繁中字串全數抽離至 `locales/*.ts`。
 - [ ] `core/orchestrator/subscribers.ts` 消除 `brainEngine.setLocale` / `speechEngine.setLocale` 雙重呼叫與 `onLanguageChanged` 三重觸發。
 - [ ] `core/ui/` 完成 `i18nEngine` 參數名對齊、自訂語系按鈕輪詢與 `initUi` 自動執行 `updateUIStrings`。
-- [ ] `customEngines.i18n` 支援 `async` 工廠函式並接入 `validateI18nEngine` 驗證。
+- [x] `customEngines.i18n` 支援 `async` 工廠函式並接入 `validateI18nEngine` 驗證（已於 [`TODO-7` 階段四 (4.2-3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 透過 `setupI18nEngine` 完成 ✅）。
 - [ ] `README_ZH.md` 與 `README.md` 更新自訂語系擴充範例（`i18nMessages` + `localeLabels`）並將狀態標記為 `✅ TODO 6 (Implemented)`。

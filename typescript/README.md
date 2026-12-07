@@ -584,7 +584,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | System prompt template for companion mode. |
 | `ragTemplate` | `DynamicTextOrResolver` | `undefined` | RAG reference material template. |
 | `customContext` | `Record<string, unknown>` | `undefined` | Custom context object appended to LLM prompt. |
-| `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). |
+| `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). Core factories (`brain`, `speech`, `tools`, `skin`) symmetrically receive `(engineOptions, widget)`. |
 
 ### Speech & Skin Rendering
 
@@ -628,8 +628,10 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `tools` | `ToolDefinition[]` | `[]` | List of typed tools registered for Function Calling. |
-| `enableEmotionTools` | `boolean` | `true` | Whether to enable built-in emotion and gesture tool plugin. |
-| `emotionToolsOptions` | `EmotionToolsPluginOptions` | `undefined` | Strongly typed configuration options for the built-in emotion and gesture tool plugin. |
+| `enableEmotionTools` | `boolean` | `true` | Whether to enable the built-in facial emotion tool plugin (`express_emotion` ➔ `setEmotion`). |
+| `emotionToolsOptions` | `EmotionToolsPluginOptions` | `undefined` | Strongly typed configuration options for the built-in facial emotion tool plugin. |
+| `enableGestureTools` | `boolean` | `true` | Whether to enable the built-in body gesture tool plugin (`play_gesture` ➔ `playGesture`). |
+| `gestureToolsOptions` | `GestureToolsPluginOptions` | `undefined` | Strongly typed configuration options for the built-in body gesture tool plugin. |
 | `confirmationTimeoutMs` | `number` | `60000` | Timeout in ms for user authorization confirmations. |
 
 ### Lifecycle Callbacks
@@ -644,9 +646,9 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | Fired on each incremental answer stream chunk with raw underlying chunk forwarded. |
 | `onStreamEnd` | `(fullText: string) => void` | Fired when brain LLM stream completes. |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[Experimental]** Fired when AI model reasoning/thinking process begins (silent track). |
-| `onReasoningChunk` | `(info: ReasoningChunkInfo, chunkDelta: string, accumulated: string, rawChunk?: unknown) => void` | ⚠️ **[Experimental]** Fired when reasoning stream text updates. |
-| `onReasoningEnd` | `(info: ReasoningEndInfo, fullReasoning: string, durationMs: number) => void` | ⚠️ **[Experimental]** Fired when reasoning process completes before answer begins. |
-| `onLlmOomFallback` | `(info: LlmOomFallbackInfo, primaryModel: string, fallbackModel: string, error: unknown) => void` | Fired when in-browser WebLLM encounters OOM and switches to fallback model. |
+| `onReasoningChunk` | `(info: ReasoningChunkInfo) => void` | ⚠️ **[Experimental]** Fired when reasoning stream text updates (`info.chunkDelta`, `info.accumulatedReasoning`, `info.rawChunk`). |
+| `onReasoningEnd` | `(info: ReasoningEndInfo) => void` | ⚠️ **[Experimental]** Fired when reasoning process completes before answer begins (`info.fullReasoning`, `info.durationMs`). |
+| `onLlmOomFallback` | `(info: LlmOomFallbackInfo) => void` | Fired when in-browser WebLLM encounters OOM and switches to fallback model (`info.failedModel`, `info.fallbackModel`, `info.error`). |
 | `onAutoContinueStart` | `(info: AutoContinueStartInfo) => void` | Fired when auto-continuation starts. |
 | `onAutoContinueWait` | `(info: AutoContinueStartInfo) => void` | Fired when waiting for next continuation chunk. |
 | `onAutoContinueResume` | `(info: AutoContinueResumeInfo) => void` | Fired when continuation chunk arrives. |
@@ -1000,17 +1002,17 @@ const widget = await initAvatarBot({
   onReasoningStart: (info: ReasoningStartInfo) => {
     console.log('AI began thinking...', info.model);
   },
-  onReasoningChunk: (info: ReasoningChunkInfo, delta: string) => {
-    console.log('Thinking delta:', delta);
+  onReasoningChunk: (info: ReasoningChunkInfo) => {
+    console.log('Thinking delta:', info.chunkDelta);
   },
-  onReasoningEnd: (info: ReasoningEndInfo, fullReasoning: string, durationMs: number) => {
-    console.log(`Thinking completed in ${durationMs}ms`);
+  onReasoningEnd: (info: ReasoningEndInfo) => {
+    console.log(`Thinking completed in ${info.durationMs}ms`);
   },
   onStreamChunk: (chunkDelta: string, rawChunk?: unknown) => {
     console.log('Spoken answer chunk:', chunkDelta);
   },
-  onLlmOomFallback: (info: LlmOomFallbackInfo, primary: string, fallback: string, err: unknown) => {
-    console.warn(`OOM fallback triggered: ${primary} -> ${fallback}`);
+  onLlmOomFallback: (info: LlmOomFallbackInfo) => {
+    console.warn(`OOM fallback triggered: ${info.failedModel} -> ${info.fallbackModel}`);
   }
 });
 ```
@@ -1815,9 +1817,9 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Extracted `core/i18n/types.ts` and added `validateI18nEngine()`; created `core/i18n/locales/index.ts` renaming `defaultLocales` to `DEFAULT_I18N_MESSAGES` and re-exporting it from `core/i18n/constants.ts` and top-level `core/constants.ts`.
     - Separated pure `BaseStore` data subscription (`i18nEngine.subscribe('locale')` aligned with the standard 2-argument `(newLocale, prevLocale)` contract) from the dedicated domain event `onLocaleChange(newLocale, labels, prevLocale)`; preserved both `t` and `translate` aliases.
     - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, and widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`.
-  - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, eliminate `onLanguageChanged` triple-firing, and integrate `validateI18nEngine` into async `customEngines.i18n` verification.
+  - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, and eliminate `onLanguageChanged` triple-firing *(async `customEngines.i18n` + `validateI18nEngine` integration completed in TODO-7 Stage 4 ✅)*.
 
-### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–3 Completed ✅ / Stages 4–6 Active 📋)
+### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–4 Completed ✅ / Stages 5–6 Active 📋)
 - **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md).
 - **Background**: Following the completion of individual sub-engine audits, a comprehensive 6-stage checklist was established to audit and converge the orchestrator and shared foundation layers ahead of `v1.0.0`.
 - **Delivered Milestones & Next Steps**:
@@ -1835,7 +1837,14 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Fixed missing `options.onError` binding and moved `onReady`, `onMinimalTrigger`, and `onError` binding into `createAvatarWidget()` so errors and mount events during sub-engine / `customEngines.*` initialization are reliably captured; tightened `AiAvatarWidget.onMinimalTrigger` to receive `widget: AiAvatarWidget`.
     - Eliminated double writes across 9 brain config setters in `widget.ts` in favor of `rootStore`-driven unidirectional sync with equality guards in `subscribers.ts` and drift-recovery guards for `customEngines.brain`; added `rootStore` subscriptions for `enableModelDrop` and `enableSkinModeToggle` (with Headless UI DOM guards); stopped mutating `widget.options` inside suggestion setters.
     - Promoted `isMinimal` into `rootStore` (`AvatarBotStoreState`) and established an equality-guarded bidirectional bridge (`rootStore ⇄ uiDom.isMinimal`) in `subscribers.ts` for seamless Headless / `customEngines.ui` sync while preserving `isIframe` and initial callback behavior.
-  - **Stages 4–6 (Scheduled for Subsequent Sessions 📋)**: Orchestrator pipeline/factory and `emotion-tools.ts` 3D gesture routing fixes, `TODO-1/4/5/6` cross-engine specification sync, and a package-wide cross-engine parameter & property naming consistency audit.
+  - **Stage 4: Orchestrator Pipelines, Factories, Built-in Plugins & Voice Gender Sync (Completed ✅)**:
+    - Typed `setupBrainEngine`'s `brainOptions` strictly as `BrainEngineOptions`, fixed `onLlmOomFallback` single-object `LlmOomFallbackInfo` forwarding (fixing nested `failedModel` wrapping), cleaned up 13 redundant destructuring self-defaults and hidden `options.brain?.compression`, and removed extra positional arguments from `onReasoningChunk` and `onReasoningEnd` (synced `example/demo.ts`).
+    - Unified all 6 engine factories in `engine-factory.ts`: symmetrically passed `(engineOptions, widget)` to `brain`, `speech`, `tools`, and `skin` factories (completing full `SkinEngineOptions` for `customEngines.skin`), made `setupToolsEngine` async (`await customEngines.tools`), extracted `async setupI18nEngine` (with `validateI18nEngine` fallback while keeping `normalizeOptions` synchronous), and added `async setupUiEngine` with `try/catch` and Headless-safe fallback (remaining `tts`/`stt`/`ui`/`i18n` widget injection tracked in [TODO-8](./docs/TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md)).
+    - Removed legacy `StreamSpeechState.buf`, migrated `pipeline-stream.ts` to the standalone pure function `drainSentences()` from `@ai-avatar-bot/sdk/speech`, removed the `@deprecated SpeechEngine.drainSentences` instance method, and unified internal orchestrator types on `AvatarBotStore` and `GetEnginesFn`.
+    - Fixed non-streaming (`emitAnswer` / error) `skinEngine.gestureName = 'thinking'` and muted/error `speechEngine.isProcessing` reset across `onSpokenAudioPlayNow` and `pipeline-user.ts`.
+    - Decoupled facial expressions and body gestures into dedicated built-in plugins: purified `DEFAULT_SUPPORTED_EMOTIONS` (7 facial emotions) & `createEmotionToolsPlugin` (`express_emotion` ➔ `setEmotion`), added `DEFAULT_SUPPORTED_GESTURES` (6 gestures), `DEFAULT_GESTURE_TOOL_NAME` (`'play_gesture'`), `createGestureToolsPlugin` (`play_gesture` ➔ `await playGesture` with error recovery), and top-level `enableGestureTools` / `gestureToolsOptions`.
+    - Fixed dynamic gender and locale Neural TTS voice switching: extended `localeVoice(locale, gender)` for male/female voices across all 4 locales, updated `tts.setGender` & `tts.setLocale`, synced `speechEngine.neuralVoice` with `ttsEngine`, and derived initial `safeNeuralVoice` in `normalizeOptions` from `speechGender || gender` and initial `locale`.
+  - **Stages 5–6 (Scheduled for Subsequent Sessions 📋)**: Remaining `TODO-1/4/5/6` cross-engine specification sync review, and a package-wide cross-engine parameter & property naming consistency audit.
 
 ---
 

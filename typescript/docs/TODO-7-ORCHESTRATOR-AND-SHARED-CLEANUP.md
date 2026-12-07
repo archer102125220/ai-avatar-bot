@@ -25,9 +25,9 @@
 | **階段一** | **共用常數與型別層** | `core/types.ts`、`core/constants.ts`、`core/index.ts`（含 `enableSkinModeToggle` 連動） | ✅ 已拍板 | ✅ 已完成 | L34 – L55 |
 | **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`options.ts`、`index.ts`、`widget.ts`、`subscribers.ts`、`interaction.ts`、`engine-factory.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L58 – L77 |
 | **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts`、`options.ts`、`types.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L80 – L100 |
-| **階段四** | **協調器內部管線、工廠與內建插件** | `engine-factory.ts`、`pipeline-*.ts`、`interaction.ts`、`emotion-tools.ts` | 💬 待下個 Session 討論 | ⏳ 待處理 | L103 – L125 |
-| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | 💬 待下個 Session 討論 | ⏳ 待處理 | L128 – L139 |
-| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L142 – L157 |
+| **階段四** | **協調器內部管線、工廠、內建插件與語音性別同步** | `engine-factory.ts`、`pipeline-*.ts`、`options.ts`、`index.ts`、`subscribers.ts`、`interaction.ts`、`widget.ts`、`core/plugins/*`、`core/speech/*` | ✅ 已拍板 | ✅ 已完成 | L103 – L132 |
+| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | ✅ 已同步 | ✅ 已完成 | L135 – L144 |
+| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L147 – L162 |
 
 ---
 
@@ -100,42 +100,47 @@
 
 ---
 
-## ⚙️ 階段四：協調器內部管線、工廠與內建插件 Bug 修復（💬 待下個 Session 討論）
+## ⚙️ 階段四：協調器內部管線、工廠、內建插件與語音性別同步（✅ 已完成）
 
-- [ ] **4.1 `onLlmOomFallback` 傳參結構錯位與 `onReasoningChunk/End` 多餘位置參數修正（含 `brainOptions` 強型別化）**
-  - **位置**：[orchestrator/engine-factory.ts#L132-L156](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L132-L156)、[orchestrator/pipeline-stream.ts#L154-L193](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L154-L193)
-  - **問題**：
-    1. `setupBrainEngine` 的 `brainOptions` 標註為 `Record<string, unknown>` 而非 `BrainEngineOptions`；大腦引擎已改傳單一物件 `info: LlmOomFallbackInfo`，但 L138 仍用舊版 `(primaryModel, fallbackModel, error)` 接收並二次包裝為 `{ failedModel: primaryModel, ... }`，導致 `failedModel` 變成整包物件。
-    2. `pipeline-stream.ts` 的 `onReasoningChunk` 與 `onReasoningEnd` 在 `safeInfo` 物件後多傳了拆開的位置參數。
-- [ ] **4.2 `CustomEnginesConfig`（`skin`、`tools`、`i18n`、`ui`）自訂引擎工廠傳參、非同步 `await` 與驗證統一**
-  - **位置**：[orchestrator/engine-factory.ts#L992](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L992)（及 L1244, L1330–L1341）、[orchestrator/options.ts#L134-L158](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L134-L158)、[orchestrator/index.ts#L59-L68](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L59-L68)
-  - **問題**：
-    1. `customEngines.skin` 型別宣告接收 `SkinEngineOptions`，但 `setupSkinEngine` 僅傳入 `{ stageEl, aiAvatarWidget, speechEngine }`。
-    2. `CustomEnginesConfig.tools` 型別支援 `Promise<ToolsEngine>`，但 `setupToolsEngine` 為同步函式未 `await`。
-    3. `customEngines.i18n` 在同步的 `normalizeOptions` 執行，未支援 `await` 與 `validateI18nEngine()`（關聯 `TODO-6`）。
-- [ ] **4.3 `setupBrainEngine` 13 處解構自我預設冗餘與隱藏 `options.brain?.compression` 清理**
-  - **位置**：[orchestrator/engine-factory.ts#L74-L98](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L74-L98)、[orchestrator/engine-factory.ts#L353-L360](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L353-L360)
-- [ ] **4.4 `StreamSpeechState` 雙緩衝欄位（`sentenceBuffer` vs `buf`）與內部 `AvatarBotStore` / `GetEnginesFn` 型別收斂**
-  - **位置**：[orchestrator/index.ts#L83](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L83)、[orchestrator/pipeline-stream.ts#L16-L19](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L16-L19)（及 L208–L224）、[orchestrator/subscribers.ts#L17](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L17)、[orchestrator/interaction.ts#L17](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L17)、[orchestrator/pipeline-user.ts#L12](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L12)
-- [ ] **4.5 非串流模式（知識庫檢索 `emitAnswer`）下 `skinEngine.gestureName = 'thinking'` 未重置問題**
-  - **位置**：[orchestrator/pipeline-user.ts#L160-L176](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L160-L176)
-- [ ] **4.6 內建情緒插件 `core/plugins/emotion-tools.ts` 型別與 3D 肢體動作（`playGesture` vs `setEmotion`）分流修復**
-  - **位置**：[core/plugins/emotion-tools.ts#L24-L26](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/emotion-tools.ts#L24-L26)、[core/plugins/emotion-tools.ts#L125-L133](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/emotion-tools.ts#L125-L133)
-  - **問題**：`routingMode` / `resultMode` 應使用 `ToolRoutingMode` / `ToolResultMode`；執行時 `if (setEmotion) ... else if (gesture)` 永遠只進 `setEmotion`（且 `SkinEngine` 的動作方法名為 `playGesture` 而非 `gesture`），導致 3D 模式下 `'bow'`、`'goodbye'` 等肢體動作無法播放。
+- [x] **4.1 `onLlmOomFallback` 傳參結構錯位與 `onReasoningChunk/End` 多餘位置參數修正（含 `brainOptions` 強型別化）**
+  - **位置**：[orchestrator/engine-factory.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts)、[core/brain/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts)、[orchestrator/pipeline-stream.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts)、[example/demo.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/example/demo.ts)
+  - **已拍板決策**：將 `setupBrainEngine` 內 `brainOptions` 改為強型別 `BrainEngineOptions`（同步對齊 `BrainEngineOptions` 聯集型別）；`onLlmOomFallback` 改為直接透傳單一物件 `info: LlmOomFallbackInfo`；`pipeline-stream.ts` 的 `onReasoningChunk` 與 `onReasoningEnd` 移除多餘位置參數僅傳 `safeInfo`（同步修正 `example/demo.ts` 與 `README*.md`）。
+- [x] **4.2 `CustomEnginesConfig`（`skin`、`tools`、`i18n`、`ui`）自訂引擎工廠傳參、非同步 `await` 與驗證統一**
+  - **位置**：[orchestrator/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts)、[orchestrator/engine-factory.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts)、[orchestrator/options.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts)、[orchestrator/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts)
+  - **已拍板決策**：
+    1. 四大核心引擎（`brain`、`speech`、`tools`、`skin`）工廠統一為對稱雙參數 `(engineOptions, widget)`，補齊 `setupSkinEngine` 完整 `SkinEngineOptions`（其餘 4 個插槽 `tts`/`stt`/`ui`/`i18n` 之整合實例評估另立 [`TODO-8`](./TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md) 追蹤）。
+    2. `setupToolsEngine` 改為 `async function` 並於 `initAvatarBot` `await`。
+    3. 採方案 A 新增 `async setupI18nEngine`（接入 `validateI18nEngine()` 與異常降級保護），`normalizeOptions(rawOptions, prebuiltI18nEngine?)` 維持純同步零破壞相容。
+    4. 新增 `async setupUiEngine`（包裹 `try/catch` 與非空物件最小檢查，兼顧 Headless UI 彈性與降級保護）。
+- [x] **4.3 `setupBrainEngine` 13 處解構自我預設冗餘與隱藏 `options.brain?.compression` 清理**
+  - **位置**：[orchestrator/engine-factory.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts)
+  - **已拍板決策**：清除 13 處自我預設冗餘、簡化 `companionFallback = []`，並移除不存在的 `options.brain?.compression` 隱藏讀取。
+- [x] **4.4 `StreamSpeechState` 雙緩衝清理、純函式 `drainSentences` 切換與內部 `AvatarBotStore` / `GetEnginesFn` 型別收斂**
+  - **位置**：[orchestrator/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts)、[orchestrator/pipeline-stream.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts)、[core/speech/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/types.ts)、[core/speech/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts)、[orchestrator/subscribers.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts)、[orchestrator/interaction.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts)、[orchestrator/pipeline-user.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts)、[orchestrator/widget.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts)
+  - **已拍板決策**：`StreamSpeechState` 移除 `buf` 僅留 `{ sentenceBuffer: string }`；`pipeline-stream.ts` 全面改呼叫頂層純函式 `drainSentences()` 並徹底移除 `@deprecated SpeechEngine.drainSentences` 實例方法；協調器內部統一為 `AvatarBotStore` 與 `GetEnginesFn`。
+- [x] **4.5 非串流模式（知識庫檢索 `emitAnswer` / 例外）下 `skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 狀態歸位**
+  - **位置**：[orchestrator/engine-factory.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts)、[orchestrator/pipeline-user.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts)
+  - **已拍板決策**：於 `onSpokenAudioPlayNow` 即時重置 `thinking` 手勢並在靜音時補呼叫 `onUtteranceEnd()`；於 `pipeline-user.ts` 監看 `answerQuestion`（同步／Promise）完成時保底歸位 `thinking`，拋錯時歸位 `isProcessing`（不切斷串流排隊播放中之 TTS）。
+- [x] **4.6 內建表情與肢體動作插件職責徹底拆分（方案 1：`emotion-tools.ts` + `gesture-tools.ts`）**
+  - **位置**：[core/constants.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts)、[core/plugins/emotion-tools.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/emotion-tools.ts)、[core/plugins/gesture-tools.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/gesture-tools.ts)、[core/plugins/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/plugins/index.ts)、[orchestrator/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts)、[orchestrator/engine-factory.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts)
+  - **已拍板決策**：淨化 `DEFAULT_SUPPORTED_EMOTIONS`（7 個純臉部表情）與 `emotion-tools.ts`（純呼叫 `setEmotion`，`routingMode`/`resultMode` 強型別化）；新增 `DEFAULT_SUPPORTED_GESTURES`（6 個動作）、`DEFAULT_GESTURE_TOOL_NAME`（`'play_gesture'`）、`createGestureToolsPlugin`（呼叫 `await playGesture` 含容錯）與頂層 `enableGestureTools` / `gestureToolsOptions`。
+- [x] **4.7 修復動態切換性別／語系時 Neural TTS 音色未連動切換 Bug**
+  - **位置**：[core/speech/tts.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/tts.ts)、[core/speech/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts)、[orchestrator/options.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts)
+  - **已拍板決策**：擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色；修復 `tts.setGender` 同步更新 `neuralVoice` 與 `tts.setLocale` 保留當前性別；於 `SpeechEngine` 帶相等性守衛同步 `neuralVoice`；於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始 `safeNeuralVoice`。
 
 ---
 
-## 📄 階段五：跨引擎規格書（`TODO-1`、`TODO-4`、`TODO-5`、`TODO-6`）同步更新（💬 待下個 Session 討論）
+## 📄 階段五：跨引擎規格書（`TODO-1`、`TODO-4`、`TODO-5`、`TODO-6`）同步更新（✅ 已完成）
 
-- [ ] **5.1 同步更新 4 份 TODO 文件的跨引擎收網清單**
-  - **待同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
-    - `pipeline-user.ts` 在非串流（知識庫檢索 `emitAnswer`）路徑下，`skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 的狀態歸位。
-    - `core/plugins/emotion-tools.ts` 臉部表情（`setEmotion`）與肢體動作（`playGesture`）分流（對齊 `TODO-1` 耦合點 03）。
-    - ~~`widget.isMinimal` 與 `uiDom.isMinimal`（`UiEngineStore`）同步~~*(已於階段三 (3.3) 完成雙向安全橋接並同步回寫 `TODO-5` ✅；階段三 (3.1) 移除 `BrainEngine` 8 個大寫常數 Getter 亦已同步回寫 `TODO-1` ✅；階段一之 `enableSkinModeToggle` 與常數型別 SSOT 亦已同步至 `TODO-1`/`4`/`5`/`6` ✅)*。
-  - **待同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
-    - `StreamSpeechState` 移除舊縮寫 `buf`（統一用 `sentenceBuffer` 搭配頂層純函式 `drainSentences`）。*(註：頂層 `AvatarBotOptions` 語音與語系回呼正名已於階段二完成並同步回寫 `TODO-4` ✅)*。
-  - **待同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
-    - `customEngines.i18n` 接入 `validateI18nEngine()`。*(註：頂層 `AvatarBotOptions` 補齊 `localeLabels` 轉發與 `onLocaleChange` 正名已於階段二完成並同步回寫 `TODO-6` ✅)*。
+- [x] **5.1 同步更新 4 份 TODO 文件的跨引擎收網清單（已隨階段一～四全數同步完成 ✅）**
+  - **已同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
+    - `pipeline-user.ts` 與 `onSpokenAudioPlayNow` 在非串流／例外路徑下之 `skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 歸位（階段四 4.5 ✅）。
+    - `core/plugins/emotion-tools.ts` 與 `core/plugins/gesture-tools.ts` 表情／動作職責徹底拆分（階段四 4.6 ✅，對齊 `TODO-1` 耦合點 03）。
+    - `setupUiEngine` 容錯與 Headless UI 防呆（階段四 4.2-4 ✅）；`widget.isMinimal ⇄ uiDom.isMinimal` 雙向安全橋接（階段三 3.3 ✅）；`BrainEngine` 8 個大寫常數 Getter 移除（階段三 3.1 ✅）；`enableSkinModeToggle` 與常數型別 SSOT（階段一 ✅）。
+  - **已同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
+    - `StreamSpeechState` 移除 `buf`、`pipeline-stream.ts` 切換頂層純函式 `drainSentences` 與徹底移除 `@deprecated SpeechEngine.drainSentences` 實例方法（階段四 4.4 ✅，耦合項 07 結案）；動態切換性別／語系 Neural TTS 音色同步修復（階段四 4.7 ✅）；頂層語音與語系回呼正名（階段二 ✅）。
+  - **已同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
+    - `setupI18nEngine` 非同步工廠與 `validateI18nEngine()` 接入（階段四 4.2-3 ✅）；頂層 `localeLabels` 轉發與 `onLocaleChange` 正名（階段二 ✅）。
 
 ---
 
