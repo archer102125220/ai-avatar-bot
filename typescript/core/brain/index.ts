@@ -323,6 +323,7 @@ export async function initBrainEngine(
       : DEFAULT_ISOLATE_MODE_HISTORY;
   let _avatarMode: AvatarMode = (setting.avatarMode ||
     DEFAULT_AVATAR_MODE) as AvatarMode;
+  let _sharedPreIsolationChatLog: ChatLogItem[] = [];
   const _modeChatLogs: Record<string, ChatLogItem[]> = {};
 
   const brainEngine: BrainEngine = {
@@ -341,8 +342,8 @@ export async function initBrainEngine(
         if (typeof oldMode === 'string' && oldMode !== '') {
           _modeChatLogs[oldMode] = brainEngine.chatLog;
         }
-        if (!Array.isArray(_modeChatLogs[newMode])) {
-          _modeChatLogs[newMode] = brainEngine.chatLog.map((item) => ({
+        if (Array.isArray(_modeChatLogs[newMode]) === false) {
+          _modeChatLogs[newMode] = _sharedPreIsolationChatLog.map((item) => ({
             ...item
           }));
         }
@@ -615,7 +616,16 @@ export async function initBrainEngine(
       return _isolateModeHistory;
     },
     set isolateModeHistory(val: boolean) {
+      const prevIsolated = _isolateModeHistory;
       _isolateModeHistory = Boolean(val);
+      if (prevIsolated === false && _isolateModeHistory === true) {
+        _sharedPreIsolationChatLog = Array.isArray(brainEngine.chatLog)
+          ? brainEngine.chatLog.map((item) => ({ ...item }))
+          : [];
+        if (typeof _avatarMode === 'string' && _avatarMode !== '') {
+          _modeChatLogs[_avatarMode] = brainEngine.chatLog;
+        }
+      }
       if (memory !== null && typeof memory === 'object') {
         memory.isolateModeHistory = _isolateModeHistory;
       }

@@ -34,6 +34,8 @@ export function setupStoreSubscribers({
   getEngines,
   updateModelDropListeners
 }: SetupStoreSubscribersParams): void {
+  let voiceBeforeModeOverride: string | null = null;
+
   rootStore.subscribe('avatarMode', (newAvatarMode) => {
     const { brainEngine, speechEngine } = getEngines();
     const uiDom = getUiDom();
@@ -45,18 +47,30 @@ export function setupStoreSubscribers({
     ) {
       brainEngine.avatarMode = newAvatarMode;
 
-      // 1. 模式專屬語音角色 (voice) 連動切換
-      if (typeof brainEngine.modes === 'object' && brainEngine.modes !== null) {
-        const modeConfig = brainEngine.modes[newAvatarMode];
-        if (
-          typeof modeConfig === 'object' &&
-          modeConfig !== null &&
-          typeof modeConfig.voice === 'string' &&
-          modeConfig.voice.trim() !== ''
-        ) {
-          if (typeof speechEngine === 'object' && speechEngine !== null) {
-            speechEngine.neuralVoice = modeConfig.voice.trim();
+      // 1. 模式專屬語音角色 (voice) 連動切換與切回還原
+      const modeConfig =
+        typeof brainEngine.modes === 'object' && brainEngine.modes !== null
+          ? brainEngine.modes[newAvatarMode]
+          : null;
+      const modeVoice =
+        typeof modeConfig === 'object' &&
+        modeConfig !== null &&
+        typeof modeConfig.voice === 'string'
+          ? modeConfig.voice.trim()
+          : '';
+
+      if (typeof speechEngine === 'object' && speechEngine !== null) {
+        if (modeVoice !== '') {
+          if (
+            voiceBeforeModeOverride === null &&
+            typeof speechEngine.neuralVoice === 'string'
+          ) {
+            voiceBeforeModeOverride = speechEngine.neuralVoice;
           }
+          speechEngine.neuralVoice = modeVoice;
+        } else if (voiceBeforeModeOverride !== null) {
+          speechEngine.neuralVoice = voiceBeforeModeOverride;
+          voiceBeforeModeOverride = null;
         }
       }
     }
@@ -204,6 +218,7 @@ export function setupStoreSubscribers({
       state.speechGender === null &&
       typeof speechEngine?.setGender === 'function'
     ) {
+      voiceBeforeModeOverride = null;
       speechEngine.setGender(newGender);
     }
     if (
@@ -238,6 +253,7 @@ export function setupStoreSubscribers({
           ? state.gender
           : '';
     if (typeof speechEngine?.setGender === 'function') {
+      voiceBeforeModeOverride = null;
       speechEngine.setGender(resolvedGender);
     }
   });
@@ -265,6 +281,7 @@ export function setupStoreSubscribers({
       brainEngine.setLocale(newLocale);
     }
     if (typeof speechEngine?.setLocale === 'function') {
+      voiceBeforeModeOverride = null;
       speechEngine.setLocale(newLocale);
     }
   });

@@ -23,6 +23,7 @@ import type {
   ChatRole,
   AutoContinueMode,
   Gender,
+  LocalizableOrResolver,
   DynamicTextOrResolver,
   AutoContinuePromptResolver
 } from '@/core/types';
@@ -678,6 +679,10 @@ export interface CustomModeConfig {
    * 模式專屬語音角色識別碼（可選，切換此模式時自動套用該音色）。
    */
   voice?: string;
+  /** Mode-specific suggested questions list, locale map, or dynamic resolver. */
+  suggestedQuestions?: LocalizableOrResolver<string[]>;
+  /** Mode-specific suggested questions title string, locale map, or dynamic resolver. */
+  suggestedTitle?: LocalizableOrResolver<string>;
   [key: string]: unknown;
 }
 

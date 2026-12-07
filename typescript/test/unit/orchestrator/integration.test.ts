@@ -259,6 +259,9 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
   beforeEach(() => {
     originalFetch = global.fetch;
     originalAudioContext = window.AudioContext;
+    if (typeof window.localStorage?.clear === 'function') {
+      window.localStorage.clear();
+    }
     container = document.createElement('div');
     document.body.appendChild(container);
   });
@@ -266,6 +269,9 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
   afterEach(() => {
     global.fetch = originalFetch;
     window.AudioContext = originalAudioContext;
+    if (typeof window.localStorage?.clear === 'function') {
+      window.localStorage.clear();
+    }
     if (container.parentNode !== null) {
       container.parentNode.removeChild(container);
     }
@@ -661,5 +667,133 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
         secondContainer.parentNode.removeChild(secondContainer);
       }
     }
+  });
+
+  it('Chain 4: dynamically switching widget.avatarMode isolates mode history, switches & restores mode voice in TTS fetch, and re-renders uiDom.suggestionsEl', async () => {
+    const { AudioContextClass } = createMockAudioContextClass(5);
+    window.AudioContext = AudioContextClass;
+
+    const ttsFetchUrls: string[] = [];
+    const fakeAudioBytes = new Uint8Array(1024).buffer;
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/tts') === true) {
+        ttsFetchUrls.push(url);
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          arrayBuffer: async () => fakeAudioBytes
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({})
+      } as unknown as Response;
+    });
+
+    const widget = await initAvatarBot({
+      container,
+      locale: 'zh-TW',
+      gender: 'female',
+      ttsEndpoint: 'https://tts.example.com/api/tts',
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: false,
+      isolateModeHistory: true,
+      memoryKey: 'integration_chain4_mode_isolation',
+      avatarMode: 'assistant',
+      assistantSuggestedQuestions: ['怎麼安裝？'],
+      knowledge: [{ q: '怎麼安裝', a: '使用 yarn 安裝。' }],
+      modes: {
+        mentor: {
+          name: '導師',
+          voice: 'zh-TW-YunJheNeural',
+          suggestedQuestions: ['架構怎麼拆？'],
+          knowledge: [{ q: '架構怎麼拆', a: '依模組分層拆分。' }]
+        }
+      },
+      customEngines: {
+        skin: (skinOptions) =>
+          createSpySkinEngine(skinOptions.stageEl, skinOptions.gender)
+      }
+    });
+
+    expect(widget).toBeDefined();
+    expect(widget?.avatarMode).toBe('assistant');
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
+    expect(widget?.uiDom?.suggestionsEl?.textContent ?? '').toContain(
+      '怎麼安裝？'
+    );
+    expect(widget?.uiDom?.suggestionsEl?.textContent ?? '').not.toContain(
+      '架構怎麼拆？'
+    );
+
+    // 1. Converse in 'assistant' mode
+    widget?.handleUser('怎麼安裝？');
+    await waitForCondition(
+      () =>
+        Array.isArray(widget?.brainEngine?.chatLog) === true &&
+        widget.brainEngine.chatLog.length === 2 &&
+        ttsFetchUrls.length === 1 &&
+        widget?.speechEngine?.isProcessing === false
+    );
+    expect(ttsFetchUrls[0]).toContain('voice=zh-TW-HsiaoChenNeural');
+    expect(widget?.brainEngine?.chatLog.map((item) => item.text)).toEqual([
+      '怎麼安裝？',
+      '使用 yarn 安裝。'
+    ]);
+
+    // 2. Switch to 'mentor' mode -> clean isolated history, mode voice, and re-rendered suggestions
+    widget!.avatarMode = 'mentor';
+
+    expect(widget?.avatarMode).toBe('mentor');
+    expect(widget?.brainEngine?.chatLog).toHaveLength(0);
+    expect(widget?.brainEngine?.memory?.getHistory('mentor')).toHaveLength(0);
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-YunJheNeural');
+    expect(widget?.uiDom?.suggestionsEl?.textContent ?? '').toContain(
+      '架構怎麼拆？'
+    );
+    expect(widget?.uiDom?.suggestionsEl?.textContent ?? '').not.toContain(
+      '怎麼安裝？'
+    );
+
+    // Converse in 'mentor' mode -> TTS fetch uses mentor's voice & history stays isolated
+    widget?.handleUser('架構怎麼拆？');
+    await waitForCondition(
+      () =>
+        Array.isArray(widget?.brainEngine?.chatLog) === true &&
+        widget.brainEngine.chatLog.length === 2 &&
+        ttsFetchUrls.length === 2 &&
+        widget?.speechEngine?.isProcessing === false
+    );
+    expect(ttsFetchUrls[1]).toContain('voice=zh-TW-YunJheNeural');
+    expect(widget?.brainEngine?.chatLog.map((item) => item.text)).toEqual([
+      '架構怎麼拆？',
+      '依模組分層拆分。'
+    ]);
+
+    // 3. Switch back to 'assistant' -> original history intact, default voice & suggestions restored
+    widget!.avatarMode = 'assistant';
+
+    expect(widget?.avatarMode).toBe('assistant');
+    expect(widget?.brainEngine?.chatLog.map((item) => item.text)).toEqual([
+      '怎麼安裝？',
+      '使用 yarn 安裝。'
+    ]);
+    expect(widget?.speechEngine?.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
+    expect(widget?.uiDom?.suggestionsEl?.textContent ?? '').toContain(
+      '怎麼安裝？'
+    );
+    expect(widget?.uiDom?.suggestionsEl?.textContent ?? '').not.toContain(
+      '架構怎麼拆？'
+    );
+
+    widget?.speechEngine?.speak('切回預設女聲');
+    await waitForCondition(() => ttsFetchUrls.length === 3);
+    expect(ttsFetchUrls[2]).toContain('voice=zh-TW-HsiaoChenNeural');
   });
 });

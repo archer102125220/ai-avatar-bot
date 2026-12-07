@@ -30,6 +30,25 @@ export function renderSuggestions(context: UiContext | null = null): void {
 
   const templateContext = { locale, avatarMode: context?.avatarMode };
 
+  const activeMode =
+    typeof context?.avatarMode === 'string' && context.avatarMode !== ''
+      ? context.avatarMode
+      : '';
+  const modesSource =
+    typeof context?.modes === 'object' && context.modes !== null
+      ? context.modes
+      : typeof context?.brainEngine?.modes === 'object' &&
+          context.brainEngine.modes !== null
+        ? context.brainEngine.modes
+        : null;
+  const currentModeConfig =
+    activeMode !== '' &&
+    modesSource !== null &&
+    typeof modesSource[activeMode] === 'object' &&
+    modesSource[activeMode] !== null
+      ? modesSource[activeMode]
+      : null;
+
   const fallbackAssistantSuggestions = [
     '這是什麼？',
     '怎麼安裝到專案？',
@@ -67,6 +86,11 @@ export function renderSuggestions(context: UiContext | null = null): void {
       ? i18n.t('suggestions.title.companion')
       : '💬 可以跟我聊：';
 
+  const modeSuggestionsFallback =
+    context?.avatarMode === AVATAR_MODE_MAP.companion
+      ? defaultCompanionSuggestions
+      : defaultAssistantSuggestions;
+
   let resolvedSuggestions: unknown[] | string[] = [];
   if (
     Array.isArray(context?.suggestedQuestions) === true &&
@@ -88,6 +112,18 @@ export function renderSuggestions(context: UiContext | null = null): void {
       context.suggestedQuestions,
       locale,
       defaultAssistantSuggestions,
+      templateContext
+    );
+  } else if (
+    typeof currentModeConfig?.suggestedQuestions !== 'undefined' &&
+    currentModeConfig.suggestedQuestions !== null &&
+    (Array.isArray(currentModeConfig.suggestedQuestions) === false ||
+      currentModeConfig.suggestedQuestions.length > 0)
+  ) {
+    resolvedSuggestions = resolveLocalized<string[]>(
+      currentModeConfig.suggestedQuestions,
+      locale,
+      modeSuggestionsFallback,
       templateContext
     );
   } else if (context?.avatarMode === AVATAR_MODE_MAP.companion) {
@@ -115,6 +151,18 @@ export function renderSuggestions(context: UiContext | null = null): void {
       context.suggestedTitle,
       locale,
       defaultAssistantTitle,
+      templateContext
+    );
+  } else if (
+    typeof currentModeConfig?.suggestedTitle !== 'undefined' &&
+    currentModeConfig.suggestedTitle !== null
+  ) {
+    titleText = resolveLocalized(
+      currentModeConfig.suggestedTitle,
+      locale,
+      context?.avatarMode === AVATAR_MODE_MAP.companion
+        ? defaultCompanionTitle
+        : defaultAssistantTitle,
       templateContext
     );
   } else if (context?.avatarMode === AVATAR_MODE_MAP.companion) {

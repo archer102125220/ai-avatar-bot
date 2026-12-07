@@ -6,7 +6,7 @@ import type {
   AvatarMode,
   SubscribableStore
 } from '@/core/types';
-import type { BrainEngine } from '@/core/brain';
+import type { BrainEngine, CustomModeConfig } from '@/core/brain';
 import type { SkinEngine } from '@/core/skin';
 
 /**
@@ -209,6 +209,8 @@ export interface UiContext {
   assistantSuggestedTitle?: LocalizableOrResolver<string>;
   /** Current avatar personality mode ('companion' | 'assistant'). */
   avatarMode?: AvatarMode;
+  /** Optional custom persona mode configurations (falls back to `brainEngine.modes`). */
+  modes?: Record<string, CustomModeConfig>;
   /** Whether the widget is currently minimized. */
   isMinimal?: boolean;
   /** Whether widget is running inside an iframe embedding container. */
