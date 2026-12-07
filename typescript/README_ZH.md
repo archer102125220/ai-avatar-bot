@@ -570,7 +570,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `knowledgeLimit` | `number` | `3` | RAG 候選條目注入上限（別名 `ragTopK`；設為 `0` 關閉檢索進行純自由聊天）。 |
 | `knowledgeFilter` | `boolean \| ((entry: KnowledgeEntry, question: string) => boolean)` | `true` | 前端相似度過濾開關或自訂過濾函數；設為 `false` 啟用雲端大模型全權推論 bypass 模式。 |
 | `onSummarizingChange` | `(isSummarizing: boolean) => void` | `undefined` | 記憶背景滾動摘要開始或結束時觸發之事件回呼。 |
-| `modes` | `Record<string, CustomModeConfig>` | `{}` | 聲明式自訂模式註冊表，支援 `name`（顯示名稱與專屬標籤）、`voice`（模式專屬 TTS 音色）、`persona`（`PersonaProfile` 聲明式人設）、`systemPrompt`、`promptTemplate` 與獨立之 `knowledge`/`knowledgeUrl`。 |
+| `modes` | `Record<string, CustomModeConfig>` | `{}` | 聲明式自訂模式註冊表，支援 `name`（顯示名稱與專屬標籤）、`voice`（模式專屬 TTS 音色，切回無專屬音色模式時自動還原）、`suggestedQuestions` / `suggestedTitle`（模式專屬推薦問題與標題）、`persona`（`PersonaProfile` 聲明式人設）、`systemPrompt`、`promptTemplate` 與獨立之 `knowledge`/`knowledgeUrl`。 |
 
 ### 記憶管理與上下文壓縮
 
@@ -1119,9 +1119,9 @@ if (memory) {
 #### 跨模式記憶歷史隔離 (`isolateModeHistory`)
 
 預設情況下（`isolateModeHistory: false`），所有模式共用單一對話歷程。當開啟 `isolateModeHistory: true` 時：
-- **首次存取平滑繼承**：當首次存取/切換某模式時，`ensureModeBucket` 自動複製全域當前歷史與滾動摘要作為起始基底，避免模式切換時對話產生斷層感。
+- **無跨模式洩漏之平滑繼承**：初始化即開啟 `isolateModeHistory: true` 時，每個初次切入的新模式皆從乾淨的空歷史與空 `chatLog` 起始，不會將前一個獨立模式的對話帶入新模式；若於執行期由 `false` 動態切換為 `true`，僅繼承隔離前的全域共享歷史快照作為基底。
 - **模式專屬獨立分流與滾動摘要**：後續對話與背景滾動摘要皆存入獨立 Bucket（`ModeMemoryBucket`，版本號 `1` 即 `CURRENT_MODE_MEMORY_VERSION`）。
-- **動態刷新歷史面板**：切換 `widget.avatarMode` 時，歷史抽屜面板會即時重新渲染（`renderHistory`）該模式專屬對話。
+- **動態刷新歷史面板**：切換 `widget.avatarMode` 時，立即切換 `brainEngine.chatLog` 至該模式專屬紀錄桶並重新渲染開啟中的歷史抽屜面板（`renderHistory`）。
 
 ```typescript
 const widget = await initAvatarBot({
@@ -1168,8 +1168,14 @@ const customModes: Record<string, CustomModeConfig> = {
   sales: {
     // 模式顯示名稱（同時自動生成 [汽車導購專屬] RAG 專屬標籤）
     name: { 'zh-TW': '汽車導購', 'en-US': 'Car Sales Specialist' },
-    // 模式專屬語音（切換模式時自動連動切換 SpeechEngine 聲音）
+    // 模式專屬語音（切換模式時自動連動切換 SpeechEngine 聲音，切回無專屬音色模式時自動還原）
     voice: 'zh-TW-YunJheNeural',
+    // 模式專屬推薦問題與標題（切換模式時自動重繪推薦問題區）
+    suggestedQuestions: {
+      'zh-TW': ['續航里程大概多少？', '家用充電樁怎麼安裝？'],
+      'en-US': ['What is the driving range?', 'How does home charging work?']
+    },
+    suggestedTitle: { 'zh-TW': '🚗 購車熱門提問：', 'en-US': '🚗 Popular EV Questions:' },
     persona: {
       characterName: '小艾',
       role: { 'zh-TW': '資深新能源汽車顧問', 'en-US': 'Senior EV Consultant' },
@@ -1846,6 +1852,7 @@ yarn test:smoke
     - 修復非串流（`emitAnswer` / 例外）路徑下 `skinEngine.gestureName = 'thinking'` 與靜音／異常 `speechEngine.isProcessing` 未歸位問題。
     - 將臉部表情與肢體動作徹底拆分為獨立純淨插件：淨化 `DEFAULT_SUPPORTED_EMOTIONS`（7 個純臉部表情）與 `createEmotionToolsPlugin`（`express_emotion` ➔ `setEmotion`）；新增 `DEFAULT_SUPPORTED_GESTURES`（6 個動作）、`DEFAULT_GESTURE_TOOL_NAME`（`'play_gesture'`）、`createGestureToolsPlugin`（`play_gesture` ➔ `await playGesture` 含容錯）及頂層 `enableGestureTools` / `gestureToolsOptions`。
     - 修復動態切換性別與語系時 Neural TTS 音色未連動切換 Bug：擴充 `localeVoice(locale, gender)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步，並於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色。
+    - 補齊跨引擎整合測試套件（`test/unit/orchestrator/integration.test.ts`，涵蓋串流 `<think>` 雙軌推論、非串流檢索與靜音歸位、表情／動作工具雙通道、`avatarMode` 動態切換及子引擎性別覆寫優先權等 5 條貫穿鏈路），並同步修復驗證期間發現的 3 項模式切換接縫問題：修正 `isolateModeHistory: true` 下 `brainEngine.chatLog` 跨模式洩漏、補齊 `CustomModeConfig` 與 `renderSuggestions()` 對 `modes[mode].suggestedQuestions` / `suggestedTitle` 的支援，以及於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音還原機制。
   - **階段五～階段六（待後續 Session 逐步推進 📋）**：檢視剩餘 `TODO-1/4/5/6` 跨引擎收網規格，以及執行全套件跨引擎參數與狀態屬性命名一致性總體檢。
 
 ---

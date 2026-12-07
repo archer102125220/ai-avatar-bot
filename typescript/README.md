@@ -568,7 +568,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `knowledgeLimit` | `number` | `3` | Maximum RAG candidate entries injected (alias `ragTopK`; set to `0` to disable retrieval for pure chat). |
 | `knowledgeFilter` | `boolean \| ((entry: KnowledgeEntry, question: string) => boolean)` | `true` | Frontend similarity filter switch or custom filter function; set to `false` for cloud LLM reasoning bypass mode. |
 | `onSummarizingChange` | `(isSummarizing: boolean) => void` | `undefined` | Callback fired when memory background rolling summarization begins or ends. |
-| `modes` | `Record<string, CustomModeConfig>` | `{}` | Declarative custom mode definitions supporting `name` (localized display name & exclusive tag), `voice` (mode-specific TTS voice), `persona` (`PersonaProfile` declarative definition), `systemPrompt`, `promptTemplate`, and independent `knowledge`/`knowledgeUrl`. |
+| `modes` | `Record<string, CustomModeConfig>` | `{}` | Declarative custom mode definitions supporting `name` (localized display name & exclusive tag), `voice` (mode-specific TTS voice, auto-restored on switch-back), `suggestedQuestions` / `suggestedTitle` (mode-specific prompt chips & title), `persona` (`PersonaProfile` declarative definition), `systemPrompt`, `promptTemplate`, and independent `knowledge`/`knowledgeUrl`. |
 
 ### Memory & Context Compression
 
@@ -1117,9 +1117,9 @@ if (memory) {
 #### Multi-Mode History Isolation (`isolateModeHistory`)
 
 By default (`isolateModeHistory: false`), all avatar modes share a unified conversation pool. When `isolateModeHistory: true` is enabled:
-- **Smooth Initial Inheritance**: When a custom or preset mode is accessed for the first time, `ensureModeBucket` automatically clones existing global history and rolling summary as its baseline, preventing awkward conversation amnesia upon mode switching.
+- **Smooth Initial Inheritance without Cross-Mode Leakage**: When `isolateModeHistory` is enabled from initialization, each newly entered mode starts with a clean empty history and `chatLog` bucket without leaking dialogue from previous isolated modes. If toggled dynamically from `false` to `true`, only the pre-isolation shared snapshot is inherited as the baseline.
 - **Independent History & Rolling Summary**: Subsequent messages and background rolling summaries are stored in dedicated mode buckets (`ModeMemoryBucket`, version `1` via `CURRENT_MODE_MEMORY_VERSION`).
-- **Dynamic UI History Refresh**: Switching `widget.avatarMode` immediately re-renders the open conversation history drawer (`renderHistory`) to reflect the active mode's isolated dialogue.
+- **Dynamic UI History Refresh**: Switching `widget.avatarMode` immediately switches `brainEngine.chatLog` to the active mode's bucket and re-renders the open conversation history drawer (`renderHistory`).
 
 ```typescript
 const widget = await initAvatarBot({
@@ -1166,8 +1166,14 @@ const customModes: Record<string, CustomModeConfig> = {
   sales: {
     // Mode display name (also generates exclusive RAG tags like [Car Sales Specialist])
     name: { 'zh-TW': '汽車導購', 'en-US': 'Car Sales Specialist' },
-    // Mode-specific TTS voice (automatically switches speechEngine voice on mode change)
+    // Mode-specific TTS voice (automatically switches speechEngine voice & restores previous voice when leaving)
     voice: 'zh-TW-YunJheNeural',
+    // Mode-specific suggested questions & title (re-rendered automatically on mode switch)
+    suggestedQuestions: {
+      'zh-TW': ['續航里程大概多少？', '家用充電樁怎麼安裝？'],
+      'en-US': ['What is the driving range?', 'How does home charging work?']
+    },
+    suggestedTitle: { 'zh-TW': '🚗 購車熱門提問：', 'en-US': '🚗 Popular EV Questions:' },
     persona: {
       characterName: 'Alex',
       role: { 'zh-TW': '資深新能源汽車顧問', 'en-US': 'Senior EV Consultant' },
@@ -1844,6 +1850,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Fixed non-streaming (`emitAnswer` / error) `skinEngine.gestureName = 'thinking'` and muted/error `speechEngine.isProcessing` reset across `onSpokenAudioPlayNow` and `pipeline-user.ts`.
     - Decoupled facial expressions and body gestures into dedicated built-in plugins: purified `DEFAULT_SUPPORTED_EMOTIONS` (7 facial emotions) & `createEmotionToolsPlugin` (`express_emotion` ➔ `setEmotion`), added `DEFAULT_SUPPORTED_GESTURES` (6 gestures), `DEFAULT_GESTURE_TOOL_NAME` (`'play_gesture'`), `createGestureToolsPlugin` (`play_gesture` ➔ `await playGesture` with error recovery), and top-level `enableGestureTools` / `gestureToolsOptions`.
     - Fixed dynamic gender and locale Neural TTS voice switching: extended `localeVoice(locale, gender)` for male/female voices across all 4 locales, updated `tts.setGender` & `tts.setLocale`, synced `speechEngine.neuralVoice` with `ttsEngine`, and derived initial `safeNeuralVoice` in `normalizeOptions` from `speechGender || gender` and initial `locale`.
+    - Added cross-layer orchestrator integration test suite (`test/unit/orchestrator/integration.test.ts`, 5 end-to-end chains covering SSE `<think>` dual-track reasoning, non-streaming retrieval/muted state resets, emotion vs. gesture tool channels, `avatarMode` dynamic switching, and sub-engine gender override priority) and fixed 3 mode-switch seam issues discovered during verification: prevented `brainEngine.chatLog` cross-mode leakage under `isolateModeHistory: true`, added `modes[mode].suggestedQuestions` / `suggestedTitle` rendering support in `CustomModeConfig` & `renderSuggestions`, and auto-restored `speechEngine.neuralVoice` when leaving a mode with a custom `voice`.
   - **Stages 5–6 (Scheduled for Subsequent Sessions 📋)**: Remaining `TODO-1/4/5/6` cross-engine specification sync review, and a package-wide cross-engine parameter & property naming consistency audit.
 
 ---

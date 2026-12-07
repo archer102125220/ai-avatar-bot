@@ -127,6 +127,9 @@
 - [x] **4.7 修復動態切換性別／語系時 Neural TTS 音色未連動切換 Bug**
   - **位置**：[core/speech/tts.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/tts.ts)、[core/speech/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts)、[orchestrator/options.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts)
   - **已拍板決策**：擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色；修復 `tts.setGender` 同步更新 `neuralVoice` 與 `tts.setLocale` 保留當前性別；於 `SpeechEngine` 帶相等性守衛同步 `neuralVoice`；於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始 `safeNeuralVoice`。
+- [x] **4.8 跨引擎貫穿整合測試補強與模式切換接縫修復**
+  - **位置**：[test/unit/orchestrator/integration.test.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/test/unit/orchestrator/integration.test.ts)、[core/brain/index.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts)、[core/brain/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/types.ts)、[core/ui/types.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts)、[core/ui/suggestions.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/suggestions.ts)、[core/orchestrator/subscribers.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts)
+  - **已完成內容**：新增 5 條真實 `initAvatarBot()` 跨引擎貫穿整合測試（串流 `<think>` 雙軌推論、非串流知識檢索與靜音歸位、表情／動作工具雙通道、`avatarMode` 動態切換全連動、子引擎性別覆寫優先權），並於實測期間同步修復 `isolateModeHistory: true` 下 `brainEngine.chatLog` 跨模式洩漏、補齊 `modes[mode].suggestedQuestions` / `suggestedTitle` 支援，以及補齊切回無專屬 `voice` 模式時的語音自動還原。
 
 ---
 
