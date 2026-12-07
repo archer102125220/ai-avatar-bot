@@ -1095,14 +1095,27 @@ export function isReasoningSupported(model?: string): boolean {
 }
 
 /**
- * Default list of supported avatar emotions and gestures.
+ * Default list of supported facial emotion expressions (aligned with EMOTION_TARGET_MAP + 'neutral').
  */
 export const DEFAULT_SUPPORTED_EMOTIONS = [
   'happy',
   'surprised',
   'sad',
   'thinking',
-  'neutral',
+  'angry',
+  'relaxed',
+  'neutral'
+] as const;
+
+/**
+ * Default emotion dispatcher tool name.
+ */
+export const DEFAULT_EMOTION_TOOL_NAME = 'express_emotion';
+
+/**
+ * Default list of supported body gestures / animations (3D VRMA & 2D motions).
+ */
+export const DEFAULT_SUPPORTED_GESTURES = [
   'goodbye',
   'bow',
   'relax',
@@ -1112,9 +1125,9 @@ export const DEFAULT_SUPPORTED_EMOTIONS = [
 ] as const;
 
 /**
- * Default emotion dispatcher tool name.
+ * Default gesture dispatcher tool name.
  */
-export const DEFAULT_EMOTION_TOOL_NAME = 'express_emotion';
+export const DEFAULT_GESTURE_TOOL_NAME = 'play_gesture';
 
 /**
  * Default expression mapping for 2D female Live2D model (Hiyori specification).

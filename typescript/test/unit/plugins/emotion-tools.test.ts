@@ -36,12 +36,12 @@ describe('Emotion Tools Plugin', () => {
   });
 
   it('should accept custom toolName, custom emotions list, and custom routing/result modes', () => {
-    const customEmotions = ['happy', 'surprised'];
+    const customEmotions = ['happy', 'surprised'] as const;
     const tools = createEmotionToolsPlugin({
       toolName: 'custom_emotion_tool',
       emotions: customEmotions,
-      routingMode: 'client' as unknown as typeof TOOL_ROUTING_MODE_MAP.CLIENT,
-      resultMode: 'direct' as unknown as typeof TOOL_RESULT_MODE_MAP.DIRECT
+      routingMode: 'client',
+      resultMode: 'direct'
     });
 
     const tool = tools[0] as ExecutableEmotionTool;
@@ -49,7 +49,10 @@ describe('Emotion Tools Plugin', () => {
     expect(tool.routingMode).toBe('client');
     expect(tool.resultMode).toBe('direct');
     expect(tool.requiresConfirmation).toBe(false);
-    expect(tool.inputSchema.properties?.emotion?.enum).toEqual(customEmotions);
+    expect(tool.inputSchema.properties?.emotion?.enum).toEqual([
+      'happy',
+      'surprised'
+    ]);
   });
 
   it('should allow setting requiresConfirmation to true if explicitly configured', () => {
@@ -87,16 +90,16 @@ describe('Emotion Tools Plugin', () => {
     });
   });
 
-  it('should fallback to targetSkinEngine.gesture if setEmotion is not available', async () => {
+  it('should execute via context.skinEngine.setEmotion and warn if setEmotion is unavailable', async () => {
     const mockSkinEngine = {
-      gesture: vi.fn()
+      setEmotion: vi.fn()
     };
 
     const tools = createEmotionToolsPlugin();
     const tool = tools[0] as ExecutableEmotionTool;
 
     const payload = {
-      args: { emotion: 'goodbye' },
+      args: { emotion: 'relaxed' },
       context: { skinEngine: mockSkinEngine }
     };
 
@@ -104,9 +107,24 @@ describe('Emotion Tools Plugin', () => {
 
     expect(result).toEqual({
       success: true,
-      currentEmotion: 'goodbye'
+      currentEmotion: 'relaxed'
     });
-    expect(mockSkinEngine.gesture).toHaveBeenCalledWith('goodbye');
+    expect(mockSkinEngine.setEmotion).toHaveBeenCalledWith('relaxed');
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const resultWithoutSetEmotion = await tool.execute({
+      args: { emotion: 'angry' },
+      context: { skinEngine: {} }
+    });
+    expect(resultWithoutSetEmotion).toEqual({
+      success: true,
+      currentEmotion: 'angry'
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Skin engine is not available for emotion tool:',
+      'angry'
+    );
+    warnSpy.mockRestore();
   });
 
   it('should return failure if emotion argument is empty or invalid', async () => {
