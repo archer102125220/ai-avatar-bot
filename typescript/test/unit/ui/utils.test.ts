@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   updateUIStrings,
   copyText,
-  initSkinModeChangeButton
+  initSkinModeChangeButton,
+  isElementHiddenByStyle
 } from '@/core/ui/utils';
 import { initI18nEngine } from '@/core/i18n';
 import { ENGINE_MODE_MAP } from '@/core/constants';
@@ -163,6 +164,202 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
       expect(mockContext.skinEngine.engineMode).toBe(
         ENGINE_MODE_MAP.twoDimensional
       );
+    });
+  });
+
+  describe('isElementHiddenByStyle', () => {
+    it('should return false for a default visible element (including JSDOM auto dimensions)', () => {
+      const el = document.createElement('div');
+      document.body.appendChild(el);
+      try {
+        expect(isElementHiddenByStyle(el)).toBe(false);
+        expect(
+          isElementHiddenByStyle(null as unknown as HTMLElement)
+        ).toBe(false);
+      } finally {
+        el.remove();
+      }
+    });
+
+    it('should detect display: none and visibility: hidden / collapse', () => {
+      const el = document.createElement('div');
+      document.body.appendChild(el);
+      try {
+        el.style.display = 'none';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.display = 'block';
+        el.style.visibility = 'hidden';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.visibility = 'collapse';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.visibility = 'visible';
+        expect(isElementHiddenByStyle(el)).toBe(false);
+      } finally {
+        el.remove();
+      }
+    });
+
+    it('should detect opacity: 0 and pointer-events: none', () => {
+      const el = document.createElement('div');
+      document.body.appendChild(el);
+      try {
+        el.style.opacity = '0';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.opacity = '0.5';
+        expect(isElementHiddenByStyle(el)).toBe(false);
+
+        el.style.pointerEvents = 'none';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.pointerEvents = 'auto';
+        expect(isElementHiddenByStyle(el)).toBe(false);
+      } finally {
+        el.remove();
+      }
+    });
+
+    it('should detect explicit 0px width or height without false positives on auto or positive sizes', () => {
+      const el = document.createElement('div');
+      document.body.appendChild(el);
+      try {
+        el.style.width = '0px';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.width = '100px';
+        el.style.height = '0px';
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        el.style.height = '40px';
+        expect(isElementHiddenByStyle(el)).toBe(false);
+      } finally {
+        el.remove();
+      }
+    });
+
+    it('should detect active hiding CSS transitions while ignoring 0s/0ms or non-hiding hover transitions', () => {
+      const el = document.createElement('div');
+      const spy = vi.spyOn(window, 'getComputedStyle');
+      try {
+        const makeStyle = (
+          overrides: Partial<CSSStyleDeclaration>
+        ): CSSStyleDeclaration =>
+          ({
+            display: 'block',
+            visibility: 'visible',
+            opacity: '1',
+            pointerEvents: 'auto',
+            width: 'auto',
+            height: 'auto',
+            transitionProperty: 'none',
+            transitionDuration: '0s',
+            animationName: 'none',
+            animationDuration: '0s',
+            ...overrides
+          }) as CSSStyleDeclaration;
+
+        spy.mockReturnValue(
+          makeStyle({
+            transitionProperty: 'opacity',
+            transitionDuration: '0.25s'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        spy.mockReturnValue(
+          makeStyle({
+            transitionProperty: 'color, max-height',
+            transitionDuration: '0s, 200ms'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        spy.mockReturnValue(
+          makeStyle({
+            transitionProperty: 'opacity',
+            transitionDuration: '0s'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(false);
+
+        spy.mockReturnValue(
+          makeStyle({
+            transitionProperty: 'opacity',
+            transitionDuration: '0ms'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(false);
+
+        spy.mockReturnValue(
+          makeStyle({
+            transitionProperty: 'background-color, box-shadow',
+            transitionDuration: '0.15s, 0.15s'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(false);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('should detect active CSS animations and ignore none or 0s animations', () => {
+      const el = document.createElement('div');
+      const spy = vi.spyOn(window, 'getComputedStyle');
+      try {
+        const makeStyle = (
+          overrides: Partial<CSSStyleDeclaration>
+        ): CSSStyleDeclaration =>
+          ({
+            display: 'block',
+            visibility: 'visible',
+            opacity: '1',
+            pointerEvents: 'auto',
+            width: 'auto',
+            height: 'auto',
+            transitionProperty: 'none',
+            transitionDuration: '0s',
+            animationName: 'none',
+            animationDuration: '0s',
+            ...overrides
+          }) as CSSStyleDeclaration;
+
+        spy.mockReturnValue(
+          makeStyle({
+            animationName: 'fadeOut',
+            animationDuration: '0.3s'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        spy.mockReturnValue(
+          makeStyle({
+            animationName: 'fadeOut',
+            animationDuration: ''
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(true);
+
+        spy.mockReturnValue(
+          makeStyle({
+            animationName: 'fadeOut',
+            animationDuration: '0s'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(false);
+
+        spy.mockReturnValue(
+          makeStyle({
+            animationName: 'none, none',
+            animationDuration: '0.3s, 0.3s'
+          })
+        );
+        expect(isElementHiddenByStyle(el)).toBe(false);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 });

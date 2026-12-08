@@ -2,6 +2,169 @@ import type { I18nEngine } from '@/core/i18n';
 import { ENGINE_MODE_MAP } from '@/core/constants';
 import type { UiContext, SkinModeToggleOptions } from './types';
 
+const HIDING_TRANSITION_PROPERTIES = new Set<string>([
+  'all',
+  'opacity',
+  'visibility',
+  'transform',
+  'translate',
+  'scale',
+  'width',
+  'height',
+  'max-width',
+  'max-height',
+  'left',
+  'right',
+  'top',
+  'bottom',
+  'inset',
+  'clip-path'
+]);
+
+function hasNonZeroCssDuration(rawDuration: string): boolean {
+  if (typeof rawDuration !== 'string' || rawDuration.trim() === '') {
+    return false;
+  }
+  const parts = rawDuration.split(',');
+  return parts.some((part) => {
+    const trimmed = part.trim();
+    if (trimmed === '') {
+      return false;
+    }
+    const parsed = Number.parseFloat(trimmed);
+    return Number.isFinite(parsed) === true && parsed > 0;
+  });
+}
+
+function isZeroDimensionValue(rawDimension: string): boolean {
+  if (typeof rawDimension !== 'string') {
+    return false;
+  }
+  const trimmed = rawDimension.trim();
+  return trimmed === '0px' || trimmed === '0';
+}
+
+function hasActiveHidingTransition(computedStyle: CSSStyleDeclaration): boolean {
+  if (
+    typeof computedStyle.transitionProperty !== 'string' ||
+    computedStyle.transitionProperty.trim() === ''
+  ) {
+    return false;
+  }
+  const properties = computedStyle.transitionProperty
+    .split(',')
+    .map((prop) => prop.trim().toLowerCase())
+    .filter((prop) => prop !== '' && prop !== 'none');
+
+  if (properties.length === 0) {
+    return false;
+  }
+
+  const durations =
+    typeof computedStyle.transitionDuration === 'string'
+      ? computedStyle.transitionDuration.split(',').map((d) => d.trim())
+      : [];
+
+  if (durations.length === 0) {
+    return false;
+  }
+
+  return properties.some((prop, index) => {
+    if (HIDING_TRANSITION_PROPERTIES.has(prop) === false) {
+      return false;
+    }
+    const durationToken = durations[index % durations.length] ?? '';
+    return hasNonZeroCssDuration(durationToken) === true;
+  });
+}
+
+function hasActiveCssAnimation(computedStyle: CSSStyleDeclaration): boolean {
+  if (
+    typeof computedStyle.animationName !== 'string' ||
+    computedStyle.animationName.trim() === ''
+  ) {
+    return false;
+  }
+  const names = computedStyle.animationName
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name !== '' && name !== 'none');
+
+  if (names.length === 0) {
+    return false;
+  }
+
+  const rawDuration =
+    typeof computedStyle.animationDuration === 'string'
+      ? computedStyle.animationDuration.trim()
+      : '';
+
+  if (rawDuration === '') {
+    return true;
+  }
+
+  return hasNonZeroCssDuration(rawDuration) === true;
+}
+
+/**
+ * Checks whether an element is already hidden by computed CSS styles or actively
+ * running a hiding CSS transition/animation, so defensive inline fallbacks do not
+ * override custom stylesheets or interrupt fade/collapse animations.
+ */
+export function isElementHiddenByStyle(el: HTMLElement): boolean {
+  if (
+    el instanceof HTMLElement === false ||
+    typeof window !== 'object' ||
+    window === null ||
+    typeof window.getComputedStyle !== 'function'
+  ) {
+    return false;
+  }
+
+  const computedStyle = window.getComputedStyle(el);
+
+  if (computedStyle.display === 'none') {
+    return true;
+  }
+
+  if (
+    computedStyle.visibility === 'hidden' ||
+    computedStyle.visibility === 'collapse'
+  ) {
+    return true;
+  }
+
+  if (
+    typeof computedStyle.opacity === 'string' &&
+    computedStyle.opacity.trim() !== ''
+  ) {
+    const parsedOpacity = Number.parseFloat(computedStyle.opacity);
+    if (Number.isFinite(parsedOpacity) === true && parsedOpacity === 0) {
+      return true;
+    }
+  }
+
+  if (computedStyle.pointerEvents === 'none') {
+    return true;
+  }
+
+  if (
+    isZeroDimensionValue(computedStyle.width) === true ||
+    isZeroDimensionValue(computedStyle.height) === true
+  ) {
+    return true;
+  }
+
+  if (
+    hasActiveHidingTransition(computedStyle) === true ||
+    hasActiveCssAnimation(computedStyle) === true
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 /**
  * Traverses and updates all elements in the container matching `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, and `data-i18n-aria`.
  */
