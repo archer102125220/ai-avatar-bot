@@ -8,7 +8,7 @@
 繁體中文 | [English](./README.md) | [🎮 線上 Beta 試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app) | [📦 NPM 套件頁](https://www.npmjs.com/package/@ai-avatar-bot/sdk)
 
 > [!IMPORTANT]
-> **🚧 公開預覽版公告 (`Public Beta - v1.0.0-beta.x`)**：`@ai-avatar-bot/sdk` 現已於 npm 發布**公開 Beta 測試版**，並提供[線上互動試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app)。雙外觀渲染（Live2D/VRM）、語音互動（STT/TTS）、長對話記憶壓縮與工具調用管線均已完成完整自動化驗證（42 個測試套件共 688 項單元測試），同時持續推進**大腦引擎領域中立化解耦重構**（詳見 [規格書與藍圖](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)），旨在 `v1.0.0` 正式版前完成認知推論回呼與語音/外觀名詞的純淨解耦。Beta 預覽期間請指定 `@beta` 標籤安裝：`npm install @ai-avatar-bot/sdk@beta`。
+> **🚧 公開預覽版公告 (`Public Beta - v1.0.0-beta.x`)**：`@ai-avatar-bot/sdk` 現已於 npm 發布**公開 Beta 測試版**，並提供[線上互動試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app)。雙外觀渲染（Live2D/VRM）、語音互動（STT/TTS）、長對話記憶壓縮與工具調用管線均已完成完整自動化驗證（44 個測試套件共 753 項單元測試），同時持續推進**大腦引擎領域中立化解耦重構**（詳見 [規格書與藍圖](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)），旨在 `v1.0.0` 正式版前完成認知推論回呼與語音/外觀名詞的純淨解耦。Beta 預覽期間請指定 `@beta` 標籤安裝：`npm install @ai-avatar-bot/sdk@beta`。
 
 > 輕量、嚴格型別約束、模組化且零框架依賴的網頁端 AI 虛擬數位人（2D Live2D / 3D VRM）互動 SDK。
 
@@ -1687,6 +1687,29 @@ const unsubscribe = i18n.subscribe('locale', (newLocale, prevLocale) => {
 
 ---
 
+## 🎨 CSS 狀態屬性與變數客製化 (`[css-is-*]` & CSS Custom Properties)
+
+`@ai-avatar-bot/sdk/style.css` 內建 UI 顯隱與排版狀態統一由語意化 `[css-is-*]` 狀態屬性（`[css-is-minimal='true']`、`[css-is-open='true']`、`[css-is-show='true']`、`[css-is-hidden='true']`、`[css-is-active='true']`、`[css-is-close='true']`）與底線 `_` 命名之 CSS 變數驅動；當您未引入內建 CSS 時，內建防呆偵測機制會自動套用保底隱藏（若您的樣式表已隱藏或正在執行 CSS 轉場／動畫，則**零 inline style 侵入**；且 `#stage` 專屬避開 `display: none` 以保護 WebGL Live2D/VRM 畫布）：
+
+| CSS 變數 | 預設值 | 用途說明 |
+| :--- | :--- | :--- |
+| `--stage_minimal_left` | `100vw` | `#stage[css-is-minimal='true']` 的水平偏移位置 |
+| `--stage_minimal_opacity` | `0` | `#stage[css-is-minimal='true']` 的不透明度 |
+| `--stage_minimal_transform` | `none` | `#stage[css-is-minimal='true']` 的變形效果（如 `scale(0.85)`） |
+| `--stage_minimal_transition` | `none` | `#stage` 收合／展開時的轉場動畫 |
+| `--stage_minimal_pointer_events` | `none` | `#stage[css-is-minimal='true']` 的滑鼠事件穿透控制 |
+| `--stage_minimal_user_select` | `none` | `#stage[css-is-minimal='true']` 的文字選取控制 |
+| `--minimal_display` | `flex` | `.aw-minimal[css-is-minimal='true']` 的顯示模式 |
+| `--minimal_size` | `64px` | `.aw-minimal` 懸浮圓形按鈕的寬與高 |
+| `--minimal_right` / `--minimal_bottom` | `2px` | `.aw-minimal` 距離右下角偏移量 |
+| `--history_panel_display` | `flex` | `#history-panel[css-is-open='true']` 的顯示模式 |
+| `--voice_live_display` | `flex` | `#voice-live[css-is-active='true']` 的顯示模式 |
+| `--direct_warn_display` | `flex` | `#direct-warn[css-is-show='true']` 的顯示模式 |
+
+> **2D/3D 外觀切換按鈕**：DOM ID 為 `#btn-skin-mode`，對應多語系無障礙鍵為 `ui.skinMode.ariaLabel`（與 `skinModeButtonEl`、`enableSkinModeToggle` 四層命名一致）。
+
+---
+
 ## 📦 第三方資產與授權（請務必詳閱）
 
 本套件之原始程式碼採用 **[MIT License](LICENSE)** 開源。然而本套件**引用與包含之第三方運行庫、範例模型與動作素材**各有其獨立授權，**不屬於本專案 MIT 授權之範疇**：
@@ -1714,7 +1737,7 @@ const unsubscribe = i18n.subscribe('locale', (newLocale, prevLocale) => {
 yarn test:typecheck
 yarn lint
 
-# 2. 執行 Vitest 單元測試（42 個測試套件共 688 項測試，涵蓋大腦推論、語音、外觀、工具、記憶、Store，100% 通過）
+# 2. 執行 Vitest 單元測試（44 個測試套件共 753 項測試，涵蓋大腦推論、語音、外觀、工具、記憶、UI、Store、協調器，100% 通過）
 yarn test:unit
 
 # 3. Vitest 監聽與視覺化 UI 儀表板
@@ -1804,7 +1827,7 @@ yarn test:smoke
 - **背景**：語音模組（`core/speech`）內部目前殘留了來自單體架構的大腦思考狀態（`isProcessing`）、UI 氣泡字幕（`spokenDisplayText` 與 6 秒計時器）、化身點擊防抖（`onTapTimer`）、賦值播放副作用（`spokenAudioText = ...`）以及與 `core/i18n` 重複的 `DEFAULT_STT_MESSAGES` 字典和 `setLocale` 語言標籤推導。
 - **未來規劃**：
   - 將語音內部純淨化（死碼剔除、STT/TTS 內部現代化）作為先行重構範圍。
-  - 跨領域項目設立為 TODO 4 動態收集看板，目前已陸續完成工具（Tools）、UI 介面與國際化（I18n）之跨領域邊界規格盤點（含消除 `DEFAULT_STT_MESSAGES` 與 `locales/*.ts` 的雙軌字典分裂、以及 `onLanguageChanged` 三重觸發問題）。
+  - 跨領域項目設立為 TODO 4 動態收集看板，目前已陸續完成工具（Tools）、UI 介面與國際化（I18n）之跨領域邊界規格盤點（含消除 `DEFAULT_STT_MESSAGES` 與 `locales/*.ts` 的雙軌字典分裂、以及頂層 `onLocaleChange` 三重觸發問題）。
   - 最終在協調層（`core/orchestrator`）重構時與大腦 TODO 1、UI TODO 5 一併收網，徹底自 `SpeechEngine` 移除 `spokenDisplayText`、`spokenAudioText` 與語言標籤推導，達到 100% 純音訊核心架構。
 
 ### 📌 TODO 5：UI 介面引擎獨立反應式狀態庫與跨領域解耦規格書（UI 內部 Tier 1 & Tier 2 已完成 ✅ / 待跨引擎收網 📋）
@@ -1812,22 +1835,22 @@ yarn test:smoke
 - **背景**：UI 介面模組（`core/ui`）過去為全專案唯一缺乏專屬 `createBaseStore` 的模組；且過去大腦不發聲文字與 UI 按鈕視覺 Toast 皆繞道借用 `speechEngine.spokenDisplayText`。
 - **階段成果與規劃**：
   - **UI 內部純淨化與 Store 化（已完成 ✅）**：
-    - 將多位置參數之 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 全面收斂為純淨 Options 物件簽名（移除舊多載），刪除 `onTapTimer` 死屬性，並將 `engineButtonEl` / `isEngineToggleEnabled` 正名為 `skinModeButtonEl` / `enableSkinModeToggle`。
+    - 將多位置參數之 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 全面收斂為純淨 Options 物件簽名（移除舊多載），刪除 `onTapTimer` 死屬性，並將 2D/3D 外觀切換按鈕四層命名統一收斂為 `skinModeButtonEl`、`#btn-skin-mode`、`enableSkinModeToggle` 與 `ui.skinMode.ariaLabel`。
     - 建立 `createUiStore`（`createBaseStore<UiEngineState>`），實作 UI 自主 6 秒 `bubbleTimer`（`DEFAULT_BUBBLE_DISMISS_MS` 集中於 `core/constants.ts`）與 `uiDom.toast()`，`events.ts` 與 `history.ts` 徹底脫離 `speechEngine.spokenDisplayText`，並遷移至 `playbackRate` 與 `consecutiveNoSpeechCount`。
-    - 補齊 `@ai-avatar-bot/sdk/ui` 獨立子路徑匯出、`CustomEnginesConfig.ui` 整顆引擎取代支援與 `initUi(container)` 自動建立預設 `#stage`。
+    - 補齊 `@ai-avatar-bot/sdk/ui` 獨立子路徑匯出、`CustomEnginesConfig.ui` 整顆引擎取代支援、`initUi(container)` 自動建立預設 `#stage`、獨立自驅動 `isMinimal` / `isHistoryOpen` DOM 狀態同步（`[css-is-minimal]` / `[css-is-open]` ＋ `inert` ＋ 13 個底線 `_` CSS 變數），以及共用防呆樣式偵測／保底函式（`core/ui/utils.ts`）。
   - **跨引擎雙軌與大腦封裝收網（待與 TODO 1 & TODO 4 一併執行 📋）**：接上大腦視覺軌 `displayText` 訂閱、遷移 `isMuted` / `continuousMode`、對齊 `i18nEngine` 參數名與 `langButtonEl` 顯示文字單一來源、補齊 5 處大腦狀態 i18n 字典，並改由大腦公開方法 `clearHistory()` 與狀態門面取代白箱存取。
 
 ### 📌 TODO 6：跨引擎國際化字典單一事實來源（SSOT）與語系同步收網規格書（I18n 本體 Tier 1 已完成 ✅ / 待跨引擎收網 📋）
 - **規格書追蹤**：詳見 [跨引擎國際化字典 SSOT 與語系同步規格書 (RFC)](./docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)。
-- **背景**：盤點 `core/i18n` 與五大子引擎連動時，發現 `core/i18n/locales/*.ts` 中有 21 個翻譯鍵（`speech.*` 8 鍵、`prompt.*` 8 鍵、`greeting.*` 3 鍵、`welcome.*` 2 鍵）因各子引擎內部另外硬編碼而淪為 0 引用死鍵；且 `subscribers.ts` 與 `speechEngine.setLocale()` 存在 `onLanguageChanged` 三重觸發與雙重 `setLocale` 呼叫。
+- **背景**：盤點 `core/i18n` 與五大子引擎連動時，發現 `core/i18n/locales/*.ts` 中有 21 個翻譯鍵（`speech.*` 8 鍵、`prompt.*` 8 鍵、`greeting.*` 3 鍵、`welcome.*` 2 鍵）因各子引擎內部另外硬編碼而淪為 0 引用死鍵；且 `subscribers.ts` 與 `speechEngine.setLocale()` 存在頂層 `onLocaleChange` 三重觸發與雙重 `setLocale` 呼叫。
 - **階段成果與規劃**：
   - **I18n 本體純淨化與契約對齊（已完成 ✅）**：
     - 抽離獨立型別檔 `core/i18n/types.ts` 並新增 `validateI18nEngine()`；建立 `core/i18n/locales/index.ts` 將 `defaultLocales` 正名為 `DEFAULT_I18N_MESSAGES`，並於 `core/i18n/constants.ts` 與頂層 `core/constants.ts` 二次導出。
     - 拆分純 `BaseStore` 資料訂閱（`i18nEngine.subscribe('locale')` 對齊標準 2 參數 `(newLocale, prevLocale)`）與專屬領域事件 `onLocaleChange(newLocale, labels, prevLocale)`；保留 `t` 與 `translate` 雙方法。
-    - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，並將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`。
-  - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除 `onLanguageChanged` 三重觸發 *(註：`customEngines.i18n` 非同步工廠與 `validateI18nEngine` 驗證已於 TODO-7 階段四完成 ✅)*。
+    - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`，並將四語系 `ui.engine.ariaLabel` 正名為 `ui.skinMode.ariaLabel`。
+  - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除頂層 `onLocaleChange` 三重觸發 *(註：`customEngines.i18n` 非同步工廠與 `validateI18nEngine` 驗證已於 TODO-7 階段四完成 ✅；`ui.skinMode.ariaLabel` 已於階段五完成 ✅)*。
 
-### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～四已完成 ✅ / 階段五～六推進中 📋）
+### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～五已完成 ✅ / 階段六待後續推進 📋）
 - **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)。
 - **背景**：各子引擎本體重構完畢後，針對協調器與引擎外共用層進行全面盤點，分為六個階段逐步討論與收斂。
 - **階段成果與規劃**：
@@ -1853,7 +1876,12 @@ yarn test:smoke
     - 將臉部表情與肢體動作徹底拆分為獨立純淨插件：淨化 `DEFAULT_SUPPORTED_EMOTIONS`（7 個純臉部表情）與 `createEmotionToolsPlugin`（`express_emotion` ➔ `setEmotion`）；新增 `DEFAULT_SUPPORTED_GESTURES`（6 個動作）、`DEFAULT_GESTURE_TOOL_NAME`（`'play_gesture'`）、`createGestureToolsPlugin`（`play_gesture` ➔ `await playGesture` 含容錯）及頂層 `enableGestureTools` / `gestureToolsOptions`。
     - 修復動態切換性別與語系時 Neural TTS 音色未連動切換 Bug：擴充 `localeVoice(locale, gender)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步，並於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色。
     - 補齊跨引擎整合測試套件（`test/unit/orchestrator/integration.test.ts`，涵蓋串流 `<think>` 雙軌推論、非串流檢索與靜音歸位、表情／動作工具雙通道、`avatarMode` 動態切換及子引擎性別覆寫優先權等 5 條貫穿鏈路），並同步修復驗證期間發現的 3 項模式切換接縫問題：修正 `isolateModeHistory: true` 下 `brainEngine.chatLog` 跨模式洩漏、補齊 `CustomModeConfig` 與 `renderSuggestions()` 對 `modes[mode].suggestedQuestions` / `suggestedTitle` 的支援，以及於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音還原機制。
-  - **階段五～階段六（待後續 Session 逐步推進 📋）**：檢視剩餘 `TODO-1/4/5/6` 跨引擎收網規格，以及執行全套件跨引擎參數與狀態屬性命名一致性總體檢。
+  - **階段五：跨引擎規格書總對帳、無障礙鍵／ID 正名與全專案 UI 狀態屬性／CSS 保底收斂（已完成 ✅）**：
+    - 完成 4 份跨引擎規格書（`TODO-1` / `TODO-4` / `TODO-5` / `TODO-6`）與 `TODO-7` 全面對帳，校正全文行號錨點、統一 `onLocaleChange` 事件敘述、補齊階段四 `4.8` 跨引擎修復紀錄並串聯 `TODO-8`。
+    - 將 2D/3D 外觀切換按鈕無障礙鍵與 DOM ID 正名為 `ui.skinMode.ariaLabel`（四語系同步）與 `#btn-skin-mode`，達成與 `skinModeButtonEl`、`enableSkinModeToggle` 四層一致。
+    - 於 `core/ui/utils.ts` 建立共用防呆樣式偵測與保底函式（`isElementHiddenByStyle`、`applyHiddenFallback`、`applyOpacityHiddenFallback`、`applyStageMinimalFallback`）：有 CSS 隱藏或進行中轉場動畫時零 inline style 侵入，無 CSS 時自動保底，且 `#stage` 專屬避開 `display: none` 保護 WebGL 畫布。
+    - 落實獨立 `UiEngine` 自驅動 `isMinimal`（`[css-is-minimal]` ＋ `inert`）與 `isHistoryOpen`（`[css-is-open]` ＋ `inert` ＋ `aria-expanded`，修復 `onSetHistoryOpen` Store 失步），重構 `widget.showMinimalEl()` / `hiddenMinimalEl()`，統一收斂全 `core/` 顯隱元素（`suggestionsEl`、`bubbleEl`、`skinModeButtonEl`、`voiceLiveEl`、`directWarnEl`），並於 `style/style.scss` 開放 13 個底線 `_` 命名 CSS 變數。
+  - **階段六（待後續 Session 推進 📋）**：於 `v1.0.0` 正式版前執行全套件跨引擎參數、設定與狀態屬性命名一致性總體檢。
 
 ---
 

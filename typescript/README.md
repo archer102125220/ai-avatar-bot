@@ -8,7 +8,7 @@
 [繁體中文](./README_ZH.md) | English | [🎮 Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app) | [📦 NPM Package](https://www.npmjs.com/package/@ai-avatar-bot/sdk)
 
 > [!IMPORTANT]
-> **🚧 Public Beta Notice (`v1.0.0-beta.x`)**: `@ai-avatar-bot/sdk` is currently live on npm in **Public Beta**, accompanied by an [interactive Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app). Core rendering (Live2D/VRM), Speech (STT/TTS), Memory Compression, and Tool Calling pipelines are fully verified (688 unit tests across 42 suites), while **Domain-Neutral Brain Decoupling** ([RFC & Roadmap](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)) is actively underway to decouple cognitive inference callbacks from speech/avatar terminology before `v1.0.0` GA. During the Beta phase, install via the `@beta` dist-tag: `npm install @ai-avatar-bot/sdk@beta`.
+> **🚧 Public Beta Notice (`v1.0.0-beta.x`)**: `@ai-avatar-bot/sdk` is currently live on npm in **Public Beta**, accompanied by an [interactive Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app). Core rendering (Live2D/VRM), Speech (STT/TTS), Memory Compression, and Tool Calling pipelines are fully verified (753 unit tests across 44 suites), while **Domain-Neutral Brain Decoupling** ([RFC & Roadmap](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)) is actively underway to decouple cognitive inference callbacks from speech/avatar terminology before `v1.0.0` GA. During the Beta phase, install via the `@beta` dist-tag: `npm install @ai-avatar-bot/sdk@beta`.
 
 > Lightweight, strictly typed, modular, and framework-agnostic interactive SDK for Web AI Digital Avatars (2D Live2D / 3D VRM).
 
@@ -1685,6 +1685,29 @@ const unsubscribe = i18n.subscribe('locale', (newLocale, prevLocale) => {
 
 ---
 
+## 🎨 CSS State Attributes & Custom Properties Customization
+
+Built-in UI visibility and layout states in `@ai-avatar-bot/sdk/style.css` are driven by semantic `[css-is-*]` attributes (`[css-is-minimal='true']`, `[css-is-open='true']`, `[css-is-show='true']`, `[css-is-hidden='true']`, `[css-is-active='true']`, `[css-is-close='true']`) and snake_case CSS custom properties — with automatic defensive fallbacks when `@ai-avatar-bot/sdk/style.css` is omitted (never injecting inline styles when your stylesheet already hides or animates an element, and never setting `display: none` on `#stage` to protect WebGL Live2D/VRM canvases):
+
+| CSS Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `--stage_minimal_left` | `100vw` | Horizontal offset of `#stage[css-is-minimal='true']` |
+| `--stage_minimal_opacity` | `0` | Opacity of `#stage[css-is-minimal='true']` |
+| `--stage_minimal_transform` | `none` | Transform of `#stage[css-is-minimal='true']` (e.g. `scale(0.85)`) |
+| `--stage_minimal_transition` | `none` | Transition applied to `#stage` during minimize / expand |
+| `--stage_minimal_pointer_events` | `none` | Pointer-events of `#stage[css-is-minimal='true']` |
+| `--stage_minimal_user_select` | `none` | User-select of `#stage[css-is-minimal='true']` |
+| `--minimal_display` | `flex` | Display value of `.aw-minimal[css-is-minimal='true']` |
+| `--minimal_size` | `64px` | Width & height of `.aw-minimal` floating launcher button |
+| `--minimal_right` / `--minimal_bottom` | `2px` | Right / bottom offset of `.aw-minimal` |
+| `--history_panel_display` | `flex` | Display value of `#history-panel[css-is-open='true']` |
+| `--voice_live_display` | `flex` | Display value of `#voice-live[css-is-active='true']` |
+| `--direct_warn_display` | `flex` | Display value of `#direct-warn[css-is-show='true']` |
+
+> **2D/3D Toggle Button**: Uses DOM ID `#btn-skin-mode` and i18n accessibility key `ui.skinMode.ariaLabel` (aligned with `skinModeButtonEl` and `enableSkinModeToggle`).
+
+---
+
 ## 📦 Third-Party Assets & Licenses (**MUST READ**)
 
 The source code created in this package is licensed under the **[MIT License](LICENSE)**. However, this package **references third-party runtimes, sample models, and animation assets** that carry their own independent licenses and are **NOT covered by this project's MIT License**:
@@ -1712,7 +1735,7 @@ The source code created in this package is licensed under the **[MIT License](LI
 yarn test:typecheck
 yarn lint
 
-# 2. Run Vitest unit tests (688 tests across 42 suites covering Brain, Speech, Skin, Tools, Memory, Store — 100% pass rate)
+# 2. Run Vitest unit tests (753 tests across 44 suites covering Brain, Speech, Skin, Tools, Memory, UI, Store, Orchestrator — 100% pass rate)
 yarn test:unit
 
 # 3. Vitest watch mode & UI dashboard
@@ -1802,7 +1825,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
 - **Background**: The speech engine (`core/speech`) contains legacy artifacts from the monolithic origin (brain reasoning lifecycle `isProcessing`, subtitle bubble state `spokenDisplayText` with 6s timer, avatar tap throttle `onTapTimer`, setter playback side-effects `spokenAudioText = ...`, duplicate `DEFAULT_STT_MESSAGES` dictionary, and `setLocale` display label inference).
 - **Future Plan**:
   - Complete the internal modernization and dead-code removal of the speech engine first.
-  - Track cross-engine coupling items in the dynamic registry of TODO 4 (including eliminating the dual-dictionary split between `DEFAULT_STT_MESSAGES` and `locales/*.ts`, and resolving the `onLanguageChanged` triple-firing issue).
+  - Track cross-engine coupling items in the dynamic registry of TODO 4 (including eliminating the dual-dictionary split between `DEFAULT_STT_MESSAGES` and `locales/*.ts`, and resolving the top-level `onLocaleChange` triple-firing issue).
   - Converge all decoupled interfaces in the orchestrator (`core/orchestrator`) alongside Brain's TODO 1 and UI's TODO 5 for a 100% pure audio core architecture in `v1.0.0`.
 
 ### 📌 TODO 5: UI Engine Reactive Store & Cross-Domain Decoupling Specification (UI Internal Tier 1 & Tier 2 Completed ✅ / Pending Cross-Engine Convergence 📋)
@@ -1810,22 +1833,22 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
 - **Background**: The UI module (`core/ui`) was previously the only engine without its own `createBaseStore`, and both silent brain display text and UI button toasts routed through `speechEngine.spokenDisplayText`.
 - **Delivered Milestones & Next Steps**:
   - **UI Internal Purification & Reactive Store (Completed ✅)**:
-    - Converged multi-argument positional signatures (`updateVoiceStatus`, `updateMicState`, `updateBubble`, `initSkinModeChangeButton`) to pure Options objects, removed the dead `onTapTimer` property, and renamed `engineButtonEl` / `isEngineToggleEnabled` to `skinModeButtonEl` / `enableSkinModeToggle`.
+    - Converged multi-argument positional signatures (`updateVoiceStatus`, `updateMicState`, `updateBubble`, `initSkinModeChangeButton`) to pure Options objects, removed the dead `onTapTimer` property, and unified the 2D/3D skin mode toggle across all four layers (`skinModeButtonEl`, `#btn-skin-mode`, `enableSkinModeToggle`, and `ui.skinMode.ariaLabel`).
     - Created `createUiStore` (`createBaseStore<UiEngineState>`), implemented UI-owned 6-second `bubbleTimer` (`DEFAULT_BUBBLE_DISMISS_MS` in `core/constants.ts`) and `uiDom.toast()`, decoupled `events.ts` and `history.ts` from `speechEngine.spokenDisplayText`, and migrated to `playbackRate` and `consecutiveNoSpeechCount`.
-    - Added the `@ai-avatar-bot/sdk/ui` subpath export, `CustomEnginesConfig.ui` custom engine replacement, and automatic default `#stage` creation in `initUi(container)`.
+    - Added the `@ai-avatar-bot/sdk/ui` subpath export, `CustomEnginesConfig.ui` custom engine replacement, automatic default `#stage` creation in `initUi(container)`, standalone self-driven `isMinimal` / `isHistoryOpen` DOM state synchronization (`[css-is-minimal]` / `[css-is-open]` + `inert` + 13 snake_case CSS custom properties), and shared defensive CSS visibility fallback helpers (`core/ui/utils.ts`).
   - **Cross-Engine Dual-Track & Brain Encapsulation Convergence (Pending with TODO 1 & TODO 4 📋)**: Wire up subscription to Brain's visual `displayText` track, migrate `isMuted` / `continuousMode`, align `i18nEngine` parameter names and `langButtonEl` label SSOT, add 5 brain status i18n dictionary keys, and replace white-box brain memory access with `brainEngine.clearHistory()`.
 
 ### 📌 TODO 6: Cross-Engine I18n Dictionary Single Source of Truth (SSOT) & Locale Synchronization Specification (I18n Internal Tier 1 Completed ✅ / Pending Cross-Engine Convergence 📋)
 - **Specification**: Tracked in [Cross-Engine I18n Dictionary SSOT & Locale Sync RFC](./docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md).
-- **Background**: Auditing `core/i18n` across all five sub-engines revealed 21 unreferenced translation keys in `core/i18n/locales/*.ts` (`speech.*` 8 keys, `prompt.*` 8 keys, `greeting.*` 3 keys, `welcome.*` 2 keys) due to duplicate hardcoded strings inside sub-engines, as well as `onLanguageChanged` triple-firing and duplicate `setLocale` calls between `subscribers.ts` and `speechEngine.setLocale()`.
+- **Background**: Auditing `core/i18n` across all five sub-engines revealed 21 unreferenced translation keys in `core/i18n/locales/*.ts` (`speech.*` 8 keys, `prompt.*` 8 keys, `greeting.*` 3 keys, `welcome.*` 2 keys) due to duplicate hardcoded strings inside sub-engines, as well as top-level `onLocaleChange` triple-firing and duplicate `setLocale` calls between `subscribers.ts` and `speechEngine.setLocale()`.
 - **Delivered Milestones & Next Steps**:
   - **I18n Core Purification & Contract Alignment (Completed ✅)**:
     - Extracted `core/i18n/types.ts` and added `validateI18nEngine()`; created `core/i18n/locales/index.ts` renaming `defaultLocales` to `DEFAULT_I18N_MESSAGES` and re-exporting it from `core/i18n/constants.ts` and top-level `core/constants.ts`.
     - Separated pure `BaseStore` data subscription (`i18nEngine.subscribe('locale')` aligned with the standard 2-argument `(newLocale, prevLocale)` contract) from the dedicated domain event `onLocaleChange(newLocale, labels, prevLocale)`; preserved both `t` and `translate` aliases.
-    - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, and widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`.
-  - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, and eliminate `onLanguageChanged` triple-firing *(async `customEngines.i18n` + `validateI18nEngine` integration completed in TODO-7 Stage 4 ✅)*.
+    - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`, and renamed `ui.engine.ariaLabel` to `ui.skinMode.ariaLabel` across all 4 locales.
+  - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, and eliminate top-level `onLocaleChange` triple-firing *(async `customEngines.i18n` + `validateI18nEngine` integration completed in TODO-7 Stage 4 ✅; `ui.skinMode.ariaLabel` completed in Stage 5 ✅)*.
 
-### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–4 Completed ✅ / Stages 5–6 Active 📋)
+### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–5 Completed ✅ / Stage 6 Scheduled 📋)
 - **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md).
 - **Background**: Following the completion of individual sub-engine audits, a comprehensive 6-stage checklist was established to audit and converge the orchestrator and shared foundation layers ahead of `v1.0.0`.
 - **Delivered Milestones & Next Steps**:
@@ -1851,7 +1874,12 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Decoupled facial expressions and body gestures into dedicated built-in plugins: purified `DEFAULT_SUPPORTED_EMOTIONS` (7 facial emotions) & `createEmotionToolsPlugin` (`express_emotion` ➔ `setEmotion`), added `DEFAULT_SUPPORTED_GESTURES` (6 gestures), `DEFAULT_GESTURE_TOOL_NAME` (`'play_gesture'`), `createGestureToolsPlugin` (`play_gesture` ➔ `await playGesture` with error recovery), and top-level `enableGestureTools` / `gestureToolsOptions`.
     - Fixed dynamic gender and locale Neural TTS voice switching: extended `localeVoice(locale, gender)` for male/female voices across all 4 locales, updated `tts.setGender` & `tts.setLocale`, synced `speechEngine.neuralVoice` with `ttsEngine`, and derived initial `safeNeuralVoice` in `normalizeOptions` from `speechGender || gender` and initial `locale`.
     - Added cross-layer orchestrator integration test suite (`test/unit/orchestrator/integration.test.ts`, 5 end-to-end chains covering SSE `<think>` dual-track reasoning, non-streaming retrieval/muted state resets, emotion vs. gesture tool channels, `avatarMode` dynamic switching, and sub-engine gender override priority) and fixed 3 mode-switch seam issues discovered during verification: prevented `brainEngine.chatLog` cross-mode leakage under `isolateModeHistory: true`, added `modes[mode].suggestedQuestions` / `suggestedTitle` rendering support in `CustomModeConfig` & `renderSuggestions`, and auto-restored `speechEngine.neuralVoice` when leaving a mode with a custom `voice`.
-  - **Stages 5–6 (Scheduled for Subsequent Sessions 📋)**: Remaining `TODO-1/4/5/6` cross-engine specification sync review, and a package-wide cross-engine parameter & property naming consistency audit.
+  - **Stage 5: Cross-Engine RFC Reconciliation, Accessibility/ID Alignment & Package-Wide Defensive UI State/CSS Convergence (Completed ✅)**:
+    - Reconciled all 4 cross-engine RFCs (`TODO-1`, `TODO-4`, `TODO-5`, `TODO-6`) and `TODO-7` with full source line-anchor calibration, `onLocaleChange` terminology alignment, Stage 4.8 integration fixes, and `TODO-8` cross-linking.
+    - Completed 4-layer naming consistency for the 2D/3D skin mode toggle by renaming `ui.engine.ariaLabel` ➔ `ui.skinMode.ariaLabel` (across all 4 locales) and `#btn-engine` ➔ `#btn-skin-mode`.
+    - Built shared defensive CSS visibility helpers in `core/ui/utils.ts` (`isElementHiddenByStyle`, `applyHiddenFallback`, `applyOpacityHiddenFallback`, `applyStageMinimalFallback` — zero inline styles when CSS hides or animates an element, automatic fallback when CSS is omitted, and never setting `display: none` on `#stage` to protect WebGL canvases).
+    - Enabled standalone `UiEngine` self-driven `isMinimal` (`[css-is-minimal]` + `inert`) and `isHistoryOpen` (`[css-is-open]` + `inert` + `aria-expanded`, fixing `onSetHistoryOpen` store sync), refactored `widget.showMinimalEl()` / `hiddenMinimalEl()`, unified all remaining `core/` UI visibility elements (`suggestionsEl`, `bubbleEl`, `skinModeButtonEl`, `voiceLiveEl`, `directWarnEl`), and exposed 13 snake_case CSS custom properties in `style/style.scss`.
+  - **Stage 6 (Scheduled for Subsequent Sessions 📋)**: Package-wide cross-engine parameter, option, and state property naming consistency audit ahead of `v1.0.0` GA.
 
 ---
 
