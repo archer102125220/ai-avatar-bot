@@ -166,6 +166,77 @@ export function isElementHiddenByStyle(el: HTMLElement): boolean {
 }
 
 /**
+ * Applies a defensive `display: none` fallback when hiding a general UI element
+ * only if no CSS rule or hiding transition/animation has already hidden it.
+ * Clears the fallback inline `display` when `shouldHide` is `false`.
+ */
+export function applyHiddenFallback(
+  el: HTMLElement,
+  shouldHide: boolean
+): void {
+  if (el instanceof HTMLElement === false) {
+    return;
+  }
+  if (shouldHide !== true) {
+    el.style.display = '';
+    return;
+  }
+  if (isElementHiddenByStyle(el) === false) {
+    el.style.display = 'none';
+  }
+}
+
+/**
+ * Applies a defensive `opacity: 0; pointer-events: none` fallback when hiding an
+ * overlay/bubble element only if no CSS rule or hiding transition/animation has
+ * already hidden it. Clears the fallback inline styles when `shouldHide` is `false`.
+ */
+export function applyOpacityHiddenFallback(
+  el: HTMLElement,
+  shouldHide: boolean
+): void {
+  if (el instanceof HTMLElement === false) {
+    return;
+  }
+  if (shouldHide !== true) {
+    el.style.opacity = '';
+    el.style.pointerEvents = '';
+    return;
+  }
+  if (isElementHiddenByStyle(el) === false) {
+    el.style.opacity = '0';
+    el.style.pointerEvents = 'none';
+  }
+}
+
+/**
+ * Applies a defensive off-screen minimal fallback specifically for the WebGL avatar
+ * stage element (`#stage`) without ever setting `display: none`, preserving Live2D /
+ * VRM canvas dimensions and WebGL context stability when default CSS is not loaded.
+ */
+export function applyStageMinimalFallback(
+  el: HTMLElement,
+  isMinimal: boolean
+): void {
+  if (el instanceof HTMLElement === false) {
+    return;
+  }
+  if (isMinimal !== true) {
+    el.style.left = '';
+    el.style.opacity = '';
+    el.style.pointerEvents = '';
+    el.style.userSelect = '';
+    return;
+  }
+  if (isElementHiddenByStyle(el) === false) {
+    el.style.left = '100vw';
+    el.style.opacity = '0';
+    el.style.pointerEvents = 'none';
+    el.style.userSelect = 'none';
+  }
+}
+
+/**
  * Traverses and updates all elements in the container matching `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, and `data-i18n-aria`.
  */
 export function updateUIStrings(

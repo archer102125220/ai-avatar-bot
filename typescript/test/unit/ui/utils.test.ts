@@ -3,7 +3,10 @@ import {
   updateUIStrings,
   copyText,
   initSkinModeChangeButton,
-  isElementHiddenByStyle
+  isElementHiddenByStyle,
+  applyHiddenFallback,
+  applyOpacityHiddenFallback,
+  applyStageMinimalFallback
 } from '@/core/ui/utils';
 import { initI18nEngine } from '@/core/i18n';
 import { ENGINE_MODE_MAP } from '@/core/constants';
@@ -360,6 +363,171 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
       } finally {
         spy.mockRestore();
       }
+    });
+  });
+
+  describe('defensive CSS fallback helpers', () => {
+    const makeComputedStyle = (
+      overrides: Partial<CSSStyleDeclaration> = {}
+    ): CSSStyleDeclaration =>
+      ({
+        display: 'block',
+        visibility: 'visible',
+        opacity: '1',
+        pointerEvents: 'auto',
+        width: 'auto',
+        height: 'auto',
+        transitionProperty: 'none',
+        transitionDuration: '0s',
+        animationName: 'none',
+        animationDuration: '0s',
+        ...overrides
+      }) as CSSStyleDeclaration;
+
+    describe('applyHiddenFallback', () => {
+      it('should apply display: none when unstyled and clear it when shown', () => {
+        const el = document.createElement('div');
+        document.body.appendChild(el);
+        try {
+          applyHiddenFallback(el, true);
+          expect(el.style.display).toBe('none');
+
+          // Consecutive hide preserves fallback safely
+          applyHiddenFallback(el, true);
+          expect(el.style.display).toBe('none');
+
+          applyHiddenFallback(el, false);
+          expect(el.style.display).toBe('');
+        } finally {
+          el.remove();
+        }
+      });
+
+      it('should not inject inline display when CSS already hides or animates the element', () => {
+        const el = document.createElement('div');
+        const spy = vi.spyOn(window, 'getComputedStyle');
+        try {
+          spy.mockReturnValue(makeComputedStyle({ opacity: '0' }));
+          applyHiddenFallback(el, true);
+          expect(el.style.display).toBe('');
+
+          spy.mockReturnValue(
+            makeComputedStyle({
+              transitionProperty: 'opacity',
+              transitionDuration: '0.2s'
+            })
+          );
+          applyHiddenFallback(el, true);
+          expect(el.style.display).toBe('');
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it('should safely ignore non-HTMLElement inputs', () => {
+        expect(() =>
+          applyHiddenFallback(null as unknown as HTMLElement, true)
+        ).not.toThrow();
+      });
+    });
+
+    describe('applyOpacityHiddenFallback', () => {
+      it('should apply opacity: 0 and pointer-events: none when unstyled and clear them when shown', () => {
+        const el = document.createElement('div');
+        document.body.appendChild(el);
+        try {
+          applyOpacityHiddenFallback(el, true);
+          expect(el.style.opacity).toBe('0');
+          expect(el.style.pointerEvents).toBe('none');
+          expect(el.style.display).toBe('');
+
+          applyOpacityHiddenFallback(el, false);
+          expect(el.style.opacity).toBe('');
+          expect(el.style.pointerEvents).toBe('');
+        } finally {
+          el.remove();
+        }
+      });
+
+      it('should not inject inline styles when CSS already hides the element', () => {
+        const el = document.createElement('div');
+        const spy = vi.spyOn(window, 'getComputedStyle');
+        try {
+          spy.mockReturnValue(makeComputedStyle({ visibility: 'hidden' }));
+          applyOpacityHiddenFallback(el, true);
+          expect(el.style.opacity).toBe('');
+          expect(el.style.pointerEvents).toBe('');
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it('should safely ignore non-HTMLElement inputs', () => {
+        expect(() =>
+          applyOpacityHiddenFallback(null as unknown as HTMLElement, true)
+        ).not.toThrow();
+      });
+    });
+
+    describe('applyStageMinimalFallback', () => {
+      it('should apply off-screen minimal styles without display: none and clear them when expanded', () => {
+        const stageEl = document.createElement('div');
+        document.body.appendChild(stageEl);
+        try {
+          applyStageMinimalFallback(stageEl, true);
+          expect(stageEl.style.left).toBe('100vw');
+          expect(stageEl.style.opacity).toBe('0');
+          expect(stageEl.style.pointerEvents).toBe('none');
+          expect(stageEl.style.userSelect).toBe('none');
+          expect(stageEl.style.display).toBe('');
+
+          applyStageMinimalFallback(stageEl, false);
+          expect(stageEl.style.left).toBe('');
+          expect(stageEl.style.opacity).toBe('');
+          expect(stageEl.style.pointerEvents).toBe('');
+          expect(stageEl.style.userSelect).toBe('');
+          expect(stageEl.style.display).toBe('');
+        } finally {
+          stageEl.remove();
+        }
+      });
+
+      it('should not inject inline styles when CSS already hides or transitions the stage', () => {
+        const stageEl = document.createElement('div');
+        const spy = vi.spyOn(window, 'getComputedStyle');
+        try {
+          spy.mockReturnValue(
+            makeComputedStyle({
+              opacity: '0',
+              pointerEvents: 'none'
+            })
+          );
+          applyStageMinimalFallback(stageEl, true);
+          expect(stageEl.style.left).toBe('');
+          expect(stageEl.style.opacity).toBe('');
+          expect(stageEl.style.pointerEvents).toBe('');
+          expect(stageEl.style.userSelect).toBe('');
+          expect(stageEl.style.display).toBe('');
+
+          spy.mockReturnValue(
+            makeComputedStyle({
+              transitionProperty: 'transform, opacity',
+              transitionDuration: '0.25s, 0.25s'
+            })
+          );
+          applyStageMinimalFallback(stageEl, true);
+          expect(stageEl.style.left).toBe('');
+          expect(stageEl.style.opacity).toBe('');
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it('should safely ignore non-HTMLElement inputs', () => {
+        expect(() =>
+          applyStageMinimalFallback(null as unknown as HTMLElement, true)
+        ).not.toThrow();
+      });
     });
   });
 });
