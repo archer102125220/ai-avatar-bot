@@ -232,7 +232,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 
 1. **`btn-engine` / `engineButtonEl` / `enableEngineToggle` 歧義消除**：
    - 舊名稱 `engineButtonEl` 與 `enableEngineToggle` 易與大腦引擎（`llmButtonEl`）及本專案之複數引擎架構相撞。
-   - DOM 元素統一重命名為 **`skinModeButtonEl`**（DOM ID 仍維持 `#btn-engine` 確保外部樣式相容）；常數、頂層選項、Store 狀態、正規化結果與 `SkinModeToggleOptions` 的開關屬性亦已於 [`TODO-7` 階段一 (1.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 徹底收斂為單一名稱 **`DEFAULT_ENABLE_SKIN_MODE_TOGGLE`** 與 **`enableSkinModeToggle`**（消除 `isSkinModeToggleEnabled` 與 `enableSkinModeToggle` 雙名稱並存）。
+   - DOM 元素統一重命名為 **`skinModeButtonEl`**（DOM ID 亦已於 [`TODO-7` 階段五](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 同步正名為 **`#btn-skin-mode`**，連同無障礙鍵 **`ui.skinMode.ariaLabel`** 四層 100% 一致 ✅）；常數、頂層選項、Store 狀態、正規化結果與 `SkinModeToggleOptions` 的開關屬性亦已於 [`TODO-7` 階段一 (1.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 徹底收斂為單一名稱 **`DEFAULT_ENABLE_SKIN_MODE_TOGGLE`** 與 **`enableSkinModeToggle`**（消除 `isSkinModeToggleEnabled` 與 `enableSkinModeToggle` 雙名稱並存）。
 2. **全模組語音開關收斂至 `continuousMode`**：
    - 全面替換 UI 內部讀寫的 `convoOn`（`events.ts`、`history.ts`、`dom.ts`）。
 3. **全模組靜音狀態收斂至 `isMuted`**：
@@ -246,7 +246,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
    - UI 介面表現層狀態：維持 **`isThinking`**（視覺面氣泡與動態動畫），由協調層負責事件銜接。
 7. **I18n 引擎實例注入參數命名與語系按鈕標籤對齊（詳見 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)）**：
    - **統一 `i18nEngine` 參數名**：目前 [`core/ui/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L71-L85) 的 `VoiceStatusOptions` 與 `MicStateOptions` 使用縮寫 `i18n?: I18nEngine | null`，而 `UiContext`、`initUi`、`updateUIStrings`、`BrainEngineOptions` 與 `AiAvatarWidget` 皆命名為 `i18nEngine`，應統一對齊為 `i18nEngine`（或直接由 `initUi` 閉包內的 `currentI18nEngine` 自動提供，免除每次更新狀態時重複傳遞）。
-   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L972-L988`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L972-L988) 的 `speechOptions.onLanguageChanged` 重複寫入待協調層收網時一併移除)*。
+   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L972-L988`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L972-L988) 的 `speechOptions.onLanguageChange` 重複寫入待協調層收網時一併移除)*。
    - **語言切換按鈕支援動態自訂語系輪詢**：[`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L169) 的 `langButtonEl.onclick` 目前寫死輪詢靜態常數 `SUPPORTED_LOCALES`（4 語系），若開發者透過 `i18nEngine` 註冊了額外語系（如 `'zh-CN'`、`'fr-FR'`）將無法透過按鈕切換，應改由 `i18nEngine` 提供當前可用語系清單。
    - **`initUi` 初始化自動套用 `updateUIStrings`**：當獨立使用 `@ai-avatar-bot/sdk/ui` 的 `initUi(container, stageEl, i18nEngine)` 且傳入非 `zh-TW` 的 `i18nEngine` 時，應於 `initUi` 內部自動執行一次 `updateUIStrings(container, i18nEngine)`，避免初始 DOM 殘留寫死的繁中預設文字。
 
@@ -266,8 +266,10 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [x] 將 `events.ts`（7 處）與 `history.ts`（1 處）對 `speechEngine.spokenDisplayText` 的賦值，全面改為直接呼叫 `uiDom.toast(message)`。
 - [x] 將 `events.ts` 內的 `ttsRate`、`noSpeechRuns` 遷移為語音引擎已支援的標準命名（`playbackRate`、`consecutiveNoSpeechCount`）。
 - [x] 補齊 `@ai-avatar-bot/sdk/ui` 獨立子路徑匯出、`CustomEnginesConfig.ui` 整顆引擎取代支援，並讓 `initUi(container)` 支援可選自動建立 `#stage`；另已於 [`TODO-7` 階段四 (4.2-4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 新增 `async setupUiEngine` 包覆 `try/catch` 與非空物件最小檢查（兼顧 Headless UI 彈性與自動降級回預設 `initUi`）✅。
-- [x] 配合 [`TODO-7` 階段三 (3.3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，將 `widget.isMinimal` 納入 `rootStore` 並於協調層建立帶相等性守衛的 `rootStore ⇄ uiDom.isMinimal` 雙向安全橋接（完整支援 `customEngines.ui` / Headless UI 訂閱與反向更新）。
-- [ ] *(待評估)* 獨立使用 `@ai-avatar-bot/sdk/ui`（無協調器）時，評估 `uiDom.isMinimal` 變更是否應由 `UiEngine` 自行驅動預設 `minimalEl` / `stageEl` 顯隱（目前僅更新 `UiEngineStore`，DOM 顯隱邏輯位於協調器 `widget.showMinimalEl()` / `hiddenMinimalEl()`）。
+- [x] 配合 [`TODO-7` 階段三 (3.3)、階段四 (4.8) 與階段五](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)：
+  - 將 `widget.isMinimal` 納入 `rootStore` 並建立 `rootStore ⇄ uiDom.isMinimal` 雙向安全橋接；並已於階段五落實 `UiEngine` 獨立自驅動 `isMinimal`（`[css-is-minimal]` ＋ `inert` ＋ 底線 `_` CSS 變數 `--stage_minimal_*` / `--minimal_*`）與 `isHistoryOpen`（`[css-is-open]` ＋ `inert` ＋ `aria-expanded` ＋ `--history_panel_display`，同步修復 `onSetHistoryOpen` Store 失步）✅。
+  - 抽離共用防呆樣式偵測與保底工具（`core/ui/utils.ts`：`isElementHiddenByStyle`、`applyHiddenFallback`、`applyOpacityHiddenFallback`、`applyStageMinimalFallback`），統一收斂全 `core/` 顯隱元素（`stageEl`、`minimalEl`、`historyPanelEl`、`suggestionsEl`、`bubbleEl`、`skinModeButtonEl`（`#btn-skin-mode`）、`voiceLiveEl`、`directWarnEl`）至 `[css-is-*]` ＋ CSS 變數，兼顧「有 CSS 零 inline style 侵入／不切斷動畫」與「無 CSS 自動保底」✅。
+  - 補齊 `CustomModeConfig` 與 `renderSuggestions()` 對 `modes[mode].suggestedQuestions` / `suggestedTitle` 的多語系支援（階段四 4.8）✅。
 - [ ] 配合 TODO 1，在大腦 `BrainStoreState`（[`core/brain/internal-store.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/internal-store.ts)）擴充雙軌屬性：
   - **`displayText`**（視覺顯示軌，含思考提示 `'讓我想想…'` 與串流逐字打字）➔ 由 `UIEngine` 監聽並更新 `bubbleText`。
   - **`spokenText`**（語音發聲軌，僅含需朗讀之完句，思考時不觸發）➔ 由 `SpeechEngine` 監聽並觸發 `speak()`。

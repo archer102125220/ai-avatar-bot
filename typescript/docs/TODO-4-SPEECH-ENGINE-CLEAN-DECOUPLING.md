@@ -42,9 +42,9 @@
     1. **`DEFAULT_STT_MESSAGES` 與 `core/i18n/locales/*.ts` 的 `speech.*` 雙軌字典分裂（8 個死鍵 + 4 個未入庫硬編碼字串）**：
        - [`core/i18n/locales/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/locales/zh-TW.ts#L44-L52) 四語系字典中雖已定義 9 個 `speech.*` 鍵，但除了 `speech.sessionEnded` 被 [`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L82) 讀取外，其餘 8 個鍵（`speech.unsupported`、`speech.micError`、`speech.startFailed`、`speech.listening`、`speech.permissionDenied`、`speech.noSpeech`、`speech.bgStop`、`speech.noSpeechAbort`）在全專案 **0 次引用**！
        - [`core/speech/stt.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/stt.ts#L48-L139) 另行硬編碼了一份完全重複的 `DEFAULT_STT_MESSAGES` 與 `getSttMessage()`，且多出一個未收錄於 `locales/*.ts` 的 `requestPermission`（`'正在取得麥克風權限…'`）；此外 [`core/speech/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts) 還硬編碼了 L637 `'已停止回答，請繼續說…'`（`interruptForVoice`）、L822 `'你：' + text + '…'`（STT 暫時預覽，未復用 `brain.userPrefix`）與 L825 `'正在辨識：' + text`。這導致開發者透過 `i18nMessages` 覆寫 `speech.*` 時，STT 引擎完全不會生效。
-    2. **`SpeechEngine.setLocale()` 語言標籤硬編碼與 `onLanguageChanged` 三重觸發衝突**：
+    2. **`SpeechEngine.setLocale()` 語言標籤硬編碼與頂層 `onLocaleChange` 三重觸發衝突**：
        - [`core/speech/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L709-L727) 在 `setLocale(locale)` 內硬編碼了 `'英文 (English)'`、`shortLabel = 'English'` 等標籤並觸發 `emitLanguageChange(locale, label, shortLabel)`，與 [`core/i18n/constants.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/constants.ts#L24-L29) 的 `LOCALE_LABELS`（`{ label: 'English (US)', shortLabel: 'EN' }`）互相衝突（註：`locales/*.ts` 中重複的 `'ui.lang.buttonText'` 已於 I18n Tier 1 移除）。
-       - 當呼叫 `i18nEngine.setLocale()` 時，[`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L394-L443) 先執行 `rootStore.setState({ locale })`（觸發 `setupStoreSubscribers` L285 呼叫第 1 次 `speechEngine.setLocale`），接著 L403 又手動呼叫第 2 次 `speechEngine.setLocale`，最後 L435–L442 又直接觸發第 3 次 `options.onLanguageChanged`！導致單次語系切換會連續觸發 **3 次** `onLanguageChanged`，且前兩次與第三次的 `label` / `shortLabel` 參數值完全不同。
+       - 當呼叫 `i18nEngine.setLocale()` 時，[`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L394-L443) 先執行 `rootStore.setState({ locale })`（觸發 `setupStoreSubscribers` L285 呼叫第 1 次 `speechEngine.setLocale` ➔ 經 `engine-factory.ts` `speechOptions.onLanguageChange` 派發第 1 次 `onLocaleChange`），接著 L403 又手動呼叫第 2 次 `speechEngine.setLocale`（派發第 2 次），最後 L435–L442 又直接觸發第 3 次 `options.onLocaleChange`！導致單次語系切換會連續觸發 **3 次** 頂層 `onLocaleChange`（原舊名 `onLanguageChanged` 已於階段二正名），且前兩次與第三次的 `label` / `shortLabel` 參數值完全不同。
     3. **點擊化身問候語 `greeting.*` 未接線（3 個死鍵）**：
        - `core/i18n/locales/*.ts` 定義了 `greeting.default`、`greeting.companion`、`greeting.assistant`，但 [`core/orchestrator/interaction.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L74-L181) 卻以 `if (/en/i.test(currentLocale))` 硬編碼四語系問候語，未接入 `i18nEngine`。
     4. **工具引擎硬編碼字串**：[`core/tools/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/tools/index.ts) 內部硬編碼了 16+ 處繁體中文提示字串與語音意圖正則（如 L178 參數詢問、L250/L373/L924/L929 確認與取消正則 `/^(取消|不要|算了|cancel)$/i`、L406–L411 候選序號正則 `/(?:第一|1|一)/`、L254/L386/L437/L492/L582/L610/L678/L736/L820/L878/L881/L944 狀態文字），且 [`core/tools/validator.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/tools/validator.ts#L160-L249) 內部硬編碼了 11 處繁體中文驗證錯誤訊息（如 `'必須是整數'`、`'為必填'` 等），目前完全未接入 `i18nEngine`。
@@ -76,14 +76,14 @@
   * **已拍板規格**：與大腦 TODO 1 雙軌 Store 鏡像對齊。當大腦更新發聲軌 `spokenText`（觸發 `onSpokenTextChange(text)`）時，Orchestrator 監聽並直接執行 `speechEngine.speak(text)`，自 `SpeechEngine` 徹底移除 `spokenAudioText` 與 `spokenAudioState`。
   * **收集進度**：✅ 已與 TODO 1 & TODO 5 完成雙軌規格對齊，待協調層整合時一併收網。
 
-- [ ] **耦合項 06（RootStore / Widget 全域開關名稱收斂）**：
+- [x] **耦合項 06（RootStore / Widget 全域開關名稱收斂）**：
   * **現狀**：全專案多處散落 `convoOn`（口語縮寫）與 `ttsMuted`（前綴不一致），包含 `ToolsEngineOptions.isConvoOn`（[`core/tools/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/tools/types.ts#L377) 與 [`core/orchestrator/engine-factory.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1313)）亦直接讀取 `speechEngine.convoOn`。
-  * **待收集規格**：在 Orchestrator 與 RootStore 重構時，統一將狀態屬性提升為標準的 `continuousMode` 與 `isMuted`，並隨耦合項 01 移除 `ToolsEngine` 的 `isConvoOn`。
-  * **收集進度**：⏳ 待協調層整合時一併收網。
+  * **已收集規格**：在協調層收網並配合 [`TODO-7` 階段六 (6.1)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 全套件命名一致性總體檢時，統一將狀態屬性提升為標準的 `continuousMode` 與 `isMuted`，並隨耦合項 01 移除 `ToolsEngine` 的 `isConvoOn`。
+  * **收集進度**：✅ 已完成全點位盤點與規格收集（待協調層整合與階段六一併收網）。
 
 - [x] **耦合項 07（串流管線 `drainSentences` 純函式化與實例轉發方法移除 — 已完成 ✅）**：
   * **完成狀態**：已於 [`TODO-7` 階段四 (4.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成——移除 `StreamSpeechState.buf` 雙緩衝、`pipeline-stream.ts` 5 處全面改為直接呼叫頂層純函式 `import { drainSentences } from '@/core/speech'`，並自 `SpeechEngine` 介面與實例徹底移除 `@deprecated drainSentences` 方法，同時更新 `pipeline.test.ts` 與 `speech-index.test.ts` ✅。
-  * **附帶完成（動態性別／語系 Neural TTS 音色同步修復 ✅）**：配合 [`TODO-7` 階段四 (4.7)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步，並於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色。
+  * **附帶完成（動態性別／語系 Neural TTS 音色同步與模式切回還原修復 ✅）**：配合 [`TODO-7` 階段四 (4.7 & 4.8)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步、於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色，並於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音自動還原機制。
   * **收集進度**：✅ 已實作並全數通過單元測試與型別檢查。
 
 - [x] **耦合項 08（UI 與頂層 `AvatarBotOptions` 語音新舊別名全面收斂）**：
@@ -227,7 +227,8 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
 - [ ] `core/speech/` 完全清除 `spokenAudioText`、`spokenDisplayText`、`isProcessing`、`onTapTimer`、`triggerTap()` 以及剩餘過渡期 `@deprecated` 別名（`preloadTapGreeting`、`ttsRate`、`noSpeechRuns`、`onSpeakingEnd`、舊式 `-ed` 回呼；註：實例方法 `drainSentences` 已於 TODO-7 階段四移除 ✅，`onSpeaking` 已轉正為每句播報事件而保留）。
 - [ ] `core/tools/` 徹底移除 `onSpokenAudioPlayNow`，改發送中立通知回呼。
 - [ ] `core/i18n/` 完整接管語音模組的所有提示訊息字典與語言顯示標籤。
-- [ ] `core/ui/` 完整接管字幕氣泡 DOM 生命週期與 6 秒定時器，移除 `UiDom.onTapTimer` 死屬性，並於 `events.ts` 改用 `playbackRate` 與 `consecutiveNoSpeechCount`。
+- [x] `core/ui/` 已建立 `UiEngineStore` 與自主 6 秒 `bubbleTimer`（`uiDom.toast()`）、移除 `UiDom.onTapTimer` 死屬性，並於 `events.ts` 遷移為 `playbackRate` 與 `consecutiveNoSpeechCount` ✅。
+- [ ] `core/ui/` 搭配協調層接上大腦視覺軌 `displayText`，徹底切斷字幕氣泡對 `speechEngine.spokenDisplayText` 的最後依賴。
 - [ ] `core/orchestrator/interaction.ts` 自主維護點擊防抖，直接呼叫 `preloadAudio()` 與 `speak()`。
 - [ ] `core/orchestrator/pipeline-*.ts` 全面改用 `speechEngine.speak()` 與 `isMuted` *(註：`pipeline-stream.ts` 改用頂層純函式 `import { drainSentences } from '@/core/speech'` 與移除 `StreamSpeechState.buf` 已於 TODO-7 階段四完成 ✅)*。
 - [x] `core/speech/` 與 `core/orchestrator/`（`AvatarBotOptions`、`engine-factory.ts`）已完成模式 A 三段式語音生命週期（`onSpeakStart` 初次開口 1 次 ➔ `onSpeaking` 每句連續播報 ➔ `onSpeakEnd` 全部結束）與回呼正名（`onMicStateChange`、`onVoiceStatusChange`、`onLocaleChange`）✅。

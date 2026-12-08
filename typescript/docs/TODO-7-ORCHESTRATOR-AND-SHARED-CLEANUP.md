@@ -4,7 +4,7 @@
 > **文件狀態**：逐步討論與分階段推進中 (Living Master Checklist)  
 > **建立日期**：2026-11-26  
 > **關聯核心**：`core/constants.ts`、`core/types.ts`、`core/index.ts`、`core/plugins/emotion-tools.ts`、`core/orchestrator/*`  
-> **關聯規格書**：[`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)
+> **關聯規格書**：[`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)、[`TODO-8`](./TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md)
 
 ---
 
@@ -26,8 +26,8 @@
 | **階段二** | **頂層初始化參數 `AvatarBotOptions`** | `core/orchestrator/types.ts`、`options.ts`、`index.ts`、`widget.ts`、`subscribers.ts`、`interaction.ts`、`engine-factory.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L58 – L77 |
 | **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts`、`options.ts`、`types.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L80 – L100 |
 | **階段四** | **協調器內部管線、工廠、內建插件與語音性別同步** | `engine-factory.ts`、`pipeline-*.ts`、`options.ts`、`index.ts`、`subscribers.ts`、`interaction.ts`、`widget.ts`、`core/plugins/*`、`core/speech/*` | ✅ 已拍板 | ✅ 已完成 | L103 – L132 |
-| **階段五** | **跨引擎規格書同步** | `docs/TODO-1.md`、`TODO-4.md`、`TODO-5.md`、`TODO-6.md` | ✅ 已同步 | ✅ 已完成 | L136 – L146 |
-| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L150 – L165 |
+| **階段五** | **跨引擎規格書總對帳、無障礙鍵／ID 正名與全專案 UI 狀態屬性／CSS 保底收斂** | `docs/TODO-1/4/5/6.md`、`core/ui/*`、`core/i18n/locales/*`、`core/orchestrator/widget.ts`、`engine-factory.ts`、`style/style.scss` | ✅ 已拍板 | ✅ 已完成 | L136 – L154 |
+| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L157 – L172 |
 
 ---
 
@@ -50,7 +50,7 @@
        - `BRAIN_FALLBACK_TYPE_MAP` ⇄ `BRAIN_ENGINE_TYPE_MAP`（對齊 `onBrainFallback` 回呼攔截情境）
     3. 執行期實例（`AiAvatarWidget` 與 `BrainEngine`）移除重複掛載的別名 Getter（`BRAIN_FALLBACK_TYPE_MAP`、`FINISH_REASON_MAP`），實例層僅留唯一主名稱。
 - [x] **1.4 2D/3D 外觀模式切換開關正名與單一名稱收斂（方案 B + 徹底統一為 `enableSkinModeToggle`）**
-  - **位置**：[core/constants.ts#L789](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L789)、[orchestrator/types.ts#L301](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L301)（及 L642, L739）、[orchestrator/options.ts#L63](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L63)（及 L92, L194, L275, L315）、[orchestrator/index.ts#L60](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L60)（及 L225）、[orchestrator/widget.ts#L557-L566](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L557-L566)、[orchestrator/engine-factory.ts#L1486-L1495](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1486-L1495)、[core/ui/types.ts#L109](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L109)、[core/ui/utils.ts#L92](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/utils.ts#L92)
+  - **位置**：[core/constants.ts#L789](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/constants.ts#L789)、[orchestrator/types.ts#L301](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts#L301)（及 L642, L739）、[orchestrator/options.ts#L63](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts#L63)（及 L92, L194, L275, L315）、[orchestrator/index.ts#L60](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L60)（及 L225）、[orchestrator/widget.ts#L557-L566](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L557-L566)、[orchestrator/engine-factory.ts#L1507-L1515](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1507-L1515)、[core/ui/types.ts#L109](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L109)、[core/ui/utils.ts#L372](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/utils.ts#L372)
   - **已拍板決策**：採用方案 B 並徹底收斂為單一名稱 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與 `enableSkinModeToggle`（連同 `NormalizedOptionsResult` 與 `SkinModeToggleOptions` 的 `isSkinModeToggleEnabled` 一併統一為 `enableSkinModeToggle`，消除同一布林開關出現兩種命名格式的混亂）。
 
 ---
@@ -133,17 +133,24 @@
 
 ---
 
-## 📄 階段五：跨引擎規格書（`TODO-1`、`TODO-4`、`TODO-5`、`TODO-6`）同步更新（✅ 已完成）
+## 📄 階段五：跨引擎規格書總對帳、無障礙鍵／ID 正名與全專案 UI 狀態屬性／CSS 保底收斂（✅ 已完成）
 
-- [x] **5.1 同步更新 4 份 TODO 文件的跨引擎收網清單（已隨階段一～四全數同步完成 ✅）**
-  - **已同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md) & [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)**：
-    - `pipeline-user.ts` 與 `onSpokenAudioPlayNow` 在非串流／例外路徑下之 `skinEngine.gestureName = 'thinking'` 與 `speechEngine.isProcessing` 歸位（階段四 4.5 ✅）。
-    - `core/plugins/emotion-tools.ts` 與 `core/plugins/gesture-tools.ts` 表情／動作職責徹底拆分（階段四 4.6 ✅，對齊 `TODO-1` 耦合點 03）。
-    - `setupUiEngine` 容錯與 Headless UI 防呆（階段四 4.2-4 ✅）；`widget.isMinimal ⇄ uiDom.isMinimal` 雙向安全橋接（階段三 3.3 ✅）；`BrainEngine` 8 個大寫常數 Getter 移除（階段三 3.1 ✅）；`enableSkinModeToggle` 與常數型別 SSOT（階段一 ✅）。
+- [x] **5.1 跨引擎規格書（`TODO-1`、`TODO-4`、`TODO-5`、`TODO-6`）總對帳與行號全面校正**
+  - **已同步至 [`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)**：
+    - 以刪除線＋已完成備註更新 3 處已修復項目（`ToolsEngineOptions.onUpdateChatMessage`、`prepareTool` 第 5 參數 `context` 與 `offerTool`、`skinEngine.setEmotion` 不再改寫 `gestureName`）；同步階段四 4.5（思考手勢與 `isProcessing` 歸位）、4.6（`emotion-tools.ts` / `gesture-tools.ts` 拆分）、4.8（`isolateModeHistory: true` `chatLog` 跨模式隔離修復），以及階段一～三之常數型別 SSOT 與大寫 Getter 移除；全面校正程式碼行號錨點。
   - **已同步至 [`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)**：
-    - `StreamSpeechState` 移除 `buf`、`pipeline-stream.ts` 切換頂層純函式 `drainSentences` 與徹底移除 `@deprecated SpeechEngine.drainSentences` 實例方法（階段四 4.4 ✅，耦合項 07 結案）；動態切換性別／語系 Neural TTS 音色同步修復（階段四 4.7 ✅）；頂層語音與語系回呼正名（階段二 ✅）。
-  - **已同步至 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
-    - `setupI18nEngine` 非同步工廠與 `validateI18nEngine()` 接入（階段四 4.2-3 ✅）；頂層 `localeLabels` 轉發與 `onLocaleChange` 正名（階段二 ✅）。
+    - 對齊頂層語系回呼名稱 `onLocaleChange`（標明三重觸發仍待 `TODO-6` 收網）；補齊階段四 4.4（`drainSentences` 純函式化）、4.7（動態性別／語系 Neural TTS 音色同步）與 4.8（切回無專屬 `voice` 模式語音自動還原）；耦合項 06 標記盤點完成並關聯階段六 6.1；拆分驗收清單區分 UI 已完成項目與大腦 `displayText` 待收網項目；全面校正行號。
+  - **已同步至 [`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md) & [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)**：
+    - 對齊 `onLocaleChange` 與 `speechOptions.onLanguageChange` 敘述；同步階段四 4.2-3（`setupI18nEngine`）、4.2-4（`setupUiEngine`）、4.8（`modes[mode].suggestedQuestions` / `suggestedTitle` 多語系解析）；回寫階段五 `ui.skinMode.ariaLabel`、`#btn-skin-mode` 與 `UiEngine` 自驅動狀態屬性／CSS 保底成果；全面校正行號。
+- [x] **5.2 無障礙鍵與按鈕 ID 四層正名（`ui.skinMode.ariaLabel` & `#btn-skin-mode`）**
+  - **位置**：[core/ui/dom.ts#L174-L180](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L174-L180)、[core/i18n/locales/zh-TW.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/locales/zh-TW.ts)、`en-US.ts`、`ja-JP.ts`、`ko-KR.ts`、[style/style.scss#L209-L213](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/style/style.scss#L209-L213)
+  - **已完成內容**：將 `ui.engine.ariaLabel` 與 `#btn-engine` 全面正名為 `ui.skinMode.ariaLabel` 與 `#btn-skin-mode`，與 `skinModeButtonEl`、`enableSkinModeToggle`、`DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 達成四層 100% 語意一致。
+- [x] **5.3 `isMinimal` / `isHistoryOpen` 自驅動重構 ＋ 全專案防呆 CSS 隱藏偵測與底線 `_` CSS 變數化**
+  - **位置**：[core/ui/utils.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/utils.ts)、[core/ui/dom.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts)、[core/ui/history.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/history.ts)、[core/orchestrator/widget.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts)、[core/orchestrator/engine-factory.ts](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts)、[style/style.scss](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/style/style.scss)
+  - **已完成內容**：
+    1. 於 `core/ui/utils.ts` 建立共用防呆偵測與分流保底函式（`isElementHiddenByStyle`、`applyHiddenFallback`、`applyOpacityHiddenFallback`、`applyStageMinimalFallback`，全附完整 JSDoc）：偵測 `display: none`、`visibility: hidden/collapse`、`opacity: 0`、`pointer-events: none`、`0px` 寬高與進行中之隱藏轉場／動畫，兼顧「有 CSS 零 inline style 侵入／不切斷動畫」與「無 CSS 自動保底」，且 `#stage` 專屬避開 `display: none` 保護 WebGL Canvas。
+    2. `initUi()` 透過 `store.subscribe('isMinimal')` 與 `store.subscribe('isHistoryOpen')` 獨立自驅動 DOM 屬性與 `inert` / `aria-expanded`（同步修復 `onSetHistoryOpen` 的 `UiEngineStore` 失步）；`widget.ts` 的 `showMinimalEl()` / `hiddenMinimalEl()` 移除無條件 inline style 改由 `[css-is-minimal]` ＋ 保底驅動。
+    3. 全 `core/` 顯隱元素（`stageEl`、`minimalEl`、`historyPanelEl`、`suggestionsEl`、`bubbleEl`、`skinModeButtonEl`、`voiceLiveEl`、`directWarnEl`）全面收斂為 `[css-is-*]` ＋ 共用保底，並於 `style/style.scss` 採巢狀寫法新增 13 個底線 `_` 命名 CSS 變數（`--stage_minimal_*`、`--minimal_*`、`--history_panel_display`、`--voice_live_display`、`--direct_warn_display`）。
 
 ---
 
