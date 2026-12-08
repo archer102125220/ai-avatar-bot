@@ -80,7 +80,9 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('true');
       expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
       expect(uiDom.suggestionsEl.style.display).toBe('none');
+      expect(uiDom.bubbleEl.getAttribute('css-is-hidden')).toBe('true');
       expect(uiDom.bubbleEl.style.opacity).toBe('0');
+      expect(uiDom.bubbleEl.style.pointerEvents).toBe('none');
 
       // Consecutive closed call must preserve hidden fallback style
       setHistoryOpen(getContext(), true);
@@ -95,7 +97,34 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('false');
       expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('false');
       expect(uiDom.suggestionsEl.style.display).toBe('');
+      expect(uiDom.bubbleEl.getAttribute('css-is-hidden')).toBeNull();
       expect(uiDom.bubbleEl.style.opacity).toBe('');
+      expect(uiDom.bubbleEl.style.pointerEvents).toBe('');
+    });
+
+    it('should not inject inline styles for suggestionsEl or bubbleEl when CSS already hides them', () => {
+      const spy = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+        display: 'block',
+        visibility: 'visible',
+        opacity: '0',
+        pointerEvents: 'none',
+        width: 'auto',
+        height: 'auto',
+        transitionProperty: 'none',
+        transitionDuration: '0s',
+        animationName: 'none',
+        animationDuration: '0s'
+      } as CSSStyleDeclaration);
+      try {
+        setHistoryOpen(getContext(), true);
+        expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
+        expect(uiDom.suggestionsEl.style.display).toBe('');
+        expect(uiDom.bubbleEl.getAttribute('css-is-hidden')).toBe('true');
+        expect(uiDom.bubbleEl.style.opacity).toBe('');
+        expect(uiDom.bubbleEl.style.pointerEvents).toBe('');
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 

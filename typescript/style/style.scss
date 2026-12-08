@@ -238,25 +238,33 @@
     opacity 0.22s,
     transform 0.22s;
   pointer-events: none;
-}
-#bubble::after {
-  content: '';
-  position: absolute;
-  right: 38px;
-  bottom: -7px;
-  width: 14px;
-  height: 14px;
-  background: var(--surface);
-  transform: rotate(45deg);
-}
-#bubble[css-is-show='true'] {
-  opacity: 1;
-  transform: none;
-}
-#bubble[css-is-thinking='true'] {
-  color: var(--thought-text-summary);
-  font-style: italic;
-  animation: bubble-thinking-pulse 1.8s ease-in-out infinite alternate;
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: 38px;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    background: var(--surface);
+    transform: rotate(45deg);
+  }
+
+  &[css-is-show='true'] {
+    opacity: 1;
+    transform: none;
+  }
+
+  &[css-is-thinking='true'] {
+    color: var(--thought-text-summary);
+    font-style: italic;
+    animation: bubble-thinking-pulse 1.8s ease-in-out infinite alternate;
+  }
+
+  &[css-is-hidden='true'] {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 @keyframes bubble-thinking-pulse {
   from {

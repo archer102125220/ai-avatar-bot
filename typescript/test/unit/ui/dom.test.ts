@@ -230,10 +230,18 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.bubbleEl.getAttribute('css-is-show')).toBe('true');
     expect(uiDom.bubbleEl.getAttribute('css-is-thinking')).toBeNull();
 
-    // 3. Hide bubble
+    // 3. Hide bubble (triggers opacity fallback when no CSS hides it)
     uiDom.updateBubble(undefined, { show: false });
     expect(uiDom.bubbleEl.getAttribute('css-is-show')).toBeNull();
+    expect(uiDom.bubbleEl.style.opacity).toBe('0');
+    expect(uiDom.bubbleEl.style.pointerEvents).toBe('none');
     expect(uiDom.isBubbleVisible).toBe(false);
+
+    // 4. Show bubble again clears opacity fallback
+    uiDom.updateBubble('再次顯示', { show: true });
+    expect(uiDom.bubbleEl.getAttribute('css-is-show')).toBe('true');
+    expect(uiDom.bubbleEl.style.opacity).toBe('');
+    expect(uiDom.bubbleEl.style.pointerEvents).toBe('');
   });
 
   it('should automatically create default #stage when stageEl is omitted (standalone usage)', () => {
@@ -269,10 +277,12 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       expect(uiDom.isBubbleVisible).toBe(true);
       expect(uiDom.bubbleEl.getAttribute('css-is-show')).toBe('true');
 
-      // 3. After timeout expires, bubble auto-dismisses
+      // 3. After timeout expires, bubble auto-dismisses with defensive opacity fallback
       vi.advanceTimersByTime(1);
       expect(uiDom.isBubbleVisible).toBe(false);
       expect(uiDom.bubbleEl.getAttribute('css-is-show')).toBeNull();
+      expect(uiDom.bubbleEl.style.opacity).toBe('0');
+      expect(uiDom.bubbleEl.style.pointerEvents).toBe('none');
 
       // 4. Reactive property setters
       uiDom.bubbleText = '直接設定文字';

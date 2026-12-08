@@ -2,7 +2,11 @@ import '@/style/style.scss';
 import type { I18nEngine } from '@/core/i18n';
 import { AVATAR_MODE_MAP, DEFAULT_BUBBLE_DISMISS_MS } from '@/core/constants';
 import { createUiStore } from './store';
-import { applyHiddenFallback, applyStageMinimalFallback } from './utils';
+import {
+  applyHiddenFallback,
+  applyOpacityHiddenFallback,
+  applyStageMinimalFallback
+} from './utils';
 import type {
   UiDom,
   VoiceStatusOptions,
@@ -467,12 +471,7 @@ export function initUi(
         const suggestionsIsClose =
           nextListening === true || nextContinuousMode === true;
         suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
-
-        if (suggestionsIsClose === false) {
-          suggestionsEl.style.display = '';
-        } else if (window.getComputedStyle(suggestionsEl).display !== 'none') {
-          suggestionsEl.style.display = 'none';
-        }
+        applyHiddenFallback(suggestionsEl, suggestionsIsClose);
       }
     },
     updateBubble(text?: string, options?: UpdateBubbleOptions) {
@@ -494,8 +493,12 @@ export function initUi(
         nextIsBubbleVisible = options.show;
         if (options.show === true) {
           bubbleEl.setAttribute('css-is-show', 'true');
+          if (bubbleEl.getAttribute('css-is-hidden') !== 'true') {
+            applyOpacityHiddenFallback(bubbleEl, false);
+          }
         } else {
           bubbleEl.removeAttribute('css-is-show');
+          applyOpacityHiddenFallback(bubbleEl, true);
         }
       }
       if (typeof options?.isThinking === 'boolean') {
@@ -521,6 +524,7 @@ export function initUi(
         bubbleTimer = setTimeout(() => {
           bubbleTimer = null;
           bubbleEl.removeAttribute('css-is-show');
+          applyOpacityHiddenFallback(bubbleEl, true);
           store.setState({ isBubbleVisible: false });
         }, options.autoDismissMs);
       }

@@ -1,4 +1,8 @@
-import { copyText, applyHiddenFallback } from './utils';
+import {
+  copyText,
+  applyHiddenFallback,
+  applyOpacityHiddenFallback
+} from './utils';
 import type { UiContext } from './types';
 import type { ToolChatMessage, ToolRouteCandidate } from '@/core/tools';
 
@@ -39,22 +43,17 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
       context.speechEngine?.isListening === true ||
       context.speechEngine?.convoOn === true;
     suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
-
-    if (suggestionsIsClose === false) {
-      suggestionsEl.style.display = '';
-    } else if (window.getComputedStyle(suggestionsEl).display !== 'none') {
-      suggestionsEl.style.display = 'none';
-    }
+    applyHiddenFallback(suggestionsEl, suggestionsIsClose);
   }
 
   if (bubbleEl instanceof HTMLElement) {
     if (open === true) {
-      bubbleEl.style.opacity = '0';
-      bubbleEl.style.pointerEvents = 'none';
+      bubbleEl.setAttribute('css-is-hidden', 'true');
+      applyOpacityHiddenFallback(bubbleEl, true);
       renderHistory(context);
     } else {
-      bubbleEl.style.opacity = '';
-      bubbleEl.style.pointerEvents = '';
+      bubbleEl.removeAttribute('css-is-hidden');
+      applyOpacityHiddenFallback(bubbleEl, false);
     }
   }
 }
