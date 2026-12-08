@@ -288,8 +288,34 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       uiDom.isHistoryOpen = true;
       expect(uiDom.getState().isHistoryOpen).toBe(true);
 
+      // Initial minimal state attributes & focus isolation
+      expect(container.getAttribute('css-is-minimal')).toBe('false');
+      expect(stageEl.getAttribute('css-is-minimal')).toBe('false');
+      expect(stageEl.inert).toBe(false);
+      expect(uiDom.minimalEl.getAttribute('css-is-minimal')).toBe('false');
+      expect(uiDom.minimalEl.inert).toBe(true);
+      expect(uiDom.minimalEl.style.display).toBe('none');
+
       uiDom.isMinimal = true;
       expect(uiDom.getState().isMinimal).toBe(true);
+      expect(container.getAttribute('css-is-minimal')).toBe('true');
+      expect(stageEl.getAttribute('css-is-minimal')).toBe('true');
+      expect(stageEl.inert).toBe(true);
+      expect(stageEl.style.display).toBe('');
+      expect(stageEl.style.left).toBe('100vw');
+      expect(uiDom.minimalEl.getAttribute('css-is-minimal')).toBe('true');
+      expect(uiDom.minimalEl.inert).toBe(false);
+      expect(uiDom.minimalEl.style.display).toBe('');
+
+      uiDom.isMinimal = false;
+      expect(uiDom.getState().isMinimal).toBe(false);
+      expect(container.getAttribute('css-is-minimal')).toBe('false');
+      expect(stageEl.getAttribute('css-is-minimal')).toBe('false');
+      expect(stageEl.inert).toBe(false);
+      expect(stageEl.style.left).toBe('');
+      expect(uiDom.minimalEl.getAttribute('css-is-minimal')).toBe('false');
+      expect(uiDom.minimalEl.inert).toBe(true);
+      expect(uiDom.minimalEl.style.display).toBe('none');
 
       unsubscribe();
     } finally {

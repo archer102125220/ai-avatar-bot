@@ -11,7 +11,12 @@ import {
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
-import { renderSuggestions, type UiDom } from '@/core/ui';
+import {
+  renderSuggestions,
+  applyHiddenFallback,
+  applyStageMinimalFallback,
+  type UiDom
+} from '@/core/ui';
 import type { I18nEngine } from '@/core/i18n';
 import type { BrainEngine, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
@@ -49,6 +54,44 @@ export function createAvatarWidget({
   handleUser
 }: CreateAvatarWidgetParams): AiAvatarWidget {
   const isIframe = options?.isIframe === true;
+
+  /**
+   * Synchronizes `[css-is-minimal]` state attributes, focus isolation (`inert`),
+   * and defensive no-CSS fallbacks for the widget container, stage(s), and floating
+   * minimal launcher button.
+   *
+   * @param isMinimal - `true` to collapse into minimal launcher; `false` to expand stage.
+   */
+  const syncMinimalElements = (isMinimal: boolean): void => {
+    const minimalAttr = isMinimal === true ? 'true' : 'false';
+    const skinEngine = getEngines().skinEngine;
+    const uiDom = getUiDom();
+
+    if (container instanceof HTMLElement) {
+      container.setAttribute('css-is-minimal', minimalAttr);
+    }
+
+    const skinStageEl =
+      skinEngine?.stageEl instanceof HTMLElement ? skinEngine.stageEl : null;
+    const uiStageEl =
+      uiDom?.stageEl instanceof HTMLElement ? uiDom.stageEl : null;
+
+    if (skinStageEl instanceof HTMLElement) {
+      skinStageEl.setAttribute('css-is-minimal', minimalAttr);
+      skinStageEl.inert = isMinimal === true;
+      applyStageMinimalFallback(skinStageEl, isMinimal === true);
+    }
+    if (uiStageEl instanceof HTMLElement && uiStageEl !== skinStageEl) {
+      uiStageEl.setAttribute('css-is-minimal', minimalAttr);
+      uiStageEl.inert = isMinimal === true;
+      applyStageMinimalFallback(uiStageEl, isMinimal === true);
+    }
+    if (uiDom?.minimalEl instanceof HTMLElement) {
+      uiDom.minimalEl.setAttribute('css-is-minimal', minimalAttr);
+      uiDom.minimalEl.inert = isMinimal !== true;
+      applyHiddenFallback(uiDom.minimalEl, isMinimal !== true);
+    }
+  };
 
   const aiAvatarWidget: AiAvatarWidget = {
     get options(): AvatarBotOptions {
@@ -184,30 +227,10 @@ export function createAvatarWidget({
       }
     },
     showMinimalEl(): void {
-      const skinEngine = getEngines().skinEngine;
-      const uiDom = getUiDom();
-      const stageEl = skinEngine?.stageEl ?? uiDom?.stageEl;
-      if (stageEl instanceof HTMLElement) {
-        stageEl.style.left = '100vw';
-        stageEl.style.opacity = '0';
-        stageEl.style.userSelect = 'none';
-      }
-      if (uiDom?.minimalEl instanceof HTMLElement) {
-        uiDom.minimalEl.style.display = 'flex';
-      }
+      syncMinimalElements(true);
     },
     hiddenMinimalEl(): void {
-      const skinEngine = getEngines().skinEngine;
-      const uiDom = getUiDom();
-      const stageEl = skinEngine?.stageEl ?? uiDom?.stageEl;
-      if (stageEl instanceof HTMLElement) {
-        stageEl.style.left = '';
-        stageEl.style.opacity = '1';
-        stageEl.style.userSelect = 'auto';
-      }
-      if (uiDom?.minimalEl instanceof HTMLElement) {
-        uiDom.minimalEl.style.display = 'none';
-      }
+      syncMinimalElements(false);
     },
 
     get gender(): string {

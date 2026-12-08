@@ -2,6 +2,7 @@ import '@/style/style.scss';
 import type { I18nEngine } from '@/core/i18n';
 import { AVATAR_MODE_MAP, DEFAULT_BUBBLE_DISMISS_MS } from '@/core/constants';
 import { createUiStore } from './store';
+import { applyHiddenFallback, applyStageMinimalFallback } from './utils';
 import type {
   UiDom,
   VoiceStatusOptions,
@@ -570,6 +571,30 @@ export function initUi(
       return minimalEl;
     }
   };
+
+  /**
+   * Synchronizes the `[css-is-minimal]` state attribute, focus isolation (`inert`),
+   * and defensive no-CSS fallbacks across `container`, `resolvedStageEl`, and `minimalEl`.
+   *
+   * @param isMinimal - `true` when minimized to floating launcher; `false` when expanded.
+   */
+  const syncMinimalDom = (isMinimal: boolean): void => {
+    const minimalAttr = isMinimal === true ? 'true' : 'false';
+    container.setAttribute('css-is-minimal', minimalAttr);
+
+    resolvedStageEl.setAttribute('css-is-minimal', minimalAttr);
+    resolvedStageEl.inert = isMinimal === true;
+    applyStageMinimalFallback(resolvedStageEl, isMinimal === true);
+
+    minimalEl.setAttribute('css-is-minimal', minimalAttr);
+    minimalEl.inert = isMinimal !== true;
+    applyHiddenFallback(minimalEl, isMinimal !== true);
+  };
+
+  syncMinimalDom(store.getState().isMinimal === true);
+  store.subscribe('isMinimal', (nextIsMinimal: boolean) => {
+    syncMinimalDom(nextIsMinimal === true);
+  });
 
   return uiDom;
 }

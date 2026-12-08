@@ -473,10 +473,23 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
 
     // Minimal element display methods
     widget.showMinimalEl();
-    expect(mockUiDom.minimalEl.style.display).toBe('flex');
+    expect(container.getAttribute('css-is-minimal')).toBe('true');
+    expect(mockUiDom.minimalEl.getAttribute('css-is-minimal')).toBe('true');
+    expect(mockUiDom.minimalEl.inert).toBe(false);
+    expect(mockUiDom.minimalEl.style.display).toBe('');
+    expect(stageEl.getAttribute('css-is-minimal')).toBe('true');
+    expect(stageEl.inert).toBe(true);
+    expect(stageEl.style.display).toBe('');
+    expect(stageEl.style.left).toBe('100vw');
 
     widget.hiddenMinimalEl();
+    expect(container.getAttribute('css-is-minimal')).toBe('false');
+    expect(mockUiDom.minimalEl.getAttribute('css-is-minimal')).toBe('false');
+    expect(mockUiDom.minimalEl.inert).toBe(true);
     expect(mockUiDom.minimalEl.style.display).toBe('none');
+    expect(stageEl.getAttribute('css-is-minimal')).toBe('false');
+    expect(stageEl.inert).toBe(false);
+    expect(stageEl.style.left).toBe('');
 
     // enableSkinModeToggle
     widget.enableSkinModeToggle = false;
@@ -614,7 +627,10 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(rootStore.getState().isMinimal).toBe(true);
     expect(mockUiDom.isMinimal).toBe(true);
     expect(onMinimalTrigger).toHaveBeenCalledWith(true, widget);
-    expect(mockUiDom.minimalEl.style.display).toBe('flex');
+    expect(container.getAttribute('css-is-minimal')).toBe('true');
+    expect(mockUiDom.minimalEl.getAttribute('css-is-minimal')).toBe('true');
+    expect(mockUiDom.minimalEl.inert).toBe(false);
+    expect(mockUiDom.minimalEl.style.display).toBe('');
 
     // Switch to minimal = false
     widget.isMinimal = false;
@@ -622,6 +638,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(rootStore.getState().isMinimal).toBe(false);
     expect(mockUiDom.isMinimal).toBe(false);
     expect(onMinimalTrigger).toHaveBeenCalledWith(false, widget);
+    expect(container.getAttribute('css-is-minimal')).toBe('false');
+    expect(mockUiDom.minimalEl.getAttribute('css-is-minimal')).toBe('false');
+    expect(mockUiDom.minimalEl.inert).toBe(true);
     expect(mockUiDom.minimalEl.style.display).toBe('none');
 
     // Setting non-boolean should be ignored

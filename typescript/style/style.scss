@@ -14,6 +14,18 @@
   --suggestions_scroll_container_height: 110px;
   --suggestions_wrap_width: 150%;
   --suggestions_wrap_height: 110px;
+
+  --stage_minimal_left: 100vw;
+  --stage_minimal_opacity: 0;
+  --stage_minimal_transform: none;
+  --stage_minimal_transition: none;
+  --stage_minimal_pointer_events: none;
+  --stage_minimal_user_select: none;
+
+  --minimal_display: flex;
+  --minimal_size: 64px;
+  --minimal_right: 2px;
+  --minimal_bottom: 2px;
 }
 
 #stage {
@@ -22,6 +34,16 @@
   position: relative;
   height: 100%;
   width: 100%;
+  transition: var(--stage_minimal_transition, none);
+
+  &[css-is-minimal='true'] {
+    left: var(--stage_minimal_left, 100vw);
+    opacity: var(--stage_minimal_opacity, 0);
+    transform: var(--stage_minimal_transform, none);
+    pointer-events: var(--stage_minimal_pointer_events, none);
+    -webkit-user-select: var(--stage_minimal_user_select, none);
+    user-select: var(--stage_minimal_user_select, none);
+  }
 }
 .avatar-canvas {
   position: absolute;
@@ -567,16 +589,16 @@
 }
 .aw-minimal {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
+  right: var(--minimal_right, 2px);
+  bottom: var(--minimal_bottom, 2px);
   z-index: 1;
 
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
 
-  width: 64px;
-  height: 64px;
+  width: var(--minimal_size, 64px);
+  height: var(--minimal_size, 64px);
   border: 0;
   border-radius: 50%;
 
@@ -590,24 +612,32 @@
   transition:
     transform 0.15s,
     box-shadow 0.15s;
-}
-.aw-minimal:hover {
-  transform: scale(1.07);
-}
-.aw-minimal:active {
-  transform: scale(0.95);
-}
-.aw-minimal:focus-visible {
-  outline: 3px solid rgba(91, 84, 232, 0.45);
-  outline-offset: 3px;
-}
-.aw-minimal::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  animation: awpulse 2.2s ease-out infinite;
-  pointer-events: none;
+
+  &:hover {
+    transform: scale(1.07);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  &:focus-visible {
+    outline: 3px solid rgba(91, 84, 232, 0.45);
+    outline-offset: 3px;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    animation: awpulse 2.2s ease-out infinite;
+    pointer-events: none;
+  }
+
+  &[css-is-minimal='true'] {
+    display: var(--minimal_display, flex);
+  }
 }
 
 @media (max-width: 330px) {
