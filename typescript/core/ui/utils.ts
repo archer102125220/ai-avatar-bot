@@ -2,6 +2,11 @@ import type { I18nEngine } from '@/core/i18n';
 import { ENGINE_MODE_MAP } from '@/core/constants';
 import type { UiContext, SkinModeToggleOptions } from './types';
 
+/**
+ * CSS `transition-property` names that can animate hiding, fading, sliding, or
+ * collapsing an element. Non-hiding hover transitions (e.g. `color`, `background-color`,
+ * `box-shadow`) are intentionally excluded so they do not suppress defensive fallbacks.
+ */
 const HIDING_TRANSITION_PROPERTIES = new Set<string>([
   'all',
   'opacity',
@@ -21,6 +26,13 @@ const HIDING_TRANSITION_PROPERTIES = new Set<string>([
   'clip-path'
 ]);
 
+/**
+ * Checks whether a comma-separated CSS duration string (e.g. `'0s, 200ms'`) contains
+ * at least one positive duration greater than zero.
+ *
+ * @param rawDuration - Raw computed `transitionDuration` or `animationDuration` string.
+ * @returns `true` if any duration entry is strictly greater than `0`.
+ */
 function hasNonZeroCssDuration(rawDuration: string): boolean {
   if (typeof rawDuration !== 'string' || rawDuration.trim() === '') {
     return false;
@@ -36,6 +48,13 @@ function hasNonZeroCssDuration(rawDuration: string): boolean {
   });
 }
 
+/**
+ * Checks whether a computed CSS dimension value is explicitly zero (`'0px'` or `'0'`),
+ * avoiding `'auto'` or layout-dependent measurement APIs that always return `0` in JSDOM.
+ *
+ * @param rawDimension - Raw computed `width` or `height` string.
+ * @returns `true` if the dimension is explicitly zero.
+ */
 function isZeroDimensionValue(rawDimension: string): boolean {
   if (typeof rawDimension !== 'string') {
     return false;
@@ -44,6 +63,14 @@ function isZeroDimensionValue(rawDimension: string): boolean {
   return trimmed === '0px' || trimmed === '0';
 }
 
+/**
+ * Checks whether the element currently has an active CSS transition targeting any
+ * hiding/collapsing property listed in {@link HIDING_TRANSITION_PROPERTIES} with a
+ * non-zero duration.
+ *
+ * @param computedStyle - Live `CSSStyleDeclaration` returned by `window.getComputedStyle`.
+ * @returns `true` if a hiding CSS transition is active.
+ */
 function hasActiveHidingTransition(computedStyle: CSSStyleDeclaration): boolean {
   if (
     typeof computedStyle.transitionProperty !== 'string' ||
@@ -78,6 +105,13 @@ function hasActiveHidingTransition(computedStyle: CSSStyleDeclaration): boolean 
   });
 }
 
+/**
+ * Checks whether the element currently has an active non-`none` CSS animation with a
+ * positive (or unset in JSDOM) duration.
+ *
+ * @param computedStyle - Live `CSSStyleDeclaration` returned by `window.getComputedStyle`.
+ * @returns `true` if a CSS animation is active.
+ */
 function hasActiveCssAnimation(computedStyle: CSSStyleDeclaration): boolean {
   if (
     typeof computedStyle.animationName !== 'string' ||
@@ -110,6 +144,9 @@ function hasActiveCssAnimation(computedStyle: CSSStyleDeclaration): boolean {
  * Checks whether an element is already hidden by computed CSS styles or actively
  * running a hiding CSS transition/animation, so defensive inline fallbacks do not
  * override custom stylesheets or interrupt fade/collapse animations.
+ *
+ * @param el - Target DOM element to inspect.
+ * @returns `true` if CSS already hides or animates hiding the element; otherwise `false`.
  */
 export function isElementHiddenByStyle(el: HTMLElement): boolean {
   if (
@@ -169,6 +206,9 @@ export function isElementHiddenByStyle(el: HTMLElement): boolean {
  * Applies a defensive `display: none` fallback when hiding a general UI element
  * only if no CSS rule or hiding transition/animation has already hidden it.
  * Clears the fallback inline `display` when `shouldHide` is `false`.
+ *
+ * @param el - Target UI element to hide or restore.
+ * @param shouldHide - `true` to ensure hidden fallback; `false` to clear inline `display`.
  */
 export function applyHiddenFallback(
   el: HTMLElement,
@@ -190,6 +230,9 @@ export function applyHiddenFallback(
  * Applies a defensive `opacity: 0; pointer-events: none` fallback when hiding an
  * overlay/bubble element only if no CSS rule or hiding transition/animation has
  * already hidden it. Clears the fallback inline styles when `shouldHide` is `false`.
+ *
+ * @param el - Target overlay or bubble element to hide or restore.
+ * @param shouldHide - `true` to ensure opacity hidden fallback; `false` to clear inline styles.
  */
 export function applyOpacityHiddenFallback(
   el: HTMLElement,
@@ -213,6 +256,9 @@ export function applyOpacityHiddenFallback(
  * Applies a defensive off-screen minimal fallback specifically for the WebGL avatar
  * stage element (`#stage`) without ever setting `display: none`, preserving Live2D /
  * VRM canvas dimensions and WebGL context stability when default CSS is not loaded.
+ *
+ * @param el - Target avatar stage element (`#stage`).
+ * @param isMinimal - `true` when minimized off-screen; `false` to clear fallback inline styles.
  */
 export function applyStageMinimalFallback(
   el: HTMLElement,
