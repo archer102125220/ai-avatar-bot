@@ -1459,7 +1459,16 @@ export async function setupSkinEngine({
         directWarnEl instanceof HTMLDivElement
       ) {
         directWarnEl.textContent = '2D 啟動失敗：' + errorMsg;
-        directWarnEl.style.display = 'flex';
+        directWarnEl.setAttribute('css-is-show', 'true');
+        applyHiddenFallback(directWarnEl, false);
+        if (
+          typeof window === 'object' &&
+          window !== null &&
+          typeof window.getComputedStyle === 'function' &&
+          window.getComputedStyle(directWarnEl).display === 'none'
+        ) {
+          directWarnEl.style.display = 'flex';
+        }
       }
       if (typeof widget.onError === 'function') {
         const errObj = error instanceof Error ? error : new Error(errorMsg);

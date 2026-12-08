@@ -1791,7 +1791,8 @@ describe('Orchestrator Engine Factory', () => {
       // on2DError
       capturedSkinOptions.on2DError(new Error('2D failed'));
       expect(mockUiDom.directWarnEl.textContent).toContain('2D 啟動失敗');
-      expect(mockUiDom.directWarnEl.style.display).toBe('flex');
+      expect(mockUiDom.directWarnEl.getAttribute('css-is-show')).toBe('true');
+      expect(mockUiDom.directWarnEl.style.display).toBe('');
       expect(onTwoDimensionalError).toHaveBeenCalled();
 
       // onVrmFileChangeFail
@@ -1957,7 +1958,8 @@ describe('Orchestrator Engine Factory', () => {
       // 1. on2DError
       capturedSkinOptions!.on2DError?.(new Error('2D failed'));
       expect(mockUiDom.directWarnEl?.textContent).toContain('2D 啟動失敗');
-      expect(mockUiDom.directWarnEl?.style.display).toBe('flex');
+      expect(mockUiDom.directWarnEl?.getAttribute('css-is-show')).toBe('true');
+      expect(mockUiDom.directWarnEl?.style.display).toBe('');
       expect(mockWidget.onError).toHaveBeenCalled();
       expect(onTwoDimensionalError).toHaveBeenCalled();
 

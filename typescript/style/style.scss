@@ -28,6 +28,8 @@
   --minimal_bottom: 2px;
 
   --history_panel_display: flex;
+  --voice_live_display: flex;
+  --direct_warn_display: flex;
 }
 
 #stage {
@@ -89,9 +91,10 @@
   padding: 2px 7px;
   color: #fff;
   font-size: 11px;
-}
-#voice-live[css-is-active='true'] {
-  display: flex;
+
+  &[css-is-active='true'] {
+    display: var(--voice_live_display, flex);
+  }
 }
 .voice-dot {
   width: 8px;
@@ -206,7 +209,7 @@
 .ctrl[css-llm-on='true'] {
   background: linear-gradient(135deg, #f2b34f, #e69426);
 } /* 啟用中＝琥珀，與主色靛藍對比 */
-#btn-engine {
+#btn-skin-mode {
   &[css-is-hidden='true'] {
     display: none;
   }
@@ -590,6 +593,10 @@
   font-size: 15px;
   text-align: center;
   padding: 24px;
+
+  &[css-is-show='true'] {
+    display: var(--direct_warn_display, flex);
+  }
 }
 
 @keyframes awpulse {

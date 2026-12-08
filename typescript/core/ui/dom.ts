@@ -172,7 +172,7 @@ export function initUi(
       : '🎙️ 即時';
 
   const skinModeButtonEl = document.createElement('button');
-  skinModeButtonEl.setAttribute('id', 'btn-engine');
+  skinModeButtonEl.setAttribute('id', 'btn-skin-mode');
   skinModeButtonEl.setAttribute('aria-label', '切換 2D / 3D 角色');
   skinModeButtonEl.setAttribute('data-i18n-aria', 'ui.skinMode.ariaLabel');
   skinModeButtonEl.setAttribute('css-is-hidden', 'true');
@@ -367,6 +367,7 @@ export function initUi(
 
       if (nextContinuousMode === true) {
         voiceLiveEl.setAttribute('css-is-active', 'true');
+        applyHiddenFallback(voiceLiveEl, false);
         if (typeof options?.state === 'string' && options.state !== '') {
           voiceLiveEl.setAttribute('css-state', options.state);
         } else {
@@ -375,6 +376,7 @@ export function initUi(
       } else {
         voiceLiveEl.removeAttribute('css-is-active');
         voiceLiveEl.removeAttribute('css-state');
+        applyHiddenFallback(voiceLiveEl, true);
       }
 
       let nextVoiceText = prevState.voiceLive.text;
@@ -613,6 +615,8 @@ export function initUi(
   };
 
   applyHiddenFallback(skinModeButtonEl, true);
+  applyHiddenFallback(voiceLiveEl, true);
+  applyHiddenFallback(directWarnEl, true);
 
   syncMinimalDom(store.getState().isMinimal === true);
   store.subscribe('isMinimal', (nextIsMinimal: boolean) => {

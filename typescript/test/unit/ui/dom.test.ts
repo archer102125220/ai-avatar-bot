@@ -41,13 +41,14 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.historyPanelEl.id).toBe('history-panel');
     expect(uiDom.controlBarEl.id).toBe('control-bar');
     expect(uiDom.voiceLiveEl.id).toBe('voice-live');
+    expect(uiDom.voiceLiveEl.style.display).toBe('none');
     expect(uiDom.voiceStatusEl.id).toBe('voice-status');
     expect(uiDom.voiceLevelEl.id).toBe('voice-level');
     expect(uiDom.questionInputEl.id).toBe('type-input');
     expect(uiDom.sendButtonEl.id).toBe('btn-send');
     expect(uiDom.micButtonEl.id).toBe('btn-mic');
     expect(uiDom.llmButtonEl.id).toBe('btn-llm');
-    expect(uiDom.skinModeButtonEl.id).toBe('btn-engine');
+    expect(uiDom.skinModeButtonEl.id).toBe('btn-skin-mode');
     expect(uiDom.skinModeButtonEl.getAttribute('data-i18n-aria')).toBe(
       'ui.skinMode.ariaLabel'
     );
@@ -61,6 +62,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.dockRow1El).toBeDefined();
     expect(uiDom.dockRow2El).toBeDefined();
     expect(uiDom.directWarnEl).toBeDefined();
+    expect(uiDom.directWarnEl.style.display).toBe('none');
     expect(uiDom.minimalEl.className).toBe('aw-minimal');
 
     expect(container.contains(stageEl)).toBe(true);
@@ -83,6 +85,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     });
 
     expect(uiDom.voiceLiveEl.getAttribute('css-is-active')).toBe('true');
+    expect(uiDom.voiceLiveEl.style.display).toBe('');
     expect(uiDom.voiceLiveEl.getAttribute('css-state')).toBe('listening');
     expect(uiDom.voiceStatusEl.textContent).toBe('正在聆聽…');
     expect(uiDom.voiceLevelEl.style.width).toBe('75%');
@@ -115,6 +118,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     });
     expect(uiDom.voiceLiveEl.getAttribute('css-is-active')).toBeNull();
     expect(uiDom.voiceLiveEl.getAttribute('css-state')).toBeNull();
+    expect(uiDom.voiceLiveEl.style.display).toBe('none');
   });
 
   it('should update mic button and suggestions visibility via uiDom.updateMicState', () => {
