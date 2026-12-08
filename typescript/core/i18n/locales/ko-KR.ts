@@ -27,7 +27,7 @@ export default {
   'ui.mic.listening': '● 듣는 중',
   'ui.mic.chatting': '● 대화 중',
   'ui.mic.convoStandby': '◌ 대화 중',
-  'ui.engine.ariaLabel': '2D / 3D 아바타 전환',
+  'ui.skinMode.ariaLabel': '2D / 3D 아바타 전환',
   'ui.mute.ariaLabel': '음소거',
   'ui.mute.muted': '음소거됨',
   'ui.mute.unmuted': '음성 켜짐',

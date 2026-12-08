@@ -26,7 +26,7 @@ export default {
   'ui.mic.listening': '● 聆聽中',
   'ui.mic.chatting': '● 對話中',
   'ui.mic.convoStandby': '◌ 對話中',
-  'ui.engine.ariaLabel': '切換 2D / 3D 角色',
+  'ui.skinMode.ariaLabel': '切換 2D / 3D 角色',
   'ui.mute.ariaLabel': '靜音',
   'ui.mute.muted': '已靜音',
   'ui.mute.unmuted': '已開啟語音',

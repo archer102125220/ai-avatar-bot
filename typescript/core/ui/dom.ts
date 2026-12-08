@@ -169,7 +169,7 @@ export function initUi(
   const skinModeButtonEl = document.createElement('button');
   skinModeButtonEl.setAttribute('id', 'btn-engine');
   skinModeButtonEl.setAttribute('aria-label', '切換 2D / 3D 角色');
-  skinModeButtonEl.setAttribute('data-i18n-aria', 'ui.engine.ariaLabel');
+  skinModeButtonEl.setAttribute('data-i18n-aria', 'ui.skinMode.ariaLabel');
   skinModeButtonEl.classList.add('ctrl');
   skinModeButtonEl.style.display = 'none';
   skinModeButtonEl.textContent = '2D／3D';

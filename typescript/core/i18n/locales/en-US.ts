@@ -27,7 +27,7 @@ export default {
   'ui.mic.listening': '● Listening',
   'ui.mic.chatting': '● In Call',
   'ui.mic.convoStandby': '◌ In Call',
-  'ui.engine.ariaLabel': 'Switch 2D / 3D avatar',
+  'ui.skinMode.ariaLabel': 'Switch 2D / 3D avatar',
   'ui.mute.ariaLabel': 'Mute',
   'ui.mute.muted': 'Muted',
   'ui.mute.unmuted': 'Voice Unmuted',

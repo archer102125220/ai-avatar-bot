@@ -48,6 +48,9 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.micButtonEl.id).toBe('btn-mic');
     expect(uiDom.llmButtonEl.id).toBe('btn-llm');
     expect(uiDom.skinModeButtonEl.id).toBe('btn-engine');
+    expect(uiDom.skinModeButtonEl.getAttribute('data-i18n-aria')).toBe(
+      'ui.skinMode.ariaLabel'
+    );
     expect(uiDom.muteButtonEl.id).toBe('btn-mute');
     expect(uiDom.speedButtonEl.id).toBe('btn-speed');
     expect(uiDom.langButtonEl.id).toBe('btn-lang');

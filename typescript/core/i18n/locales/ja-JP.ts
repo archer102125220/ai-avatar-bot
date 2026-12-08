@@ -27,7 +27,7 @@ export default {
   'ui.mic.listening': '● 聞き取り中',
   'ui.mic.chatting': '● 通話中',
   'ui.mic.convoStandby': '◌ 通話中',
-  'ui.engine.ariaLabel': '2D / 3D アバター切り替え',
+  'ui.skinMode.ariaLabel': '2D / 3D アバター切り替え',
   'ui.mute.ariaLabel': 'ミュート',
   'ui.mute.muted': 'ミュート中',
   'ui.mute.unmuted': 'ミュート解除',
