@@ -26,6 +26,8 @@
   --minimal_size: 64px;
   --minimal_right: 2px;
   --minimal_bottom: 2px;
+
+  --history_panel_display: flex;
 }
 
 #stage {
@@ -367,9 +369,10 @@
     inset 0 0 0 1px rgba(91, 84, 232, 0.12);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-}
-#history-panel[css-is-open='true'] {
-  display: flex;
+
+  &[css-is-open='true'] {
+    display: var(--history_panel_display, flex);
+  }
 }
 .history-head {
   min-height: 48px;

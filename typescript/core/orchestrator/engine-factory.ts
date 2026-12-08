@@ -26,6 +26,7 @@ import {
   initUi,
   renderHistory,
   initSkinModeChangeButton,
+  applyHiddenFallback,
   type UiDom
 } from '@/core/ui';
 import { callOptionEvent } from './options';
@@ -1260,24 +1261,35 @@ export async function setupToolsEngine({
       return messageId;
     },
     onSetHistoryOpen(isOpen: boolean, ...args: unknown[]) {
+      const nextOpen = isOpen === true;
       const uiDom = getUiDom();
+      if (typeof uiDom === 'object' && uiDom !== null) {
+        uiDom.isHistoryOpen = nextOpen;
+      }
       if (uiDom?.historyPanelEl instanceof HTMLElement) {
-        if (isOpen === true) {
+        const hasOpenAttr =
+          uiDom.historyPanelEl.getAttribute('css-is-open') === 'true';
+        if (nextOpen === true && hasOpenAttr === false) {
           uiDom.historyPanelEl.setAttribute('css-is-open', 'true');
-          uiDom.historyPanelEl.inert = false;
-        } else {
+        } else if (nextOpen === false && hasOpenAttr === true) {
           uiDom.historyPanelEl.removeAttribute('css-is-open');
-          uiDom.historyPanelEl.inert = true;
         }
+        if (uiDom.historyPanelEl.inert !== (nextOpen !== true)) {
+          uiDom.historyPanelEl.inert = nextOpen !== true;
+        }
+        applyHiddenFallback(uiDom.historyPanelEl, nextOpen !== true);
         if (uiDom.historyPanelEl.getAttribute('css-is-open') === 'true') {
           renderHistory(widget);
         }
       }
       if (uiDom?.historyButtonEl instanceof HTMLElement) {
-        uiDom.historyButtonEl.setAttribute(
-          'aria-expanded',
-          String(isOpen === true)
-        );
+        const expectedExpanded = String(nextOpen);
+        if (
+          uiDom.historyButtonEl.getAttribute('aria-expanded') !==
+          expectedExpanded
+        ) {
+          uiDom.historyButtonEl.setAttribute('aria-expanded', expectedExpanded);
+        }
       }
       return callOptionEvent(
         options,

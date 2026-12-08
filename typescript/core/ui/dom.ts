@@ -591,9 +591,31 @@ export function initUi(
     applyHiddenFallback(minimalEl, isMinimal !== true);
   };
 
+  /**
+   * Synchronizes the history panel `[css-is-open]` attribute, focus isolation (`inert`),
+   * toggle button `aria-expanded` state, and defensive no-CSS display fallback.
+   *
+   * @param isOpen - `true` when history panel is open; `false` when closed.
+   */
+  const syncHistoryOpenDom = (isOpen: boolean): void => {
+    if (isOpen === true) {
+      historyPanelEl.setAttribute('css-is-open', 'true');
+    } else {
+      historyPanelEl.removeAttribute('css-is-open');
+    }
+    historyPanelEl.inert = isOpen !== true;
+    historyButtonEl.setAttribute('aria-expanded', String(isOpen === true));
+    applyHiddenFallback(historyPanelEl, isOpen !== true);
+  };
+
   syncMinimalDom(store.getState().isMinimal === true);
   store.subscribe('isMinimal', (nextIsMinimal: boolean) => {
     syncMinimalDom(nextIsMinimal === true);
+  });
+
+  syncHistoryOpenDom(store.getState().isHistoryOpen === true);
+  store.subscribe('isHistoryOpen', (nextIsOpen: boolean) => {
+    syncHistoryOpenDom(nextIsOpen === true);
   });
 
   return uiDom;

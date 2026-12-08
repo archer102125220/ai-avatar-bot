@@ -285,8 +285,25 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       uiDom.isThinking = true;
       expect(uiDom.bubbleEl.getAttribute('css-is-thinking')).toBe('true');
 
+      // Initial history panel state & reactive toggling
+      expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBeNull();
+      expect(uiDom.historyPanelEl.inert).toBe(true);
+      expect(uiDom.historyPanelEl.style.display).toBe('none');
+      expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('false');
+
       uiDom.isHistoryOpen = true;
       expect(uiDom.getState().isHistoryOpen).toBe(true);
+      expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBe('true');
+      expect(uiDom.historyPanelEl.inert).toBe(false);
+      expect(uiDom.historyPanelEl.style.display).toBe('');
+      expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('true');
+
+      uiDom.isHistoryOpen = false;
+      expect(uiDom.getState().isHistoryOpen).toBe(false);
+      expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBeNull();
+      expect(uiDom.historyPanelEl.inert).toBe(true);
+      expect(uiDom.historyPanelEl.style.display).toBe('none');
+      expect(uiDom.historyButtonEl.getAttribute('aria-expanded')).toBe('false');
 
       // Initial minimal state attributes & focus isolation
       expect(container.getAttribute('css-is-minimal')).toBe('false');

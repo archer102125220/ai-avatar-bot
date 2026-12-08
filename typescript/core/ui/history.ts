@@ -1,4 +1,4 @@
-import { copyText } from './utils';
+import { copyText, applyHiddenFallback } from './utils';
 import type { UiContext } from './types';
 import type { ToolChatMessage, ToolRouteCandidate } from '@/core/tools';
 
@@ -11,19 +11,27 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
   const suggestionsEl = context.uiDom.suggestionsEl;
   const bubbleEl = context.uiDom.bubbleEl;
 
-  if (
-    historyPanelEl instanceof HTMLElement &&
-    historyButtonEl instanceof HTMLElement
-  ) {
-    if (open === true) {
+  const isOpen = open === true;
+  context.uiDom.isHistoryOpen = isOpen;
+
+  if (historyPanelEl instanceof HTMLElement) {
+    const hasOpenAttr = historyPanelEl.getAttribute('css-is-open') === 'true';
+    if (isOpen === true && hasOpenAttr === false) {
       historyPanelEl.setAttribute('css-is-open', 'true');
-    } else {
+    } else if (isOpen === false && hasOpenAttr === true) {
       historyPanelEl.removeAttribute('css-is-open');
     }
-    historyPanelEl.inert = open !== true;
-    historyButtonEl.setAttribute('aria-expanded', String(open === true));
+    if (historyPanelEl.inert !== (isOpen !== true)) {
+      historyPanelEl.inert = isOpen !== true;
+    }
+    applyHiddenFallback(historyPanelEl, isOpen !== true);
   }
-  context.uiDom.isHistoryOpen = open === true;
+  if (historyButtonEl instanceof HTMLElement) {
+    const expectedExpanded = String(isOpen);
+    if (historyButtonEl.getAttribute('aria-expanded') !== expectedExpanded) {
+      historyButtonEl.setAttribute('aria-expanded', expectedExpanded);
+    }
+  }
 
   if (suggestionsEl instanceof HTMLElement) {
     const suggestionsIsClose =

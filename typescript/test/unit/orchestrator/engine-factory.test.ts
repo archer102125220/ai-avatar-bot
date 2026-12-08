@@ -1464,16 +1464,20 @@ describe('Orchestrator Engine Factory', () => {
 
       // onSetHistoryOpen true / false
       capturedToolsOptions.onSetHistoryOpen(true);
+      expect(mockUiDom.isHistoryOpen).toBe(true);
       expect(mockUiDom.historyPanelEl.getAttribute('css-is-open')).toBe('true');
       expect(mockUiDom.historyPanelEl.inert).toBe(false);
+      expect(mockUiDom.historyPanelEl.style.display).toBe('');
       expect(mockUiDom.historyButtonEl.getAttribute('aria-expanded')).toBe(
         'true'
       );
       expect(onSetHistoryOpen).toHaveBeenCalledWith(true);
 
       capturedToolsOptions.onSetHistoryOpen(false);
+      expect(mockUiDom.isHistoryOpen).toBe(false);
       expect(mockUiDom.historyPanelEl.hasAttribute('css-is-open')).toBe(false);
       expect(mockUiDom.historyPanelEl.inert).toBe(true);
+      expect(mockUiDom.historyPanelEl.style.display).toBe('none');
       expect(mockUiDom.historyButtonEl.getAttribute('aria-expanded')).toBe(
         'false'
       );
