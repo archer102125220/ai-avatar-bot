@@ -206,6 +206,11 @@
 .ctrl[css-llm-on='true'] {
   background: linear-gradient(135deg, #f2b34f, #e69426);
 } /* 啟用中＝琥珀，與主色靛藍對比 */
+#btn-engine {
+  &[css-is-hidden='true'] {
+    display: none;
+  }
+}
 @keyframes pulse {
   0%,
   100% {

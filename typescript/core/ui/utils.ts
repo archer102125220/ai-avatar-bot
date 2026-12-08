@@ -375,7 +375,8 @@ export function initSkinModeChangeButton(
     enableSkinModeToggle === true && has2D === true && has3D === true;
 
   if (shouldShow === true) {
-    skinModeButtonEl.style.display = '';
+    skinModeButtonEl.removeAttribute('css-is-hidden');
+    applyHiddenFallback(skinModeButtonEl, false);
     if (context?.skinEngine?.engineMode === ENGINE_MODE_MAP.threeDimensional) {
       skinModeButtonEl.textContent = '3D';
     } else {
@@ -395,6 +396,7 @@ export function initSkinModeChangeButton(
       };
     }
   } else {
-    skinModeButtonEl.style.display = 'none';
+    skinModeButtonEl.setAttribute('css-is-hidden', 'true');
+    applyHiddenFallback(skinModeButtonEl, true);
   }
 }

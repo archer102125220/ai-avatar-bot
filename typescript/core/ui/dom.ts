@@ -175,8 +175,8 @@ export function initUi(
   skinModeButtonEl.setAttribute('id', 'btn-engine');
   skinModeButtonEl.setAttribute('aria-label', '切換 2D / 3D 角色');
   skinModeButtonEl.setAttribute('data-i18n-aria', 'ui.skinMode.ariaLabel');
+  skinModeButtonEl.setAttribute('css-is-hidden', 'true');
   skinModeButtonEl.classList.add('ctrl');
-  skinModeButtonEl.style.display = 'none';
   skinModeButtonEl.textContent = '2D／3D';
 
   const muteButtonEl = document.createElement('button');
@@ -611,6 +611,8 @@ export function initUi(
     historyButtonEl.setAttribute('aria-expanded', String(isOpen === true));
     applyHiddenFallback(historyPanelEl, isOpen !== true);
   };
+
+  applyHiddenFallback(skinModeButtonEl, true);
 
   syncMinimalDom(store.getState().isMinimal === true);
   store.subscribe('isMinimal', (nextIsMinimal: boolean) => {

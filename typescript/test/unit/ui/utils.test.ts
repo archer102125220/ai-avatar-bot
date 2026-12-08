@@ -123,6 +123,7 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
         has3D: true,
         enableSkinModeToggle: true
       });
+      expect(skinModeButtonEl.getAttribute('css-is-hidden')).toBeNull();
       expect(skinModeButtonEl.style.display).toBe('');
       expect(skinModeButtonEl.textContent).toBe('2D');
 
@@ -131,6 +132,7 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
         has3D: false,
         enableSkinModeToggle: true
       });
+      expect(skinModeButtonEl.getAttribute('css-is-hidden')).toBe('true');
       expect(skinModeButtonEl.style.display).toBe('none');
 
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
@@ -138,6 +140,7 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
         has3D: true,
         enableSkinModeToggle: true
       });
+      expect(skinModeButtonEl.getAttribute('css-is-hidden')).toBe('true');
       expect(skinModeButtonEl.style.display).toBe('none');
 
       initSkinModeChangeButton(mockContext as unknown as UiContext, {
@@ -145,7 +148,34 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
         has3D: true,
         enableSkinModeToggle: false
       });
+      expect(skinModeButtonEl.getAttribute('css-is-hidden')).toBe('true');
       expect(skinModeButtonEl.style.display).toBe('none');
+    });
+
+    it('should not inject inline display on skinModeButtonEl when CSS already hides it', () => {
+      const spy = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+        display: 'none',
+        visibility: 'visible',
+        opacity: '1',
+        pointerEvents: 'auto',
+        width: 'auto',
+        height: 'auto',
+        transitionProperty: 'none',
+        transitionDuration: '0s',
+        animationName: 'none',
+        animationDuration: '0s'
+      } as CSSStyleDeclaration);
+      try {
+        initSkinModeChangeButton(mockContext as unknown as UiContext, {
+          has2D: true,
+          has3D: false,
+          enableSkinModeToggle: true
+        });
+        expect(skinModeButtonEl.getAttribute('css-is-hidden')).toBe('true');
+        expect(skinModeButtonEl.style.display).toBe('');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('should toggle engineMode between 2D and 3D when clicking engine button', () => {

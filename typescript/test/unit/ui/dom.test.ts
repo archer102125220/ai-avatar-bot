@@ -51,6 +51,8 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.skinModeButtonEl.getAttribute('data-i18n-aria')).toBe(
       'ui.skinMode.ariaLabel'
     );
+    expect(uiDom.skinModeButtonEl.getAttribute('css-is-hidden')).toBe('true');
+    expect(uiDom.skinModeButtonEl.style.display).toBe('none');
     expect(uiDom.muteButtonEl.id).toBe('btn-mute');
     expect(uiDom.speedButtonEl.id).toBe('btn-speed');
     expect(uiDom.langButtonEl.id).toBe('btn-lang');
