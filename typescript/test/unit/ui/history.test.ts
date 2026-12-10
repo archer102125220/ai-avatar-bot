@@ -10,7 +10,7 @@ interface MockUiContext {
   i18nEngine: I18nEngine;
   speechEngine: {
     isListening: boolean;
-    convoOn: boolean;
+    isContinuousSession: boolean;
     spokenDisplayText: string;
     speak: ReturnType<typeof vi.fn>;
   };
@@ -55,7 +55,7 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       i18nEngine,
       speechEngine: {
         isListening: false,
-        convoOn: false,
+        isContinuousSession: false,
         spokenDisplayText: '',
         speak: vi.fn()
       },

@@ -73,7 +73,7 @@ export function createStreamPipeline({
     const { speechEngine, skinEngine } = getEngines();
     if (speechEngine !== null && typeof speechEngine === 'object') {
       streamSpeechId =
-        speechEngine.ttsMuted === true ? 0 : speechEngine.beginSpeech();
+        speechEngine.isMuted === true ? 0 : speechEngine.beginSpeech();
     } else {
       streamSpeechId = 0;
     }
@@ -196,7 +196,7 @@ export function createStreamPipeline({
       } else if (
         speechEngine !== null &&
         typeof speechEngine === 'object' &&
-        speechEngine.ttsMuted === true
+        speechEngine.isMuted === true
       ) {
         streamSpeechState.sentenceBuffer += chunkDelta;
         drainSentences(streamSpeechState, false);
@@ -222,7 +222,7 @@ export function createStreamPipeline({
       if (
         speechEngine !== null &&
         typeof speechEngine === 'object' &&
-        speechEngine.ttsMuted !== true
+        speechEngine.isMuted !== true
       ) {
         if (hasSpeechStarted === false) {
           const remainingSentences = drainSentences(streamSpeechState, true);
@@ -254,7 +254,7 @@ export function createStreamPipeline({
       } else if (
         speechEngine !== null &&
         typeof speechEngine === 'object' &&
-        speechEngine.ttsMuted === true
+        speechEngine.isMuted === true
       ) {
         drainSentences(streamSpeechState, true);
         speechEngine.spokenDisplayText = fullText;

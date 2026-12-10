@@ -85,7 +85,7 @@ export function setupStoreSubscribers({
     if (typeof uiDom?.updateMicState === 'function') {
       uiDom.updateMicState({
         isListening: speechEngine?.isListening ?? false,
-        continuousMode: speechEngine?.convoOn ?? false,
+        isContinuousSession: speechEngine?.isContinuousSession ?? false,
         avatarMode: newAvatarMode,
         i18n: i18nEngine
       });
@@ -406,14 +406,14 @@ export function setupI18nSubscribers({
       if (typeof uiDom?.updateMicState === 'function') {
         uiDom.updateMicState({
           isListening: speechEngine?.isListening ?? false,
-          continuousMode: speechEngine?.convoOn ?? false,
+          isContinuousSession: speechEngine?.isContinuousSession ?? false,
           avatarMode: rootStore.getState().avatarMode,
           i18n: i18nEngine
         });
       }
       if (typeof uiDom?.updateVoiceStatus === 'function') {
         uiDom.updateVoiceStatus({
-          continuousMode: speechEngine?.convoOn ?? false,
+          isContinuousSession: speechEngine?.isContinuousSession ?? false,
           i18n: i18nEngine
         });
       }

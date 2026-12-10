@@ -535,7 +535,7 @@ describe('Orchestrator Engine Factory', () => {
       capturedBrainOptions.onEmotionChange('sad');
       expect(skinWithoutSetEmotion.gestureName).toBe('sad');
 
-      // test onSpokenAudioPlayNow resets thinking gesture and calls onUtteranceEnd when ttsMuted
+      // test onSpokenAudioPlayNow resets thinking gesture and calls onUtteranceEnd when isMuted
       const onUtteranceEndSpy = vi.fn();
       mockEngines.skinEngine = {
         ...mockEngines.skinEngine,
@@ -543,7 +543,7 @@ describe('Orchestrator Engine Factory', () => {
       } as unknown as MockSkinEngine;
       mockEngines.speechEngine = {
         ...mockEngines.speechEngine,
-        ttsMuted: true,
+        isMuted: true,
         onUtteranceEnd: onUtteranceEndSpy
       } as unknown as typeof mockEngines.speechEngine;
       capturedBrainOptions.onSpokenAudioPlayNow('檢索式回答內容');
@@ -1091,7 +1091,7 @@ describe('Orchestrator Engine Factory', () => {
             setGender: vi.fn(),
             spokenDisplayText: '',
             spokenAudioText: '',
-            convoOn: false,
+            isContinuousSession: false,
             isListening: false
           } as unknown as SpeechEngine;
         });

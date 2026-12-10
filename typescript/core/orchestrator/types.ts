@@ -446,12 +446,12 @@ export interface AvatarBotOptions {
   /** Callback fired when microphone listening state changes. */
   onMicStateChange?: (
     isListening: boolean,
-    continuousMode: boolean,
+    isContinuousSession: boolean,
     ...args: unknown[]
   ) => void;
   /** Callback fired when voice conversation status changes. */
   onVoiceStatusChange?: (
-    continuousMode: boolean,
+    isContinuousSession: boolean,
     text?: string,
     state?: string,
     level?: number,

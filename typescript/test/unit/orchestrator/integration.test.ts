@@ -540,7 +540,7 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
 
     // Case 2B: Muted non-streaming retrieval must still reset thinking & isProcessing
     ttsFetchUrls.length = 0;
-    widget!.speechEngine!.ttsMuted = true;
+    widget!.speechEngine!.isMuted = true;
     widget?.handleUser('你是誰');
 
     await waitForCondition(

@@ -356,16 +356,16 @@ export function initUi(
         currentI18nEngine = options.i18n;
       }
       const prevState = store.getState();
-      const nextContinuousMode =
-        typeof options?.continuousMode === 'boolean'
-          ? options.continuousMode
-          : prevState.mic.continuousMode;
+      const nextIsContinuousSession =
+        typeof options?.isContinuousSession === 'boolean'
+          ? options.isContinuousSession
+          : prevState.mic.isContinuousSession;
       const nextVoiceState =
         typeof options?.state === 'string'
           ? options.state
           : prevState.voiceLive.state;
 
-      if (nextContinuousMode === true) {
+      if (nextIsContinuousSession === true) {
         voiceLiveEl.setAttribute('css-is-active', 'true');
         applyHiddenFallback(voiceLiveEl, false);
         if (typeof options?.state === 'string' && options.state !== '') {
@@ -406,12 +406,12 @@ export function initUi(
       store.setState({
         mic: {
           ...prevState.mic,
-          continuousMode: nextContinuousMode
+          isContinuousSession: nextIsContinuousSession
         },
         voiceLive: {
-          active: nextContinuousMode,
+          active: nextIsContinuousSession,
           text: nextVoiceText,
-          state: nextContinuousMode === true ? nextVoiceState : '',
+          state: nextIsContinuousSession === true ? nextVoiceState : '',
           level: nextVoiceLevel
         }
       });
@@ -422,10 +422,10 @@ export function initUi(
         typeof options?.isListening === 'boolean'
           ? options.isListening
           : prevState.mic.isListening;
-      const nextContinuousMode =
-        typeof options?.continuousMode === 'boolean'
-          ? options.continuousMode
-          : prevState.mic.continuousMode;
+      const nextIsContinuousSession =
+        typeof options?.isContinuousSession === 'boolean'
+          ? options.isContinuousSession
+          : prevState.mic.isContinuousSession;
       const nextAvatarMode =
         typeof options?.avatarMode === 'string' && options.avatarMode !== ''
           ? options.avatarMode
@@ -439,7 +439,7 @@ export function initUi(
         avatarMode: nextAvatarMode,
         mic: {
           isListening: nextListening,
-          continuousMode: nextContinuousMode
+          isContinuousSession: nextIsContinuousSession
         }
       });
 
@@ -451,7 +451,7 @@ export function initUi(
 
       micButtonEl.setAttribute(
         'aria-pressed',
-        String(nextContinuousMode === true)
+        String(nextIsContinuousSession === true)
       );
 
       const translate = (key: string, defaultValue: string) => {
@@ -465,13 +465,13 @@ export function initUi(
           ? nextAvatarMode === AVATAR_MODE_MAP.companion
             ? translate('ui.mic.chatting', '● 對話中')
             : translate('ui.mic.listening', '● 聆聽中')
-          : nextContinuousMode === true
+          : nextIsContinuousSession === true
             ? translate('ui.mic.convoStandby', '◌ 對話中')
             : translate('ui.mic.live', '🎙️ 即時');
 
       if (suggestionsEl instanceof HTMLElement) {
         const suggestionsIsClose =
-          nextListening === true || nextContinuousMode === true;
+          nextListening === true || nextIsContinuousSession === true;
         suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
         applyHiddenFallback(suggestionsEl, suggestionsIsClose);
       }

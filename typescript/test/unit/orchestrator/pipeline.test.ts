@@ -51,12 +51,12 @@ describe('Orchestrator Pipelines & Interactions', () => {
       },
       speechEngine: {
         speakSeq: 1,
-        convoOn: false,
+        isContinuousSession: false,
         isListening: false,
         isProcessing: false,
         spokenDisplayText: '',
         spokenAudioText: '',
-        ttsMuted: false,
+        isMuted: false,
         onTapTimer: false,
         stopSpeaking: vi.fn(),
         beginSpeech: vi.fn(() => 1),
@@ -772,7 +772,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(pipeline.getStreamSpeechId()).toBe(42);
 
       // 2. Muted TTS on stream start
-      mockEngines.speechEngine.ttsMuted = true;
+      mockEngines.speechEngine.isMuted = true;
       pipeline.onStreamStart();
       expect(pipeline.getStreamSpeechId()).toBe(0);
 
@@ -798,7 +798,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(() => pipeline.onInterrupt()).not.toThrow();
     });
 
-    it('should handle ttsMuted, missing speechEngine, and setStreamSpeechId', () => {
+    it('should handle isMuted, missing speechEngine, and setStreamSpeechId', () => {
       const localStreamSpeechState = { sentenceBuffer: '' };
       const localAutoContinueState = {
         isActive: false,
@@ -807,14 +807,14 @@ describe('Orchestrator Pipelines & Interactions', () => {
         accumulatedText: ''
       };
       let speechEngine: {
-        ttsMuted?: boolean;
+        isMuted?: boolean;
         beginSpeech: ReturnType<typeof vi.fn>;
         speakSeq: number;
         pushSpeech: ReturnType<typeof vi.fn>;
         endSpeech: ReturnType<typeof vi.fn>;
         onUtteranceEnd: ReturnType<typeof vi.fn>;
       } | null = {
-        ttsMuted: true,
+        isMuted: true,
         beginSpeech: vi.fn(() => 10),
         speakSeq: 10,
         pushSpeech: vi.fn(),
@@ -835,7 +835,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
         streamSpeechState: localStreamSpeechState
       });
 
-      // 1. ttsMuted is true -> streamSpeechId = 0
+      // 1. isMuted is true -> streamSpeechId = 0
       streamPipeline.onStreamStart();
       expect(streamPipeline.getStreamSpeechId()).toBe(0);
 
@@ -868,7 +868,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
         accumulatedText: ''
       };
       const speechEngine = {
-        ttsMuted: false,
+        isMuted: false,
         beginSpeech: vi.fn(() => 5),
         speakSeq: 6, // mismatch! (5 !== 6)
         pushSpeech: vi.fn(),

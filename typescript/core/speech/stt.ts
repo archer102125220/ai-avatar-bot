@@ -154,7 +154,6 @@ export interface InternalSTTEngineState extends STTEngineState {
   isListening: boolean;
   locale: string;
   consecutiveNoSpeechCount: number;
-  noSpeechRuns: number;
   interimStartTime: number;
   isAborted: boolean;
 }
@@ -178,7 +177,7 @@ export function initDefaultSTTEngine(
     onNoSpeechAbort,
     getAssistantActive,
     getSpeechDuration,
-    getConvoOn,
+    getContinuousSession,
     locale = 'zh-TW'
   } = options;
 
@@ -198,7 +197,6 @@ export function initDefaultSTTEngine(
     isListening: false,
     locale: initialLocale,
     consecutiveNoSpeechCount: 0,
-    noSpeechRuns: 0,
     interimStartTime: 0,
     isAborted: false
   });
@@ -234,8 +232,12 @@ export function initDefaultSTTEngine(
     const isSpeaking = rms > speechThreshold;
     const levelAmp = Math.min(1, rms * 8);
 
-    const convoOn = typeof getConvoOn === 'function' ? getConvoOn() : false;
-    const showVoiceUI = convoOn === true || state.isListening === true;
+    const isContinuousSession =
+      typeof getContinuousSession === 'function'
+        ? getContinuousSession()
+        : false;
+    const showVoiceUI =
+      isContinuousSession === true || state.isListening === true;
 
     let stateString = '';
     const isAssistantActive =
@@ -353,8 +355,11 @@ export function initDefaultSTTEngine(
     }
     state.micAudioCtx = null;
     if (typeof onMicLevel === 'function') {
-      const convoOn = typeof getConvoOn === 'function' ? getConvoOn() : false;
-      onMicLevel(0, convoOn, '', 0);
+      const isContinuousSession =
+        typeof getContinuousSession === 'function'
+          ? getContinuousSession()
+          : false;
+      onMicLevel(0, isContinuousSession, '', 0);
     }
   };
 
@@ -402,15 +407,6 @@ export function initDefaultSTTEngine(
           ? Math.floor(value)
           : 0;
       state.consecutiveNoSpeechCount = safeValue;
-      state.noSpeechRuns = safeValue;
-    },
-
-    get noSpeechRuns(): number {
-      return engine.consecutiveNoSpeechCount;
-    },
-
-    set noSpeechRuns(value: number) {
-      engine.consecutiveNoSpeechCount = value;
     },
 
     async startListening(): Promise<void> {
@@ -476,8 +472,11 @@ export function initDefaultSTTEngine(
           onStatusChange(false, '', state.isAborted);
         }
 
-        const convoOn = typeof getConvoOn === 'function' ? getConvoOn() : false;
-        if (convoOn === false && wasListening === true) {
+        const isContinuousSession =
+          typeof getContinuousSession === 'function'
+            ? getContinuousSession()
+            : false;
+        if (isContinuousSession === false && wasListening === true) {
           stopMicMonitor();
         }
       };
@@ -503,9 +502,14 @@ export function initDefaultSTTEngine(
 
         if (recognitionError === 'no-speech') {
           engine.consecutiveNoSpeechCount += 1;
-          const convoOn =
-            typeof getConvoOn === 'function' ? getConvoOn() : false;
-          if (engine.consecutiveNoSpeechCount >= 4 && convoOn === true) {
+          const isContinuousSession =
+            typeof getContinuousSession === 'function'
+              ? getContinuousSession()
+              : false;
+          if (
+            engine.consecutiveNoSpeechCount >= 4 &&
+            isContinuousSession === true
+          ) {
             if (typeof onNoSpeechAbort === 'function') {
               onNoSpeechAbort();
             }

@@ -87,11 +87,11 @@ export function bindUiEvent(context: UiContext | null = null): void {
           speechEngine.isListening !== true &&
           speechEngine.isProcessing !== true;
         if (isIdle === true) {
-          speechEngine.convoOn = true;
+          speechEngine.isContinuousSession = true;
           speechEngine.consecutiveNoSpeechCount = 0;
           speechEngine.startListening();
         } else {
-          speechEngine.convoOn = false;
+          speechEngine.isContinuousSession = false;
           speechEngine.stopVoiceSession(sessionEndedMsg);
         }
         return;
@@ -121,17 +121,17 @@ export function bindUiEvent(context: UiContext | null = null): void {
         return;
       }
       const muteButtonEl = uiDom.muteButtonEl;
-      speechEngine.ttsMuted = !speechEngine.ttsMuted;
-      muteButtonEl.textContent = speechEngine.ttsMuted === true ? '🔇' : '🔊';
+      speechEngine.isMuted = !speechEngine.isMuted;
+      muteButtonEl.textContent = speechEngine.isMuted === true ? '🔇' : '🔊';
       muteButtonEl.setAttribute(
         'aria-pressed',
-        String(speechEngine.ttsMuted === true)
+        String(speechEngine.isMuted === true)
       );
-      if (speechEngine.ttsMuted === true) {
+      if (speechEngine.isMuted === true) {
         speechEngine.stopSpeaking();
       }
       uiDom.toast(
-        speechEngine.ttsMuted === true
+        speechEngine.isMuted === true
           ? typeof context.i18nEngine?.t === 'function'
             ? context.i18nEngine.t('ui.mute.muted')
             : '已靜音'

@@ -23,7 +23,7 @@ export function createUiStore(
     },
     mic: {
       isListening: false,
-      continuousMode: false
+      isContinuousSession: false
     },
     ...initialState
   });

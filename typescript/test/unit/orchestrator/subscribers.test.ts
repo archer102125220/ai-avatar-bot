@@ -40,7 +40,7 @@ interface MockEngines {
   };
   speechEngine: {
     isListening: boolean;
-    convoOn: boolean;
+    isContinuousSession: boolean;
     neuralVoice?: string;
     setGender: ReturnType<typeof vi.fn>;
     setLocale: ReturnType<typeof vi.fn>;
@@ -120,7 +120,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       },
       speechEngine: {
         isListening: false,
-        convoOn: false,
+        isContinuousSession: false,
         neuralVoice: '',
         setGender: vi.fn(),
         setLocale: vi.fn()
@@ -515,7 +515,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       expect(customLangBtn.textContent).toBe('Français');
       expect(testUiDom.updateMicState).toHaveBeenCalledWith({
         isListening: false,
-        continuousMode: false,
+        isContinuousSession: false,
         avatarMode: 'companion',
         i18n: customI18nEngine
       });

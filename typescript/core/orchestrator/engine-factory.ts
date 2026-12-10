@@ -739,7 +739,7 @@ export async function setupBrainEngine({
       if (
         speechEngine !== null &&
         typeof speechEngine === 'object' &&
-        speechEngine.ttsMuted === true &&
+        speechEngine.isMuted === true &&
         typeof speechEngine.onUtteranceEnd === 'function'
       ) {
         speechEngine.onUtteranceEnd();
@@ -913,13 +913,13 @@ export async function setupSpeechEngine({
       }
       callOptionEvent(options, widget, 'onSpokenDisplayTextTimeout');
     },
-    onMicStateChange(isListening: boolean, continuousMode: boolean) {
+    onMicStateChange(isListening: boolean, isContinuousSession: boolean) {
       const uiDom = getUiDom();
       if (typeof uiDom?.updateMicState === 'function') {
         const currentAvatarMode = rootStore.getState().avatarMode || avatarMode;
         uiDom.updateMicState({
           isListening,
-          continuousMode,
+          isContinuousSession,
           avatarMode: currentAvatarMode as AvatarMode,
           i18n: i18nEngine
         });
@@ -929,11 +929,11 @@ export async function setupSpeechEngine({
         widget,
         'onMicStateChange',
         isListening,
-        continuousMode
+        isContinuousSession
       );
     },
     onVoiceStatusChange(
-      continuousMode: boolean,
+      isContinuousSession: boolean,
       text?: string,
       state?: string,
       level?: number
@@ -941,7 +941,7 @@ export async function setupSpeechEngine({
       const uiDom = getUiDom();
       if (typeof uiDom?.updateVoiceStatus === 'function') {
         uiDom.updateVoiceStatus({
-          continuousMode,
+          isContinuousSession,
           text,
           state,
           level,
@@ -952,7 +952,7 @@ export async function setupSpeechEngine({
         options,
         widget,
         'onVoiceStatusChange',
-        continuousMode,
+        isContinuousSession,
         text,
         state,
         level
@@ -1322,7 +1322,7 @@ export async function setupToolsEngine({
     },
     getChatLog: () => getEngines().brainEngine?.chatLog || [],
     getChatSeq: () => getEngines().brainEngine?.chatSeq || 0,
-    isConvoOn: () => getEngines().speechEngine?.convoOn || false
+    isConvoOn: () => getEngines().speechEngine?.isContinuousSession || false
   };
 
   let toolsEngine: ToolsEngine | null = null;

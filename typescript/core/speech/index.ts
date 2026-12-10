@@ -161,7 +161,6 @@ export type InternalSpeechStoreState = SpeechEngineState;
 export interface InternalSpeechEngine extends SpeechEngine {
   _onTTSSpeakEnd: () => void;
   consecutiveNoSpeechCount: number;
-  noSpeechRuns: number;
   onTapTimer: boolean;
 }
 
@@ -170,13 +169,13 @@ export interface InternalSpeechEngine extends SpeechEngine {
  * Handles speech recognition, audio synthesis, barge-in interrupts, event dispatching, and streaming LLM chunk queuing.
  * Supports custom STT and TTS engine injection via `customEngines`.
  *
- * @param setting - Speech engine initialization options.
+ * @param options - Speech engine initialization options.
  * @returns SpeechEngine controller instance.
  */
 export async function initSpeechEngine(
-  setting: SpeechEngineOptions = {}
+  options: SpeechEngineOptions = {}
 ): Promise<SpeechEngine> {
-  const { customEngines = {}, ttsEndpoint, neuralVoice } = setting;
+  const { customEngines = {}, ttsEndpoint, neuralVoice } = options;
   let sttEngine: STTEngine | null = null;
   let ttsEngine: TTSEngine | null = null;
 
@@ -190,11 +189,11 @@ export async function initSpeechEngine(
       options: {}
     },
     gender:
-      typeof setting.getGender === 'function'
-        ? setting.getGender()
-        : setting.gender === GENDER_MAP.male ||
-            setting.gender === GENDER_MAP.female
-          ? setting.gender
+      typeof options.getGender === 'function'
+        ? options.getGender()
+        : options.gender === GENDER_MAP.male ||
+            options.gender === GENDER_MAP.female
+          ? options.gender
           : GENDER_MAP.female,
     ttsEndpoint:
       typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
@@ -202,56 +201,52 @@ export async function initSpeechEngine(
         : DEFAULT_TTS_ENDPOINT,
     neuralVoice,
     speakSeq: 0,
-    ttsMuted: false,
+    isMuted: false,
     playbackRate: 1.0,
-    ttsRate: 1.0,
-    convoOn: false,
+    isContinuousSession: false,
     isProcessing: false,
     assistantSpeechStartedAt: 0,
     locale:
-      typeof setting.locale === 'string' && setting.locale !== ''
-        ? setting.locale
+      typeof options.locale === 'string' && options.locale !== ''
+        ? options.locale
         : 'zh-TW'
   });
 
   const emitSpeakStart = (audioText: string): void => {
-    if (typeof setting.onSpeakStart === 'function') {
-      setting.onSpeakStart(audioText);
+    if (typeof options.onSpeakStart === 'function') {
+      options.onSpeakStart(audioText);
     }
   };
 
   const emitSpeaking = (audioText: string): void => {
-    if (typeof setting.onSpeaking === 'function') {
-      setting.onSpeaking(audioText);
+    if (typeof options.onSpeaking === 'function') {
+      options.onSpeaking(audioText);
     }
   };
 
   const emitSpeakEnd = (): void => {
-    if (typeof setting.onSpeakEnd === 'function') {
-      setting.onSpeakEnd();
-    } else if (typeof setting.onSpeakingEnd === 'function') {
-      setting.onSpeakingEnd();
+    if (typeof options.onSpeakEnd === 'function') {
+      options.onSpeakEnd();
     }
   };
 
   const emitVoiceStatusChange = (
-    convoOn: boolean,
+    isContinuousSession: boolean,
     text?: string,
     state?: string,
     level?: number
   ): void => {
     if (typeof speechEngine.onVoiceStatusChange === 'function') {
-      speechEngine.onVoiceStatusChange(convoOn, text, state, level);
-    } else if (typeof speechEngine.onVoiceStatusChanged === 'function') {
-      speechEngine.onVoiceStatusChanged(convoOn, text, state, level);
+      speechEngine.onVoiceStatusChange(isContinuousSession, text, state, level);
     }
   };
 
-  const emitMicStateChange = (isListening: boolean, convoOn: boolean): void => {
+  const emitMicStateChange = (
+    isListening: boolean,
+    isContinuousSession: boolean
+  ): void => {
     if (typeof speechEngine.onMicStateChange === 'function') {
-      speechEngine.onMicStateChange(isListening, convoOn);
-    } else if (typeof speechEngine.onMicStateChanged === 'function') {
-      speechEngine.onMicStateChanged(isListening, convoOn);
+      speechEngine.onMicStateChange(isListening, isContinuousSession);
     }
   };
 
@@ -262,8 +257,6 @@ export async function initSpeechEngine(
   ): void => {
     if (typeof speechEngine.onLanguageChange === 'function') {
       speechEngine.onLanguageChange(locale, label, shortLabel);
-    } else if (typeof speechEngine.onLanguageChanged === 'function') {
-      speechEngine.onLanguageChanged(locale, label, shortLabel);
     }
   };
 
@@ -274,8 +267,8 @@ export async function initSpeechEngine(
   let spokenDisplayTextTimer: ReturnType<typeof setTimeout> | null = null;
   store.subscribe('spokenDisplayText', (displayText: string) => {
     if (typeof displayText === 'string' && displayText !== '') {
-      if (typeof setting.onSpokenDisplayTextChange === 'function') {
-        setting.onSpokenDisplayTextChange(displayText);
+      if (typeof options.onSpokenDisplayTextChange === 'function') {
+        options.onSpokenDisplayTextChange(displayText);
       }
       if (spokenDisplayTextTimer !== null) {
         clearTimeout(spokenDisplayTextTimer);
@@ -283,9 +276,9 @@ export async function initSpeechEngine(
       spokenDisplayTextTimer = setTimeout(() => {
         if (
           store.getState().isSpeaking !== true &&
-          typeof setting.onSpokenDisplayTextTimeout === 'function'
+          typeof options.onSpokenDisplayTextTimeout === 'function'
         ) {
-          setting.onSpokenDisplayTextTimeout();
+          options.onSpokenDisplayTextTimeout();
           store.setState({ spokenDisplayText: '' });
         }
       }, 6000);
@@ -322,7 +315,7 @@ export async function initSpeechEngine(
     }
   });
 
-  store.subscribe('ttsMuted', (isMuted: boolean) => {
+  store.subscribe('isMuted', (isMuted: boolean) => {
     if (ttsEngine !== null) {
       ttsEngine.isMuted = isMuted;
     }
@@ -331,14 +324,6 @@ export async function initSpeechEngine(
   store.subscribe('playbackRate', (newRate: number) => {
     if (ttsEngine !== null) {
       ttsEngine.playbackRate = newRate;
-      ttsEngine.ttsRate = newRate;
-    }
-  });
-
-  store.subscribe('ttsRate', (newRate: number) => {
-    if (ttsEngine !== null) {
-      ttsEngine.playbackRate = newRate;
-      ttsEngine.ttsRate = newRate;
     }
   });
 
@@ -422,8 +407,8 @@ export async function initSpeechEngine(
       }
     },
     onSpeechWait: (speechSequenceId?: number) => {
-      if (typeof setting.onSpeechWait === 'function') {
-        setting.onSpeechWait(speechSequenceId);
+      if (typeof options.onSpeechWait === 'function') {
+        options.onSpeechWait(speechSequenceId);
       }
     }
   };
@@ -468,12 +453,9 @@ export async function initSpeechEngine(
       store.setState({ gender: newGender });
     },
 
-    onVoiceStatusChange: setting.onVoiceStatusChange,
-    onVoiceStatusChanged: setting.onVoiceStatusChanged,
-    onMicStateChange: setting.onMicStateChange,
-    onMicStateChanged: setting.onMicStateChanged,
-    onLanguageChange: setting.onLanguageChange,
-    onLanguageChanged: setting.onLanguageChanged,
+    onVoiceStatusChange: options.onVoiceStatusChange,
+    onMicStateChange: options.onMicStateChange,
+    onLanguageChange: options.onLanguageChange,
 
     get ttsEndpoint(): string {
       return store.getState().ttsEndpoint;
@@ -503,11 +485,11 @@ export async function initSpeechEngine(
       return sttEngine !== null ? sttEngine.isListening : false;
     },
 
-    get ttsMuted(): boolean {
-      return store.getState().ttsMuted;
+    get isMuted(): boolean {
+      return store.getState().isMuted;
     },
-    set ttsMuted(newTtsMuted: boolean) {
-      store.setState({ ttsMuted: newTtsMuted });
+    set isMuted(newIsMuted: boolean) {
+      store.setState({ isMuted: newIsMuted });
     },
 
     get playbackRate(): number {
@@ -520,49 +502,33 @@ export async function initSpeechEngine(
         newRate > 0
           ? newRate
           : 1.0;
-      store.setState({ playbackRate: safeRate, ttsRate: safeRate });
+      store.setState({ playbackRate: safeRate });
       if (ttsEngine !== null) {
         ttsEngine.playbackRate = safeRate;
-        ttsEngine.ttsRate = safeRate;
       }
-    },
-
-    get ttsRate(): number {
-      return store.getState().playbackRate;
-    },
-    set ttsRate(newRate: number) {
-      speechEngine.playbackRate = newRate;
     },
 
     get consecutiveNoSpeechCount(): number {
       if (sttEngine !== null) {
         return typeof sttEngine.consecutiveNoSpeechCount === 'number'
           ? sttEngine.consecutiveNoSpeechCount
-          : sttEngine.noSpeechRuns;
+          : 0;
       }
       return 0;
     },
     set consecutiveNoSpeechCount(value: number) {
       if (sttEngine !== null) {
         sttEngine.consecutiveNoSpeechCount = value;
-        sttEngine.noSpeechRuns = value;
       }
-    },
-
-    get noSpeechRuns(): number {
-      return speechEngine.consecutiveNoSpeechCount;
-    },
-    set noSpeechRuns(value: number) {
-      speechEngine.consecutiveNoSpeechCount = value;
     },
 
     onTapTimer: false,
 
-    get convoOn(): boolean {
-      return store.getState().convoOn;
+    get isContinuousSession(): boolean {
+      return store.getState().isContinuousSession;
     },
-    set convoOn(newConvoOn: boolean) {
-      store.setState({ convoOn: newConvoOn });
+    set isContinuousSession(newIsContinuousSession: boolean) {
+      store.setState({ isContinuousSession: newIsContinuousSession });
     },
     get isProcessing(): boolean {
       return store.getState().isProcessing;
@@ -584,13 +550,13 @@ export async function initSpeechEngine(
       store.setState({ spokenDisplayText: newDisplayText });
     },
 
-    speak(text: string, options?: TTSSpeakOptions): void {
+    speak(text: string, speakOptions?: TTSSpeakOptions): void {
       speechEngine.assistantSpeechStartedAt = performance.now();
       if (typeof text === 'string' && text.trim() !== '') {
         speechEngine.spokenDisplayText = text.trim();
       }
       if (ttsEngine !== null) {
-        ttsEngine.speak(text, options);
+        ttsEngine.speak(text, speakOptions);
         if (typeof ttsEngine.getState === 'function') {
           speechEngine.speakSeq = ttsEngine.getState().speakSeq;
         }
@@ -627,20 +593,20 @@ export async function initSpeechEngine(
 
     interruptForVoice(): void {
       speechEngine.speakSeq++;
-      if (typeof setting.onInterrupt === 'function') {
-        setting.onInterrupt();
+      if (typeof options.onInterrupt === 'function') {
+        options.onInterrupt();
       }
       speechEngine.stopSpeaking();
       speechEngine.isProcessing = false;
       emitVoiceStatusChange(
-        speechEngine.convoOn,
+        speechEngine.isContinuousSession,
         '已停止回答，請繼續說…',
         'listening',
         0
       );
       setTimeout(() => {
         if (
-          speechEngine.convoOn === true &&
+          speechEngine.isContinuousSession === true &&
           speechEngine.isListening !== true
         ) {
           speechEngine.startListening();
@@ -653,13 +619,13 @@ export async function initSpeechEngine(
     },
 
     triggerTap(): void {
-      if (typeof setting.onTapAvatar === 'function') {
-        setting.onTapAvatar();
+      if (typeof options.onTapAvatar === 'function') {
+        options.onTapAvatar();
       }
     },
 
     stopVoiceSession(message?: string): void {
-      speechEngine.convoOn = false;
+      speechEngine.isContinuousSession = false;
       speechEngine.isProcessing = false;
       speechEngine.stopSpeaking();
       if (sttEngine !== null && typeof sttEngine.stopListening === 'function') {
@@ -672,7 +638,7 @@ export async function initSpeechEngine(
     },
 
     setMic(isListening: boolean): void {
-      emitMicStateChange(isListening, speechEngine.convoOn);
+      emitMicStateChange(isListening, speechEngine.isContinuousSession);
     },
 
     startListening(): void {
@@ -694,13 +660,6 @@ export async function initSpeechEngine(
       if (typeof ttsEngine?.preloadAudio === 'function') {
         return ttsEngine.preloadAudio(text);
       }
-      if (typeof ttsEngine?.preloadTapGreeting === 'function') {
-        return ttsEngine.preloadTapGreeting(text);
-      }
-    },
-
-    preloadTapGreeting(text: string): Promise<AudioBuffer | null> | void {
-      return speechEngine.preloadAudio(text);
     },
 
     get locale(): string {
@@ -739,7 +698,7 @@ export async function initSpeechEngine(
     pushSpeech(
       speechSequenceId: number,
       text: string,
-      options: TTSSpeakOptions = {}
+      speakOptions: TTSSpeakOptions = {}
     ): void {
       if (speechSequenceId !== speechEngine.speakSeq) {
         return;
@@ -747,9 +706,9 @@ export async function initSpeechEngine(
 
       if (ttsEngine !== null) {
         if (typeof ttsEngine.pushSpeech === 'function') {
-          ttsEngine.pushSpeech(speechSequenceId, text, options);
+          ttsEngine.pushSpeech(speechSequenceId, text, speakOptions);
         } else {
-          ttsEngine.speak(text, options);
+          ttsEngine.speak(text, speakOptions);
         }
       }
     },
@@ -775,8 +734,8 @@ export async function initSpeechEngine(
         clearTimeout(spokenDisplayTextTimer);
       }
       spokenDisplayTextTimer = setTimeout(() => {
-        if (typeof setting.onSpokenDisplayTextTimeout === 'function') {
-          setting.onSpokenDisplayTextTimeout();
+        if (typeof options.onSpokenDisplayTextTimeout === 'function') {
+          options.onSpokenDisplayTextTimeout();
           store.setState({ spokenDisplayText: '' });
         }
       }, 4000);
@@ -785,7 +744,10 @@ export async function initSpeechEngine(
 
     onUtteranceEnd(): void {
       speechEngine.isProcessing = false;
-      if (speechEngine.convoOn === true && speechEngine.isListening !== true) {
+      if (
+        speechEngine.isContinuousSession === true &&
+        speechEngine.isListening !== true
+      ) {
         speechEngine.startListening();
       }
     }
@@ -793,7 +755,10 @@ export async function initSpeechEngine(
 
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden === true && speechEngine.convoOn === true) {
+      if (
+        document.hidden === true &&
+        speechEngine.isContinuousSession === true
+      ) {
         speechEngine.stopVoiceSession(
           getSttMessage(speechEngine.locale, 'bgStop')
         );
@@ -812,16 +777,16 @@ export async function initSpeechEngine(
       speechEngine.assistantSpeechStartedAt > 0
         ? speechEngine.assistantSpeechStartedAt
         : performance.now()),
-    getConvoOn: () => speechEngine.convoOn,
+    getContinuousSession: () => speechEngine.isContinuousSession,
     onResult: (text: string, isFinal: boolean) => {
       if (isFinal === true) {
-        if (typeof setting.onUserInput === 'function') {
-          setting.onUserInput(text);
+        if (typeof options.onUserInput === 'function') {
+          options.onUserInput(text);
         }
       } else {
         speechEngine.spokenDisplayText = '你：' + text + '…';
         emitVoiceStatusChange(
-          speechEngine.convoOn,
+          speechEngine.isContinuousSession,
           '正在辨識：' + text,
           'listening',
           0
@@ -843,18 +808,23 @@ export async function initSpeechEngine(
     },
     onError: (errorMessage: string, isNotAllowed: boolean) => {
       if (isNotAllowed === true) {
-        speechEngine.convoOn = false;
+        speechEngine.isContinuousSession = false;
         speechEngine.spokenDisplayText = errorMessage;
-        emitVoiceStatusChange(speechEngine.convoOn, '麥克風權限被拒絕', '', 0);
+        emitVoiceStatusChange(
+          speechEngine.isContinuousSession,
+          '麥克風權限被拒絕',
+          '',
+          0
+        );
       } else {
         speechEngine.spokenDisplayText = errorMessage;
       }
     },
     onStatusChange: (isListening: boolean, statusMessage?: string) => {
-      emitMicStateChange(isListening, speechEngine.convoOn);
+      emitMicStateChange(isListening, speechEngine.isContinuousSession);
       if (typeof statusMessage === 'string' && statusMessage !== '') {
         emitVoiceStatusChange(
-          speechEngine.convoOn,
+          speechEngine.isContinuousSession,
           statusMessage,
           isListening === true ? 'listening' : 'thinking',
           0

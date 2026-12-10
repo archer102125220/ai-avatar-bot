@@ -59,7 +59,7 @@ describe('Unit Test: core/speech/stt.js', () => {
   });
 
   describe('initDefaultSTTEngine', () => {
-    it('should handle locale, consecutiveNoSpeechCount, and noSpeechRuns getters/setters and unsupported speech recognition', async () => {
+    it('should handle locale and consecutiveNoSpeechCount getters/setters and unsupported speech recognition', async () => {
       const onError = vi.fn();
       const origRecognition = (
         window as unknown as { SpeechRecognition?: unknown }
@@ -77,18 +77,14 @@ describe('Unit Test: core/speech/stt.js', () => {
       expect(stt.locale).toBe('en-US');
 
       expect(stt.consecutiveNoSpeechCount).toBe(0);
-      expect(stt.noSpeechRuns).toBe(0);
 
       stt.consecutiveNoSpeechCount = 2;
       expect(stt.consecutiveNoSpeechCount).toBe(2);
-      expect(stt.noSpeechRuns).toBe(2);
 
-      stt.noSpeechRuns = 3;
-      expect(stt.noSpeechRuns).toBe(3);
+      stt.consecutiveNoSpeechCount = 3;
       expect(stt.consecutiveNoSpeechCount).toBe(3);
 
-      stt.noSpeechRuns = 'invalid' as unknown as number;
-      expect(stt.noSpeechRuns).toBe(0);
+      stt.consecutiveNoSpeechCount = 'invalid' as unknown as number;
       expect(stt.consecutiveNoSpeechCount).toBe(0);
 
       // startListening when unsupported
@@ -148,7 +144,7 @@ describe('Unit Test: core/speech/stt.js', () => {
         onStatusChange,
         onError,
         onNoSpeechAbort,
-        getConvoOn: () => true
+        getContinuousSession: () => true
       });
 
       await stt.startListening();
@@ -164,9 +160,9 @@ describe('Unit Test: core/speech/stt.js', () => {
       );
 
       // trigger onspeechstart
-      stt.noSpeechRuns = 2;
+      stt.consecutiveNoSpeechCount = 2;
       rec?.onspeechstart?.();
-      expect(stt.noSpeechRuns).toBe(0);
+      expect(stt.consecutiveNoSpeechCount).toBe(0);
 
       // trigger onresult (interim)
       rec?.onresult?.({
@@ -190,7 +186,7 @@ describe('Unit Test: core/speech/stt.js', () => {
       );
 
       // trigger onerror: no-speech (accumulate to 4 in convo mode)
-      stt.noSpeechRuns = 3;
+      stt.consecutiveNoSpeechCount = 3;
       rec?.onerror?.({ error: 'no-speech' });
       expect(onNoSpeechAbort).toHaveBeenCalled();
 
@@ -323,7 +319,7 @@ describe('Unit Test: core/speech/stt.js', () => {
       const onResult = vi.fn();
 
       const stt: STTEngine = initDefaultSTTEngine({
-        getConvoOn: () => true,
+        getContinuousSession: () => true,
         onNoSpeechAbort,
         onError,
         onStatusChange,
@@ -485,7 +481,7 @@ describe('Unit Test: core/speech/stt.js', () => {
         onBargeIn,
         getAssistantActive: () => true,
         getSpeechDuration: () => 2000,
-        getConvoOn: () => true
+        getContinuousSession: () => true
       });
 
       const originalNow = performance.now;
@@ -535,7 +531,7 @@ describe('Unit Test: core/speech/stt.js', () => {
       });
     });
 
-    it('should abort existing recognition on startListening, handle onend when convoOn is false, and ignore aborted errors', async () => {
+    it('should abort existing recognition on startListening, handle onend when isContinuousSession is false, and ignore aborted errors', async () => {
       class MockSpeechRecognition {
         continuous = false;
         interimResults = true;
@@ -562,12 +558,12 @@ describe('Unit Test: core/speech/stt.js', () => {
 
       const onError = vi.fn();
       const onStatusChange = vi.fn();
-      const convoOn = false;
+      const isContinuousSession = false;
 
       const stt: STTEngine = initDefaultSTTEngine({
         onError,
         onStatusChange,
-        getConvoOn: () => convoOn
+        getContinuousSession: () => isContinuousSession
       });
 
       // 1. First startListening call
@@ -586,7 +582,7 @@ describe('Unit Test: core/speech/stt.js', () => {
       secondRec.onerror?.({ error: 'aborted' });
       expect(onError).not.toHaveBeenCalled();
 
-      // 4. onend when convoOn is false -> triggers stopMicMonitor
+      // 4. onend when isContinuousSession is false -> triggers stopMicMonitor
       secondRec.onend?.();
       expect(stt.isListening).toBe(false);
       expect(onStatusChange).toHaveBeenCalledWith(false, '', false);

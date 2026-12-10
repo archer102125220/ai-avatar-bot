@@ -123,7 +123,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
         getWelcomeText: vi.fn(async () => 'Welcome!')
       },
       speechEngine: {
-        convoOn: false,
+        isContinuousSession: false,
         isListening: false,
         spokenDisplayText: '',
         speak: vi.fn(),

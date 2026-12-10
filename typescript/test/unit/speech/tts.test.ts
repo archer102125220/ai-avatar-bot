@@ -255,7 +255,7 @@ describe('Unit Test: core/speech/tts.js', () => {
   });
 
   describe('initDefaultTTSEngine', () => {
-    it('should handle isMuted, playbackRate, and ttsRate getters and setters', () => {
+    it('should handle isMuted and playbackRate getters and setters', () => {
       const tts: TTSEngine = initDefaultTTSEngine();
       expect(tts.isMuted).toBe(false);
 
@@ -263,19 +263,15 @@ describe('Unit Test: core/speech/tts.js', () => {
       expect(tts.isMuted).toBe(true);
 
       expect(tts.playbackRate).toBe(1.0);
-      expect(tts.ttsRate).toBe(1.0);
 
       tts.playbackRate = 1.25;
       expect(tts.playbackRate).toBe(1.25);
-      expect(tts.ttsRate).toBe(1.25);
 
-      tts.ttsRate = 1.5;
-      expect(tts.ttsRate).toBe(1.5);
+      tts.playbackRate = 1.5;
       expect(tts.playbackRate).toBe(1.5);
 
       // invalid rate guard
-      tts.ttsRate = -0.5;
-      expect(tts.ttsRate).toBe(1.0);
+      tts.playbackRate = -0.5;
       expect(tts.playbackRate).toBe(1.0);
     });
 
@@ -383,7 +379,7 @@ describe('Unit Test: core/speech/tts.js', () => {
       expect(tts.getState().neuralVoice).toBe('ja-JP-NanamiNeural');
     });
 
-    it('should handle preloadAudio and preloadTapGreeting caching, cache reuse in speak(), and neuralDisabled state', async () => {
+    it('should handle preloadAudio caching, cache reuse in speak(), and neuralDisabled state', async () => {
       const mockBufferSource = {
         buffer: null as AudioBuffer | null,
         playbackRate: { value: 1.0 },
@@ -449,8 +445,8 @@ describe('Unit Test: core/speech/tts.js', () => {
       expect(buffer).toBe(mockAudioBuffer);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
-      // cached retrieval via deprecated alias preloadTapGreeting
-      const cached = await tts.preloadTapGreeting('歡迎光臨');
+      // cached retrieval via preloadAudio
+      const cached = await tts.preloadAudio('歡迎光臨');
       expect(cached).toBe(mockAudioBuffer);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -552,7 +548,7 @@ describe('Unit Test: core/speech/tts.js', () => {
       const tts: TTSEngine = initDefaultTTSEngine({
         ttsEndpoint: 'https://tts.example.com/api'
       });
-      await expect(tts.preloadTapGreeting('太短的音訊')).rejects.toThrow(
+      await expect(tts.preloadAudio('太短的音訊')).rejects.toThrow(
         'audio too small'
       );
 
@@ -561,7 +557,7 @@ describe('Unit Test: core/speech/tts.js', () => {
         ok: false,
         status: 503
       });
-      await expect(tts.preloadTapGreeting('伺服器錯誤')).rejects.toThrow(
+      await expect(tts.preloadAudio('伺服器錯誤')).rejects.toThrow(
         'http 503'
       );
     });

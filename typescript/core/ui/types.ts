@@ -29,8 +29,8 @@ export interface UiVoiceLiveState {
 export interface UiMicState {
   /** Whether the microphone is actively listening for audio input. */
   isListening: boolean;
-  /** Whether real-time continuous conversation mode is active. */
-  continuousMode: boolean;
+  /** Whether a real-time continuous voice conversation session is active. */
+  isContinuousSession: boolean;
 }
 
 /**
@@ -59,8 +59,8 @@ export interface UiEngineState {
  * Options for updating voice conversation status bar and volume meter.
  */
 export interface VoiceStatusOptions {
-  /** Real-time voice continuous conversation mode active state. */
-  continuousMode?: boolean;
+  /** Real-time continuous voice conversation session active state. */
+  isContinuousSession?: boolean;
   /** Status label text. */
   text?: string;
   /** CSS state identifier (e.g. 'listening', 'speaking'). */
@@ -77,8 +77,8 @@ export interface VoiceStatusOptions {
 export interface MicStateOptions {
   /** Whether the microphone is actively listening for audio input. */
   isListening?: boolean;
-  /** Whether real-time continuous conversation mode is active. */
-  continuousMode?: boolean;
+  /** Whether a real-time continuous voice conversation session is active. */
+  isContinuousSession?: boolean;
   /** Current avatar personality mode ('companion' | 'assistant'). */
   avatarMode?: AvatarMode;
   /** Internationalization engine instance for label translation. */

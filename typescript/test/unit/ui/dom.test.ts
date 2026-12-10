@@ -77,7 +77,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     const uiDom: UiDom = initUi(container, stageEl, i18nEngine)!;
 
     uiDom.updateVoiceStatus({
-      continuousMode: true,
+      isContinuousSession: true,
       text: '正在聆聽…',
       state: 'listening',
       level: 75,
@@ -92,7 +92,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
 
     // Convo active but state is empty string -> removes css-state, empty text uses i18n standby
     uiDom.updateVoiceStatus({
-      continuousMode: true,
+      isContinuousSession: true,
       text: '',
       state: '',
       level: 50,
@@ -104,7 +104,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
 
     // Negative volume level clamps to 0%
     uiDom.updateVoiceStatus({
-      continuousMode: true,
+      isContinuousSession: true,
       text: '講話中',
       state: 'speaking',
       level: -10,
@@ -112,7 +112,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.voiceLevelEl.style.width).toBe('0%');
 
     uiDom.updateVoiceStatus({
-      continuousMode: false,
+      isContinuousSession: false,
       level: 0,
       i18n: i18nEngine,
     });
@@ -127,7 +127,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     // 1. Listening + companion
     uiDom.updateMicState({
       isListening: true,
-      continuousMode: true,
+      isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.companion,
       i18n: i18nEngine,
     });
@@ -136,10 +136,10 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     expect(uiDom.suggestionsEl.getAttribute('css-is-close')).toBe('true');
     expect(uiDom.suggestionsEl.style.display).toBe('none');
 
-    // 2. ConvoOn without listening (consecutive closed state must stay hidden)
+    // 2. Continuous session without listening (consecutive closed state must stay hidden)
     uiDom.updateMicState({
       isListening: false,
-      continuousMode: true,
+      isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.assistant,
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBeNull();
@@ -150,7 +150,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     // 3. Completely idle
     uiDom.updateMicState({
       isListening: false,
-      continuousMode: false,
+      isContinuousSession: false,
       avatarMode: AVATAR_MODE_MAP.assistant,
       i18n: i18nEngine,
     });
@@ -176,7 +176,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     // 1. Listening in assistant mode without i18nEngine
     uiDom.updateMicState({
       isListening: true,
-      continuousMode: true,
+      isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.assistant,
       i18n: null,
     });
@@ -185,7 +185,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     // 2. Listening in companion mode without i18nEngine
     uiDom.updateMicState({
       isListening: true,
-      continuousMode: true,
+      isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.companion,
       i18n: null,
     });
@@ -194,7 +194,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     // 3. Convo standby without i18nEngine
     uiDom.updateMicState({
       isListening: false,
-      continuousMode: true,
+      isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.assistant,
       i18n: null,
     });
@@ -203,7 +203,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     // 4. Idle live without i18nEngine
     uiDom.updateMicState({
       isListening: false,
-      continuousMode: false,
+      isContinuousSession: false,
       avatarMode: AVATAR_MODE_MAP.assistant,
       i18n: null,
     });
@@ -211,7 +211,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
 
     // 5. Voice status with empty text and no i18nEngine fallback
     uiDom.updateVoiceStatus({
-      continuousMode: true,
+      isContinuousSession: true,
       text: '',
       state: 'processing',
       level: 150,

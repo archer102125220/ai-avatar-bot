@@ -98,17 +98,17 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
   describe('initSpeechEngine - State, Getters, Setters, and Subscriptions', () => {
     it('should initialize with custom options, getters and setters', async () => {
       const onSpeaking = vi.fn();
-      const onLanguageChanged = vi.fn();
-      const onMicStateChanged = vi.fn();
-      const onVoiceStatusChanged = vi.fn();
+      const onLanguageChange = vi.fn();
+      const onMicStateChange = vi.fn();
+      const onVoiceStatusChange = vi.fn();
 
       const engine: SpeechEngine = await initSpeechEngine({
         getGender: () => GENDER_MAP.male,
         locale: 'zh-TW',
         onSpeaking,
-        onLanguageChanged,
-        onMicStateChanged,
-        onVoiceStatusChanged
+        onLanguageChange,
+        onMicStateChange,
+        onVoiceStatusChange
       });
 
       expect(engine.gender).toBe(GENDER_MAP.male);
@@ -129,15 +129,13 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       engine.playbackRate = 1.5;
       expect(engine.playbackRate).toBe(1.5);
-      expect(engine.ttsRate).toBe(1.5);
 
-      engine.ttsRate = 1.25;
-      expect(engine.ttsRate).toBe(1.25);
+      engine.playbackRate = 1.25;
       expect(engine.playbackRate).toBe(1.25);
 
-      engine.ttsMuted = true;
-      expect(engine.ttsMuted).toBe(true);
-      engine.ttsMuted = false;
+      engine.isMuted = true;
+      expect(engine.isMuted).toBe(true);
+      engine.isMuted = false;
 
       engine.neuralVoice = 'zh-TW-HsiaoChenNeural';
       expect(engine.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
@@ -147,14 +145,12 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       engine.consecutiveNoSpeechCount = 3;
       expect(engine.consecutiveNoSpeechCount).toBe(3);
-      expect(engine.noSpeechRuns).toBe(3);
 
-      engine.noSpeechRuns = 2;
-      expect(engine.noSpeechRuns).toBe(2);
+      engine.consecutiveNoSpeechCount = 2;
       expect(engine.consecutiveNoSpeechCount).toBe(2);
 
-      engine.convoOn = true;
-      expect(engine.convoOn).toBe(true);
+      engine.isContinuousSession = true;
+      expect(engine.isContinuousSession).toBe(true);
 
       engine.isProcessing = true;
       expect(engine.isProcessing).toBe(true);
@@ -167,7 +163,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       // setLocale across 4 languages
       engine.setLocale('en-US');
       expect(engine.locale).toBe('en-US');
-      expect(onLanguageChanged).toHaveBeenCalledWith(
+      expect(onLanguageChange).toHaveBeenCalledWith(
         'en-US',
         expect.stringContaining('English'),
         'English'
@@ -175,7 +171,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       engine.setLocale('ja-JP');
       expect(engine.locale).toBe('ja-JP');
-      expect(onLanguageChanged).toHaveBeenCalledWith(
+      expect(onLanguageChange).toHaveBeenCalledWith(
         'ja-JP',
         expect.stringContaining('日本語'),
         '日本語'
@@ -183,7 +179,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       engine.setLocale('ko-KR');
       expect(engine.locale).toBe('ko-KR');
-      expect(onLanguageChanged).toHaveBeenCalledWith(
+      expect(onLanguageChange).toHaveBeenCalledWith(
         'ko-KR',
         expect.stringContaining('한국어'),
         '한국어'
@@ -191,7 +187,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       engine.setLocale('zh-TW');
       expect(engine.locale).toBe('zh-TW');
-      expect(onLanguageChanged).toHaveBeenCalledWith(
+      expect(onLanguageChange).toHaveBeenCalledWith(
         'zh-TW',
         expect.stringContaining('繁體中文'),
         '中文'
@@ -221,9 +217,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
             setGender: vi.fn(),
             setLocale: vi.fn(),
             preloadAudio: preloadAudioSpy,
-            preloadTapGreeting: vi.fn(),
             playbackRate: 1.0,
-            ttsRate: 1.0,
             isSpeaking: false,
             isMuted: false,
             locale: 'zh-TW',
@@ -261,11 +255,11 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
     });
 
     it('should manage speech streaming flow: beginSpeech -> pushSpeech -> endSpeech -> onUtteranceEnd', async () => {
-      const onSpeakingEnd = vi.fn();
+      const onSpeakEnd = vi.fn();
       const onSpeechWait = vi.fn();
 
       const engine: SpeechEngine = await initSpeechEngine({
-        onSpeakingEnd,
+        onSpeakEnd,
         onSpeechWait
       });
 
@@ -279,24 +273,24 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
     it('should test stopSpeaking, interruptForVoice, stopVoiceSession, and setMic', async () => {
       const onInterrupt = vi.fn();
-      const onVoiceStatusChanged = vi.fn();
-      const onMicStateChanged = vi.fn();
+      const onVoiceStatusChange = vi.fn();
+      const onMicStateChange = vi.fn();
 
       const engine: SpeechEngine = await initSpeechEngine({
         onInterrupt,
-        onVoiceStatusChanged,
-        onMicStateChanged
+        onVoiceStatusChange,
+        onMicStateChange
       });
 
       engine.speak('正在播放測試語音');
       expect(engine.spokenDisplayText).toBe('正在播放測試語音');
 
       engine.setMic(true);
-      expect(onMicStateChanged).toHaveBeenCalledWith(true, false);
+      expect(onMicStateChange).toHaveBeenCalledWith(true, false);
 
       engine.interruptForVoice();
       expect(onInterrupt).toHaveBeenCalled();
-      expect(onVoiceStatusChanged).toHaveBeenCalledWith(
+      expect(onVoiceStatusChange).toHaveBeenCalledWith(
         false,
         expect.stringContaining('已停止回答'),
         'listening',
@@ -304,7 +298,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       );
 
       engine.stopVoiceSession('對話手動結束');
-      expect(engine.convoOn).toBe(false);
+      expect(engine.isContinuousSession).toBe(false);
       expect(engine.spokenDisplayText).toBe('對話手動結束');
     });
 
@@ -385,7 +379,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
         onNoSpeechAbort: () => void;
         getAssistantActive: () => boolean;
         getSpeechDuration: () => number;
-        getConvoOn: () => boolean;
+        getContinuousSession: () => boolean;
       }
       let capturedSttOptions: CapturedSttOptions | undefined;
       const customSTT = vi.fn().mockImplementation((opt: unknown) => {
@@ -398,8 +392,8 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       });
 
       const onUserInput = vi.fn();
-      const onVoiceStatusChanged = vi.fn();
-      const onMicStateChanged = vi.fn();
+      const onVoiceStatusChange = vi.fn();
+      const onMicStateChange = vi.fn();
 
       const engine: SpeechEngine = await initSpeechEngine({
         customEngines: {
@@ -408,8 +402,8 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
           >['stt']
         },
         onUserInput,
-        onVoiceStatusChanged,
-        onMicStateChanged
+        onVoiceStatusChange,
+        onMicStateChange
       });
 
       expect(capturedSttOptions).toBeDefined();
@@ -418,7 +412,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       // 1. onResult: non-final vs final
       sttOpts.onResult('正在講話', false);
       expect(engine.spokenDisplayText).toBe('你：正在講話…');
-      expect(onVoiceStatusChanged).toHaveBeenCalledWith(
+      expect(onVoiceStatusChange).toHaveBeenCalledWith(
         false,
         '正在辨識：正在講話',
         'listening',
@@ -430,7 +424,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       // 2. onMicLevel
       sttOpts.onMicLevel(0.8, true, 'listening', 80);
-      expect(onVoiceStatusChanged).toHaveBeenCalledWith(
+      expect(onVoiceStatusChange).toHaveBeenCalledWith(
         true,
         undefined,
         'listening',
@@ -440,7 +434,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       // 3. onBargeIn
       engine.speak('正在播放');
       sttOpts.onBargeIn();
-      expect(onVoiceStatusChanged).toHaveBeenCalledWith(
+      expect(onVoiceStatusChange).toHaveBeenCalledWith(
         false,
         expect.stringContaining('已停止回答'),
         'listening',
@@ -452,18 +446,18 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       expect(engine.spokenDisplayText).toBe('麥克風錯誤');
 
       sttOpts.onError('權限被拒絕', true);
-      expect(engine.convoOn).toBe(false);
+      expect(engine.isContinuousSession).toBe(false);
       expect(engine.spokenDisplayText).toBe('權限被拒絕');
 
       // 5. onStatusChange
       sttOpts.onStatusChange(true, '聆聽中');
-      expect(onMicStateChanged).toHaveBeenCalledWith(true, false);
+      expect(onMicStateChange).toHaveBeenCalledWith(true, false);
       sttOpts.onStatusChange(false, '思考中');
-      expect(onMicStateChanged).toHaveBeenCalledWith(false, false);
+      expect(onMicStateChange).toHaveBeenCalledWith(false, false);
 
       // 6. onNoSpeechAbort
       sttOpts.onNoSpeechAbort();
-      expect(engine.convoOn).toBe(false);
+      expect(engine.isContinuousSession).toBe(false);
 
       // 7. sttOptions getters
       expect(sttOpts.getAssistantActive()).toBe(false);
@@ -477,11 +471,11 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       engine.assistantSpeechStartedAt = 0;
       expect(Math.abs(sttOpts.getSpeechDuration())).toBeLessThan(50);
 
-      engine.convoOn = true;
-      expect(sttOpts.getConvoOn()).toBe(true);
+      engine.isContinuousSession = true;
+      expect(sttOpts.getContinuousSession()).toBe(true);
 
-      // 8. onUtteranceEnd with convoOn = true triggers startListening
-      engine.convoOn = true;
+      // 8. onUtteranceEnd with isContinuousSession = true triggers startListening
+      engine.isContinuousSession = true;
       const startListeningSpy = vi.spyOn(engine, 'startListening');
       engine.onUtteranceEnd();
       expect(startListeningSpy).toHaveBeenCalled();
@@ -489,15 +483,15 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       // 9. _onTTSSpeakEnd with spokenDisplayText timeout
       vi.useFakeTimers();
       const onSpokenDisplayTextTimeout = vi.fn();
-      const onSpeakingEnd = vi.fn();
+      const onSpeakEnd = vi.fn();
       const engineWithTimeout = await initSpeechEngine({
         onSpokenDisplayTextTimeout,
-        onSpeakingEnd
+        onSpeakEnd
       });
       (
         engineWithTimeout as unknown as { _onTTSSpeakEnd: () => void }
       )._onTTSSpeakEnd();
-      expect(onSpeakingEnd).toHaveBeenCalled();
+      expect(onSpeakEnd).toHaveBeenCalled();
       vi.advanceTimersByTime(4000);
       expect(onSpokenDisplayTextTimeout).toHaveBeenCalled();
       vi.useRealTimers();
@@ -531,7 +525,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
     it('should trigger visibilitychange background stop when document is hidden', async () => {
       const engine: SpeechEngine = await initSpeechEngine();
-      engine.convoOn = true;
+      engine.isContinuousSession = true;
 
       Object.defineProperty(document, 'hidden', {
         value: true,
@@ -539,7 +533,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       });
       document.dispatchEvent(new Event('visibilitychange'));
 
-      expect(engine.convoOn).toBe(false);
+      expect(engine.isContinuousSession).toBe(false);
       expect(engine.spokenDisplayText).toContain('頁面進入背景');
     });
 
@@ -555,12 +549,10 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
             setGender: vi.fn(),
             setLocale: vi.fn(),
             preloadAudio: vi.fn(),
-            preloadTapGreeting: vi.fn(),
             beginSpeech: vi.fn(() => 10),
             pushSpeech: pushSpeechSpy,
             endSpeech: endSpeechSpy,
             playbackRate: 1.0,
-            ttsRate: 1.0,
             isSpeaking: false,
             isMuted: false,
             locale: 'zh-TW',
@@ -610,12 +602,12 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       vi.useFakeTimers();
       const onTapAvatar = vi.fn();
       const onInterrupt = vi.fn();
-      const onVoiceStatusChanged = vi.fn();
+      const onVoiceStatusChange = vi.fn();
 
       const engine: SpeechEngine = await initSpeechEngine({
         onTapAvatar,
         onInterrupt,
-        onVoiceStatusChanged
+        onVoiceStatusChange
       });
 
       // 1. triggerTap
@@ -623,10 +615,10 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       expect(onTapAvatar).toHaveBeenCalled();
 
       // 2. interruptForVoice
-      engine.convoOn = true;
+      engine.isContinuousSession = true;
       engine.interruptForVoice();
       expect(onInterrupt).toHaveBeenCalled();
-      expect(onVoiceStatusChanged).toHaveBeenCalledWith(
+      expect(onVoiceStatusChange).toHaveBeenCalledWith(
         true,
         expect.any(String),
         'listening',
@@ -635,16 +627,16 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       vi.advanceTimersByTime(120);
 
       // 3. onUtteranceEnd
-      engine.convoOn = true;
+      engine.isContinuousSession = true;
       engine.onUtteranceEnd();
       expect(engine.isProcessing).toBe(false);
 
-      // 4. preloadTapGreeting
+      // 4. preloadAudio
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         arrayBuffer: async () => new ArrayBuffer(2000)
       });
-      engine.preloadTapGreeting('你好');
+      engine.preloadAudio('你好');
 
       vi.useRealTimers();
     });
@@ -733,13 +725,13 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       const onSpokenDisplayTextTimeout = vi.fn();
       const onSpeaking = vi.fn();
       const onSpeechWait = vi.fn();
-      const onSpeakingEnd = vi.fn();
+      const onSpeakEnd = vi.fn();
 
       const engine = await initSpeechEngine({
         onSpokenDisplayTextTimeout,
         onSpeaking,
         onSpeechWait,
-        onSpeakingEnd
+        onSpeakEnd
       });
 
       // 1. spokenAudioState getter (line 442)
@@ -761,7 +753,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       // 4. _onTTSSpeakEnd and spokenDisplayTextTimer clear/restart (lines 620-630)
       engine.spokenDisplayText = '朗讀即將結束';
       (engine as unknown as { _onTTSSpeakEnd: () => void })._onTTSSpeakEnd();
-      expect(onSpeakingEnd).toHaveBeenCalled();
+      expect(onSpeakEnd).toHaveBeenCalled();
       vi.advanceTimersByTime(4000);
       expect(engine.spokenDisplayText).toBe('');
 

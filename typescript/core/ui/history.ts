@@ -41,7 +41,7 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
     const suggestionsIsClose =
       open === true ||
       context.speechEngine?.isListening === true ||
-      context.speechEngine?.convoOn === true;
+      context.speechEngine?.isContinuousSession === true;
     suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
     applyHiddenFallback(suggestionsEl, suggestionsIsClose);
   }

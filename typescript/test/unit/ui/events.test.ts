@@ -7,11 +7,11 @@ import type { I18nEngine } from '@core';
 import type { UiContext, UiDom } from '@/core/ui/types';
 
 interface MockSpeechEngine {
-  convoOn: boolean;
+  isContinuousSession: boolean;
   isListening: boolean;
   isProcessing: boolean;
   isSpeaking: boolean;
-  ttsMuted: boolean;
+  isMuted: boolean;
   playbackRate: number;
   consecutiveNoSpeechCount: number;
   spokenDisplayText: string;
@@ -82,11 +82,11 @@ describe('UI Events Binding', () => {
       handleUser: vi.fn(),
       onMinimalTrigger: vi.fn(),
       speechEngine: {
-        convoOn: false,
+        isContinuousSession: false,
         isListening: false,
         isProcessing: false,
         isSpeaking: false,
-        ttsMuted: false,
+        isMuted: false,
         playbackRate: 1.0,
         consecutiveNoSpeechCount: 2,
         spokenDisplayText: '',
@@ -185,7 +185,7 @@ describe('UI Events Binding', () => {
       mockContext.speechEngine.isListening = false;
       mockContext.speechEngine.isProcessing = false;
       uiDom.micButtonEl.click();
-      expect(mockContext.speechEngine.convoOn).toBe(true);
+      expect(mockContext.speechEngine.isContinuousSession).toBe(true);
       expect(mockContext.speechEngine.consecutiveNoSpeechCount).toBe(0);
       expect(mockContext.speechEngine.startListening).toHaveBeenCalled();
     });
@@ -194,13 +194,13 @@ describe('UI Events Binding', () => {
       bindUiEvent(getContext());
 
       uiDom.muteButtonEl.click();
-      expect(mockContext.speechEngine.ttsMuted).toBe(true);
+      expect(mockContext.speechEngine.isMuted).toBe(true);
       expect(uiDom.muteButtonEl.textContent).toBe('🔇');
       expect(mockContext.speechEngine.stopSpeaking).toHaveBeenCalled();
       expect(uiDom.bubbleText).toBe(i18nEngine.t('ui.mute.muted'));
 
       uiDom.muteButtonEl.click();
-      expect(mockContext.speechEngine.ttsMuted).toBe(false);
+      expect(mockContext.speechEngine.isMuted).toBe(false);
       expect(uiDom.muteButtonEl.textContent).toBe('🔊');
       expect(uiDom.bubbleText).toBe(i18nEngine.t('ui.mute.unmuted'));
     });
@@ -263,7 +263,7 @@ describe('UI Events Binding', () => {
       mockContext.speechEngine.isListening = true;
       mockContext.speechEngine.isProcessing = false;
       uiDom.micButtonEl.click();
-      expect(mockContext.speechEngine.convoOn).toBe(false);
+      expect(mockContext.speechEngine.isContinuousSession).toBe(false);
       expect(mockContext.speechEngine.stopVoiceSession).toHaveBeenCalled();
 
       // Standard mode active -> stop session
@@ -399,13 +399,13 @@ describe('UI Events Binding', () => {
         ...mockContext,
         i18nEngine: null,
         speechEngine: {
-          convoOn: false,
+          isContinuousSession: false,
           isListening: false,
           isProcessing: false,
           isSpeaking: false,
           playbackRate: 0.9,
           consecutiveNoSpeechCount: 0,
-          ttsMuted: false,
+          isMuted: false,
           spokenDisplayText: '',
           startListening: vi.fn(),
           stopVoiceSession: vi.fn(),
@@ -436,12 +436,12 @@ describe('UI Events Binding', () => {
 
       // 2. Mute button without i18nEngine
       uiDom.muteButtonEl.click();
-      expect(customContext.speechEngine.ttsMuted).toBe(true);
+      expect(customContext.speechEngine.isMuted).toBe(true);
       expect(uiDom.bubbleText).toBe('已靜音');
       expect(customContext.speechEngine.stopSpeaking).toHaveBeenCalled();
 
       uiDom.muteButtonEl.click();
-      expect(customContext.speechEngine.ttsMuted).toBe(false);
+      expect(customContext.speechEngine.isMuted).toBe(false);
       expect(uiDom.bubbleText).toBe('已開啟語音');
 
       // 3. Non-Enter keydown on input

@@ -210,7 +210,8 @@ export async function initAvatarBot(
 
   // Initialize UI voice status
   uiDom.updateVoiceStatus({
-    continuousMode: aiAvatarWidget.speechEngine?.convoOn ?? false,
+    isContinuousSession:
+      aiAvatarWidget.speechEngine?.isContinuousSession ?? false,
     text:
       typeof i18nEngine?.t === 'function'
         ? i18nEngine.t('ui.voice.standby')

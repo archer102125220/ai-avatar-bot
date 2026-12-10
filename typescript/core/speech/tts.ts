@@ -361,7 +361,6 @@ export function initDefaultTTSEngine(
     audioPrep: null,
     cachedAudioBuffer: null,
     playbackRate: 1.0,
-    ttsRate: 1.0,
     mouthTarget: 0.7,
     mouthValue: 0,
     audioMouth: 0,
@@ -412,16 +411,8 @@ export function initDefaultTTSEngine(
           ? newRate
           : 1.0;
       store.setState({
-        playbackRate: safeRate,
-        ttsRate: safeRate
+        playbackRate: safeRate
       });
-    },
-
-    get ttsRate(): number {
-      return engine.playbackRate;
-    },
-    set ttsRate(newRate: number) {
-      engine.playbackRate = newRate;
     },
 
     beginSpeech(): number {
@@ -633,10 +624,6 @@ export function initDefaultTTSEngine(
           throw error;
         });
       return currentState.audioPrep;
-    },
-
-    preloadTapGreeting(text: string): Promise<AudioBuffer | null> {
-      return engine.preloadAudio(text);
     }
   };
 

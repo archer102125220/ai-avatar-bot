@@ -90,8 +90,6 @@ export interface STTEngineState {
   locale: string;
   /** Consecutive no-speech count. */
   consecutiveNoSpeechCount: number;
-  /** @deprecated 請改用 consecutiveNoSpeechCount */
-  noSpeechRuns: number;
   /** Timestamp (ms) when interim result was first received. */
   interimStartTime: number;
   /** Whether speech recognition was intentionally aborted. */
@@ -127,8 +125,8 @@ export interface STTEngineOptions {
   getAssistantActive?: () => boolean;
   /** Function returning assistant speech duration in ms. */
   getSpeechDuration?: () => number;
-  /** Function returning whether continuous conversation mode is active. */
-  getConvoOn?: () => boolean;
+  /** Function returning whether a continuous voice conversation session is active. */
+  getContinuousSession?: () => boolean;
   /** Initial language locale code (e.g. 'zh-TW', 'en-US'). */
   locale?: string;
 }
@@ -145,8 +143,6 @@ export interface STTEngine extends SubscribableStore<STTEngineState> {
   readonly isListening: boolean;
   /** Consecutive no-speech count. */
   consecutiveNoSpeechCount: number;
-  /** @deprecated 請改用 consecutiveNoSpeechCount */
-  noSpeechRuns: number;
   /** Starts microphone listening. */
   startListening(): Promise<void>;
   /** Stops microphone listening. */
@@ -197,8 +193,6 @@ export interface TTSEngineState {
   speakSeq: number;
   /** Speech playback rate multiplier. */
   playbackRate: number;
-  /** @deprecated 請改用 playbackRate */
-  ttsRate: number;
   /** Target mouth viseme value. */
   mouthTarget: number;
   /** Current smoothed mouth viseme opening value (0 to 1). */
@@ -245,8 +239,6 @@ export interface TTSEngine extends SubscribableStore<TTSEngineState> {
   readonly locale: string;
   /** TTS playback rate multiplier. */
   playbackRate: number;
-  /** @deprecated 請改用 playbackRate */
-  ttsRate: number;
   /** Synthesizes and speaks the given text. */
   speak(text: string, options?: TTSSpeakOptions): void;
   /** Stops ongoing speech playback immediately. */
@@ -259,8 +251,6 @@ export interface TTSEngine extends SubscribableStore<TTSEngineState> {
   setLocale(locale: string): void;
   /** Preloads and caches audio buffer for the given text. */
   preloadAudio(text: string): Promise<AudioBuffer | null>;
-  /** @deprecated 請改用 preloadAudio */
-  preloadTapGreeting(text: string): Promise<AudioBuffer | null>;
   /** Begins a new speech sequence stream. */
   beginSpeech?(): number;
   /** Pushes a text chunk to speech queue. */
@@ -299,11 +289,9 @@ export interface SpeechEngineState {
   ttsEndpoint: string;
   neuralVoice?: string;
   speakSeq: number;
-  ttsMuted: boolean;
+  isMuted: boolean;
   playbackRate: number;
-  /** @deprecated 請改用 playbackRate */
-  ttsRate: number;
-  convoOn: boolean;
+  isContinuousSession: boolean;
   isProcessing: boolean;
   assistantSpeechStartedAt: number;
   locale: string;
@@ -334,30 +322,18 @@ export interface SpeechEngineOptions {
   getGender?: () => Gender;
   /** Callback fired when voice recognition / conversation status changes. */
   onVoiceStatusChange?: (
-    convoOn: boolean,
-    text?: string,
-    state?: string,
-    level?: number
-  ) => void;
-  /** @deprecated 請改用 onVoiceStatusChange */
-  onVoiceStatusChanged?: (
-    convoOn: boolean,
+    isContinuousSession: boolean,
     text?: string,
     state?: string,
     level?: number
   ) => void;
   /** Callback fired when microphone listening state changes. */
-  onMicStateChange?: (isListening: boolean, convoOn: boolean) => void;
-  /** @deprecated 請改用 onMicStateChange */
-  onMicStateChanged?: (isListening: boolean, convoOn: boolean) => void;
+  onMicStateChange?: (
+    isListening: boolean,
+    isContinuousSession: boolean
+  ) => void;
   /** Callback fired when active speech language changes. */
   onLanguageChange?: (
-    locale: string,
-    label: string,
-    shortLabel?: string
-  ) => void;
-  /** @deprecated 請改用 onLanguageChange */
-  onLanguageChanged?: (
     locale: string,
     label: string,
     shortLabel?: string
@@ -372,8 +348,6 @@ export interface SpeechEngineOptions {
   onSpeaking?: (audioText: string) => void;
   /** Callback fired when audio speech playback completely ends. */
   onSpeakEnd?: () => void;
-  /** @deprecated 請改用 onSpeakEnd */
-  onSpeakingEnd?: () => void;
   /** Callback fired when speech queue is temporarily idle waiting for streaming LLM chunks. */
   onSpeechWait?: (speechSequenceId?: number) => void;
   /** Callback fired when user speech recognition emits final text. */
@@ -403,19 +377,15 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
   /** Whether STT microphone is actively listening. */
   readonly isListening: boolean;
   /** Whether TTS speech is muted. */
-  ttsMuted: boolean;
+  isMuted: boolean;
   /** Internal debounce flag for avatar tap interaction. */
   onTapTimer?: boolean;
   /** TTS playback rate multiplier (default 1.0). */
   playbackRate: number;
-  /** @deprecated 請改用 playbackRate */
-  ttsRate: number;
   /** Number of consecutive voice recognition turns without speech detected. */
   consecutiveNoSpeechCount: number;
-  /** @deprecated 請改用 consecutiveNoSpeechCount */
-  noSpeechRuns: number;
-  /** Whether continuous voice conversation mode is enabled. */
-  convoOn: boolean;
+  /** Whether a continuous voice conversation session is currently active. */
+  isContinuousSession: boolean;
   /** Whether speech pipeline is currently processing. */
   isProcessing: boolean;
   /** Timestamp when assistant speech started. */
@@ -444,8 +414,6 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
   startListening(): void;
   /** Preloads and caches audio buffer for the given text. */
   preloadAudio(text: string): Promise<AudioBuffer | null> | void;
-  /** @deprecated 請改用 preloadAudio */
-  preloadTapGreeting(text: string): Promise<AudioBuffer | null> | void;
   /** Active language locale. */
   locale: string;
   /** Sets speech language locale. */
@@ -464,30 +432,18 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
   onUtteranceEnd(): void;
   /** Callback for voice status change. */
   onVoiceStatusChange?: (
-    convoOn: boolean,
-    text?: string,
-    state?: string,
-    level?: number
-  ) => void;
-  /** @deprecated 請改用 onVoiceStatusChange */
-  onVoiceStatusChanged?: (
-    convoOn: boolean,
+    isContinuousSession: boolean,
     text?: string,
     state?: string,
     level?: number
   ) => void;
   /** Callback for mic state change. */
-  onMicStateChange?: (isListening: boolean, convoOn: boolean) => void;
-  /** @deprecated 請改用 onMicStateChange */
-  onMicStateChanged?: (isListening: boolean, convoOn: boolean) => void;
+  onMicStateChange?: (
+    isListening: boolean,
+    isContinuousSession: boolean
+  ) => void;
   /** Callback for language change. */
   onLanguageChange?: (
-    locale: string,
-    label: string,
-    shortLabel?: string
-  ) => void;
-  /** @deprecated 請改用 onLanguageChange */
-  onLanguageChanged?: (
     locale: string,
     label: string,
     shortLabel?: string
