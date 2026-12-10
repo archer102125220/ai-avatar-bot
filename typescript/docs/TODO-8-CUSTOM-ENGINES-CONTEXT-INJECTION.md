@@ -4,7 +4,8 @@
 > **文件狀態**：待後續評估與規劃 (Backlog / RFC)  
 > **建立日期**：2026-12-03  
 > **關聯核心**：`core/orchestrator/types.ts`、`core/orchestrator/engine-factory.ts`、`core/orchestrator/index.ts`、`core/speech/index.ts`  
-> **前置關聯**：[`TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md`](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)（階段四 4.2-1）
+> **前置關聯**：[`TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md`](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)（階段四 4.2-1）  
+> **命名規範**：[`API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md)（§2.2 `customEngines` 短 key 與 `<domain>Engine` 命名邊界）
 
 ---
 
@@ -30,13 +31,13 @@
 ## 📋 二、待後續補齊與評估項目
 
 ### 2.1 `customEngines.tts` 與 `customEngines.stt` 透傳 `widget`
-- **現況原因**：[`core/orchestrator/engine-factory.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L777-L780) 直接把 `customEngines.tts` / `customEngines.stt` 原樣轉交給 `initSpeechEngine(speechOptions)`，由 [`core/speech/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L414)（L414、L866）呼叫，因此 `SpeechEngine` 內部不知曉 `AiAvatarWidget` 的存在。
+- **現況原因**：[`core/orchestrator/engine-factory.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L895-L898) 直接把 `customEngines.tts` / `customEngines.stt` 原樣轉交給 `initSpeechEngine(speechOptions)`，由 [`core/speech/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L416-L421)（TTS：L416–L421；STT：[L841–L846](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L841-L846)）呼叫，因此 `SpeechEngine` 內部不知曉 `AiAvatarWidget` 的存在。
 - **可行補回方案**：
   - 維持 `core/speech` 獨立純淨（不引入 `AiAvatarWidget` 依賴）。
   - 於協調層 `setupSpeechEngine` 中，若 `customEngines.tts` / `customEngines.stt` 為函式，包一層薄轉接器 `(opts) => customTts(opts, widget)` / `(opts) => customStt(opts, widget)` 傳入 `speechOptions.customEngines`，即可在不污染 `SpeechEngine` 的前提下，讓 `CustomEnginesConfig.tts` 與 `CustomEnginesConfig.stt` 也對稱支援 `(options, widget)`。
 
 ### 2.2 `customEngines.ui` 存取 `rootStore` 或 `widget`
-- **現況原因**：[`core/orchestrator/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L59-L68) 在 `createAvatarWidget()` 之前呼叫 `customEngines.ui(container, stageEl, i18nEngine)`，導致 Headless UI（如 Vue / React 客製介面）在初始化當下拿不到 `rootStore` 或 `widget`。
+- **現況原因**：[`core/orchestrator/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L66-L71) 在 `createAvatarWidget()` 之前呼叫 `setupUiEngine(...)`（實際於 [`core/orchestrator/engine-factory.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L128-L165) L143 呼叫 `customUi(container, stageEl, i18nEngine)`），導致 Headless UI（如 Vue / React 客製介面）在初始化當下拿不到 `rootStore` 或 `widget`。
 - **可行補回方案（待討論擇一）**：
   - **選項 A（低風險）**：將 `rootStore` 作為第 4 個選填參數傳入：`customEngines.ui(container, stageEl, i18nEngine, rootStore)`，讓 Headless UI 初始化當下即可訂閱 `isMinimal`、`avatarMode`、`aiProviderStatus` 等全域狀態。
   - **選項 B（完整整合）**：調整 `initAvatarBot` 時序（因為 `createAvatarWidget` 原本就透過延遲函式 `getUiDom: () => uiDom` 存取 UI，且 `setupStoreSubscribers` 緊接在 `uiDom` 就緒後執行），評估先建立 `aiAvatarWidget` 再初始化 `uiDom`，使 `customEngines.ui` 也能直接拿到 `widget`（需謹慎檢查 `createAvatarWidget` 內是否會在建構瞬間同步讀 `getUiDom()`）。
