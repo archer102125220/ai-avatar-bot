@@ -39,8 +39,8 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       engine.engineMode = ENGINE_MODE_MAP.twoDimensional;
       expect(onModelChangeStart).toHaveBeenCalledTimes(1);
 
-      // 當 switching 為 true 時應略過切換
-      engine.switching = true;
+      // 當 isSwitching 為 true 時應略過切換
+      engine.isSwitching = true;
       engine.engineMode = ENGINE_MODE_MAP.threeDimensional;
       expect(onModelChangeStart).toHaveBeenCalledTimes(1);
     });
@@ -58,7 +58,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       }) as SkinEngine;
 
       // 重設初始化非同步切換旗標
-      engine.switching = false;
+      engine.isSwitching = false;
 
       // 設定舊渲染器
       engine.renderer = {
@@ -72,7 +72,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         ENGINE_MODE_MAP.threeDimensional
       );
       expect(disposeMock).toHaveBeenCalledOnce();
-      expect(engine.switching).toBe(true);
+      expect(engine.isSwitching).toBe(true);
     });
   });
 
@@ -112,7 +112,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       }) as SkinEngine;
 
       // 重設初始切換狀態
-      engine.switching = false;
+      engine.isSwitching = false;
 
       const vrmFile = new File(['vrm binary data'], 'avatar_custom.vrm', {
         type: 'application/octet-stream'
@@ -154,8 +154,8 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       );
     });
 
-    it('should trigger onGesture, gesture, onGestureError, and onGestureEnd on gestureName setter', async () => {
-      const onGesture = vi.fn();
+    it('should trigger onGestureStart, gesture, onGestureError, and onGestureEnd on gestureName setter', async () => {
+      const onGestureStart = vi.fn();
       const onGestureEnd = vi.fn();
       const onGestureError = vi.fn();
       const mockGestureFn = vi.fn().mockResolvedValue(undefined);
@@ -164,7 +164,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         stageEl,
         startMode: ENGINE_MODE_MAP.twoDimensional,
         gesture: mockGestureFn,
-        onGesture,
+        onGestureStart,
         onGestureEnd,
         onGestureError
       }) as SkinEngine;
@@ -172,7 +172,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       // Setting gestureName
       engine.gestureName = 'happy';
       expect(engine.gestureName).toBe('happy');
-      expect(onGesture).toHaveBeenCalledWith('happy', engine);
+      expect(onGestureStart).toHaveBeenCalledWith('happy', engine);
 
       // Trigger error in gesture execution
       mockGestureFn.mockRejectedValueOnce(new Error('Gesture fail'));
@@ -214,12 +214,12 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       expect(onModelChangeError).toHaveBeenCalled();
 
       // Trigger switch to 3D mode
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.engineMode = ENGINE_MODE_MAP.threeDimensional;
       expect(engine.engineMode).toBe(ENGINE_MODE_MAP.threeDimensional);
 
       // Trigger switch back to 2D mode
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.engineMode = ENGINE_MODE_MAP.twoDimensional;
       expect(engine.engineMode).toBe(ENGINE_MODE_MAP.twoDimensional);
     });
@@ -298,7 +298,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         startMode: ENGINE_MODE_MAP.twoDimensional
       }) as SkinEngine;
 
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.renderer = {
         dispose: () => {
           throw new Error('Dispose failure');
@@ -306,7 +306,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
       } as unknown as Renderer2D;
 
       engine.engineMode = ENGINE_MODE_MAP.threeDimensional;
-      expect(engine.switching).toBe(true);
+      expect(engine.isSwitching).toBe(true);
       await Promise.resolve();
     });
 
@@ -327,7 +327,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         onModelChangeEnd
       }) as SkinEngine;
 
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.engineMode = ENGINE_MODE_MAP.threeDimensional;
 
       await vi.waitFor(() => {
@@ -357,7 +357,7 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         onModelChangeError
       }) as SkinEngine;
 
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.engineMode = ENGINE_MODE_MAP.threeDimensional;
 
       await vi.waitFor(() => {
@@ -384,11 +384,11 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         startMode: ENGINE_MODE_MAP.threeDimensional
       }) as SkinEngine;
 
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.engineMode = ENGINE_MODE_MAP.twoDimensional;
 
       await vi.waitFor(() => {
-        expect(engine.switching).toBe(false);
+        expect(engine.isSwitching).toBe(false);
       });
 
       boot2dSpy.mockRestore();
@@ -405,11 +405,11 @@ describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM
         startMode: ENGINE_MODE_MAP.threeDimensional
       }) as SkinEngine;
 
-      engine.switching = false;
+      engine.isSwitching = false;
       engine.engineMode = ENGINE_MODE_MAP.twoDimensional;
 
       await vi.waitFor(() => {
-        expect(engine.switching).toBe(false);
+        expect(engine.isSwitching).toBe(false);
         expect(engine.renderer).toBeNull();
       });
 

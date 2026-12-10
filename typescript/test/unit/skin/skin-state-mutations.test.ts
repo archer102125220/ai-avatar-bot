@@ -73,7 +73,7 @@ describe('Unit Test: core/skin/skin-state-mutations.js (State & Parameter Update
       expect(engine.skin3d.modelTransform?.rotation).toEqual(customRotation);
 
       // Simulate idle state after initial boot completes
-      engine.switching = false;
+      engine.isSwitching = false;
       onModelChangeStart.mockClear();
 
       engine.setGender(GENDER_MAP.female);
@@ -201,19 +201,19 @@ describe('Unit Test: core/skin/skin-state-mutations.js (State & Parameter Update
       expect(computeMouthMock).toHaveBeenCalledWith(engine);
     });
 
-    it('should handle switching, lipIds, startMode, fitMode, vrmUrl, engineMode setters and edge branches', () => {
+    it('should handle isSwitching, lipIds, startMode, fitMode, vrmUrl, engineMode setters and edge branches', () => {
       const engine: SkinEngine = initSkinEngine({ stageEl }) as SkinEngine;
 
-      expect(typeof engine.switching).toBe('boolean');
-      engine.switching = true;
-      expect(engine.switching).toBe(true);
-      engine.switching = false;
-      expect(engine.switching).toBe(false);
-      // 非 boolean / 非 null 應被忽略
-      (engine as unknown as { switching: unknown }).switching = 'invalid';
-      expect(engine.switching).toBe(false);
-      engine.switching = null;
-      expect(engine.switching).toBeNull();
+      expect(typeof engine.isSwitching).toBe('boolean');
+      engine.isSwitching = true;
+      expect(engine.isSwitching).toBe(true);
+      engine.isSwitching = false;
+      expect(engine.isSwitching).toBe(false);
+      // 非 boolean 應被忽略
+      (engine as unknown as { isSwitching: unknown }).isSwitching = 'invalid';
+      expect(engine.isSwitching).toBe(false);
+      (engine as unknown as { isSwitching: unknown }).isSwitching = null;
+      expect(engine.isSwitching).toBe(false);
 
       expect(engine.lipIds).toEqual(['ParamMouthOpenY']);
       engine.lipIds = ['ParamA', 'ParamI'];

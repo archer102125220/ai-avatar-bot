@@ -29,7 +29,7 @@ import {
   type SkinEngineOptions,
   type Skin2DConfig,
   type Skin3DConfig,
-  type Skin3DActionOption,
+  type Skin3DActionConfig,
   type SkinEmotionBlendState,
   type Renderer2D,
   type Renderer3D,
@@ -71,13 +71,13 @@ interface InternalSkinEngine extends SkinEngine {
   _customUnifiedGesture?: SkinUnifiedGestureHandler | null;
   _gestureName: string;
   _vrmUrl: string;
-  _switching: boolean | null;
+  _isSwitching: boolean;
   _lipIds: string[];
   _startMode: string;
   emotionBlend: SkinEmotionBlendState;
   playGesture: (
     gestureName: string,
-    optionOverride?: Skin3DActionOption
+    optionOverride?: Skin3DActionConfig
   ) => Promise<void> | void;
   playTapGesture: () => Promise<void>;
 }
@@ -85,11 +85,11 @@ interface InternalSkinEngine extends SkinEngine {
 /**
  * Factory function to initialize and create a new SkinEngine controller instance.
  *
- * @param setting - Skin engine initialization options.
+ * @param options - Skin engine initialization options.
  * @returns Initialized skin engine instance, or void on error.
  */
 export function initSkinEngine(
-  setting: Partial<SkinEngineOptions> = {}
+  options: Partial<SkinEngineOptions> = {}
 ): SkinEngine | void {
   const {
     stageEl,
@@ -104,13 +104,13 @@ export function initSkinEngine(
     onVrmFileChangeFail,
     onVrmFileChangeSuccess,
     onMounted,
-    onGesture,
+    onGestureStart,
     onGestureEnd,
     onGestureError,
     onModelChangeStart,
     onModelChangeEnd,
     onModelChangeError
-  } = setting;
+  } = options;
 
   if (stageEl instanceof HTMLElement === false) {
     console.error('[aiAvatar initSkinMode] stageEl is not an HTMLElement');
@@ -120,18 +120,18 @@ export function initSkinEngine(
   const safeLive2dUrl =
     typeof live2dUrl === 'string' && live2dUrl !== ''
       ? live2dUrl
-      : getDefault2DModelUrl(setting.gender || DEFAULT_GENDER);
+      : getDefault2DModelUrl(options.gender || DEFAULT_GENDER);
 
   const safeVrmUrl =
     typeof vrmUrl === 'string' && vrmUrl !== ''
       ? vrmUrl
       : /\.vrm($|\?)/i.test(safeLive2dUrl)
         ? safeLive2dUrl
-        : getDefault3DModelUrl(setting.gender || DEFAULT_GENDER);
+        : getDefault3DModelUrl(options.gender || DEFAULT_GENDER);
 
   const skin2dOption =
-    typeof setting.skin2d === 'object' && setting.skin2d !== null
-      ? setting.skin2d
+    typeof options.skin2d === 'object' && options.skin2d !== null
+      ? options.skin2d
       : {};
 
   const initialSkin2d: Skin2DConfig = {
@@ -165,8 +165,8 @@ export function initSkinEngine(
   };
 
   const skin3dOption =
-    typeof setting.skin3d === 'object' && setting.skin3d !== null
-      ? setting.skin3d
+    typeof options.skin3d === 'object' && options.skin3d !== null
+      ? options.skin3d
       : {};
   const cameraOption = skin3dOption.camera || {};
   const modelTransformOption = skin3dOption.modelTransform || {};
@@ -199,7 +199,7 @@ export function initSkinEngine(
       scale: modelTransformOption.scale ?? DEFAULT_3D_MODEL_SCALE,
       rotation:
         customModelRotation ||
-        getDefault3DModelRotation(setting.gender || DEFAULT_GENDER)
+        getDefault3DModelRotation(options.gender || DEFAULT_GENDER)
     },
     half: {
       ...(typeof skin3dOption.half === 'object' && skin3dOption.half !== null
@@ -218,7 +218,7 @@ export function initSkinEngine(
   };
 
   const store = createBaseStore<InternalSkinStoreState>({
-    gender: setting.gender || DEFAULT_GENDER,
+    gender: options.gender || DEFAULT_GENDER,
     emotion: 'neutral',
     isSpeaking: false,
     fitMode: fitMode || DEFAULT_FIT_MODE,
@@ -264,7 +264,7 @@ export function initSkinEngine(
         currentMode === ENGINE_MODE_MAP.twoDimensional ||
         currentMode === ENGINE_MODE_MAP.threeDimensional
       ) {
-        if (skinEngine.switching === true) {
+        if (skinEngine.isSwitching === true) {
           pendingModelReload = true;
         } else {
           skinEngine._engineMode = null;
@@ -396,7 +396,7 @@ export function initSkinEngine(
     },
 
     get gender(): string {
-      return store.getState().gender || setting.gender || DEFAULT_GENDER;
+      return store.getState().gender || options.gender || DEFAULT_GENDER;
     },
 
     _live2dUrl: safeLive2dUrl,
@@ -504,10 +504,10 @@ export function initSkinEngine(
       this._renderer = newRenderer;
     },
 
-    get onGesture(): SkinGestureCallback {
+    get onGestureStart(): SkinGestureCallback {
       return (...args: Parameters<SkinGestureCallback>) => {
-        if (typeof onGesture === 'function') {
-          return onGesture(...args);
+        if (typeof onGestureStart === 'function') {
+          return onGestureStart(...args);
         }
       };
     },
@@ -553,7 +553,7 @@ export function initSkinEngine(
       return this._engineMode;
     },
     set engineMode(newEngineMode: string | null) {
-      if (this.switching === true || newEngineMode === this.engineMode) {
+      if (this.isSwitching === true || newEngineMode === this.engineMode) {
         return;
       }
 
@@ -568,7 +568,7 @@ export function initSkinEngine(
         }
 
         (async () => {
-          this.switching = true;
+          this.isSwitching = true;
 
           if (typeof this.renderer?.dispose === 'function') {
             try {
@@ -595,7 +595,7 @@ export function initSkinEngine(
           if (typeof this.onModelChangeEnd === 'function') {
             this.onModelChangeEnd(this.renderer, newEngineMode ?? '');
           }
-          this.switching = false;
+          this.isSwitching = false;
           if (
             pendingModelReload === true &&
             (this.engineMode === ENGINE_MODE_MAP.twoDimensional ||
@@ -614,7 +614,7 @@ export function initSkinEngine(
 
     async playGesture(
       gestureName: string,
-      optionOverride?: Skin3DActionOption
+      optionOverride?: Skin3DActionConfig
     ): Promise<void> {
       const currentMode: EngineMode | null =
         this.engineMode === ENGINE_MODE_MAP.twoDimensional
@@ -636,8 +636,9 @@ export function initSkinEngine(
 
       this._gestureName = gestureName;
 
-      if (typeof this.onGesture === 'function') {
-        this.onGesture(gestureName, this);
+      // TODO: 未來擴充「正在動作中」事件與狀態（如 `SkinEngineState.isPlayingGesture`、`activeGesture`、`onGestureProgress`，並將 `onGestureEnd` 對齊至 Three.js `AnimationMixer` `finished` 與 Live2D 動作實際播完事件）。
+      if (typeof this.onGestureStart === 'function') {
+        this.onGestureStart(gestureName, this);
       }
 
       try {
@@ -734,13 +735,13 @@ export function initSkinEngine(
       }
     },
 
-    _switching: null,
-    get switching(): boolean | null {
-      return this._switching;
+    _isSwitching: false,
+    get isSwitching(): boolean {
+      return this._isSwitching;
     },
-    set switching(newSwitching: boolean | null) {
-      if (typeof newSwitching === 'boolean' || newSwitching === null) {
-        this._switching = newSwitching;
+    set isSwitching(newIsSwitching: boolean) {
+      if (typeof newIsSwitching === 'boolean') {
+        this._isSwitching = newIsSwitching;
       }
     },
 

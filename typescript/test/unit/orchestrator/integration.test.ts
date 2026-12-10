@@ -11,7 +11,7 @@ import {
 import type { ChatLogItem } from '@/core/brain';
 import type {
   Skin2DConfig,
-  Skin3DActionOption,
+  Skin3DActionConfig,
   Skin3DConfig,
   SkinEngine,
   SkinEngineState
@@ -135,7 +135,7 @@ interface SpySkinEngine extends SkinEngine {
   setSkin3d: ReturnType<typeof vi.fn<(updates: Partial<Skin3DConfig>) => void>>;
   playGesture: ReturnType<
     typeof vi.fn<
-      (name: string, optionOverride?: Skin3DActionOption) => Promise<void>
+      (name: string, optionOverride?: Skin3DActionConfig) => Promise<void>
     >
   >;
 }
@@ -181,7 +181,7 @@ function createSpySkinEngine(
     });
   });
   const playGesture = vi.fn(
-    async (_name: string, _optionOverride?: Skin3DActionOption) => {}
+    async (_name: string, _optionOverride?: Skin3DActionConfig) => {}
   );
 
   let currentEngineMode: EngineMode | null = ENGINE_MODE_MAP.threeDimensional;
@@ -227,7 +227,8 @@ function createSpySkinEngine(
       currentGestureName = name;
     },
     startMode: DEFAULT_START_MODE as EngineMode,
-    fitMode: DEFAULT_FIT_MODE as FitMode
+    fitMode: DEFAULT_FIT_MODE as FitMode,
+    isSwitching: false
   };
 
   return spySkin;

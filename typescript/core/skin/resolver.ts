@@ -3,8 +3,8 @@ import type {
   SkinCascadeMap,
   Skin2DMotionItem,
   Skin3DActionItem,
-  Skin3DActionOption,
-  Skin3DGestureOption
+  Skin3DActionConfig,
+  Skin3DGestureConfig
 } from './types';
 import {
   DEFAULT_VRMA_ROOT_PATH,
@@ -139,9 +139,9 @@ export function resolve2DExpression(
 }
 
 /**
- * Normalizes a single 3D action item into an option object with name and optional url/pointerLook.
+ * Normalizes a single 3D action item into a config object with name and optional url/pointerLook.
  */
-export function normalize3DActionItem(item: Skin3DActionItem): Skin3DActionOption {
+export function normalize3DActionItem(item: Skin3DActionItem): Skin3DActionConfig {
   if (typeof item === 'string') {
     return {
       name: item,
@@ -167,7 +167,7 @@ export function normalize3DActionItem(item: Skin3DActionItem): Skin3DActionOptio
 export function resolve3DAction(
   key: string,
   options?: {
-    gestures?: SkinCascadeMap<string | Skin3DGestureOption>;
+    gestures?: SkinCascadeMap<string | Skin3DGestureConfig>;
     gender?: Gender | string;
     vrmaRootPath?: string;
   }
@@ -180,7 +180,7 @@ export function resolve3DAction(
       : DEFAULT_VRMA_ROOT_PATH;
 
   // 1. Check user custom gestures cascade
-  const customGesture = resolveCascadeValue<string | Skin3DGestureOption | undefined>(
+  const customGesture = resolveCascadeValue<string | Skin3DGestureConfig | undefined>(
     options?.gestures,
     options?.gender,
     key
@@ -234,14 +234,14 @@ export function resolve3DAction(
  */
 export function resolve3DActionPool(
   userPool: Skin3DActionItem[] | undefined,
-  defaultPool: readonly (string | Skin3DActionOption)[],
+  defaultPool: readonly (string | Skin3DActionConfig)[],
   options?: {
-    gestures?: SkinCascadeMap<string | Skin3DGestureOption>;
+    gestures?: SkinCascadeMap<string | Skin3DGestureConfig>;
     gender?: Gender | string;
     vrmaRootPath?: string;
   }
 ): Resolved3DAction[] {
-  const sourcePool: (string | Skin3DActionOption)[] =
+  const sourcePool: (string | Skin3DActionConfig)[] =
     Array.isArray(userPool) && userPool.length > 0
       ? userPool
       : Array.from(defaultPool);
@@ -270,7 +270,7 @@ export function resolveAll3DPools(
     idleVariants?: { female?: Skin3DActionItem[]; male?: Skin3DActionItem[] };
     greetings?: { female?: Skin3DActionItem; male?: Skin3DActionItem };
     tapGestures?: Skin3DActionItem[];
-    gestures?: SkinCascadeMap<string | Skin3DGestureOption>;
+    gestures?: SkinCascadeMap<string | Skin3DGestureConfig>;
     vrmaRootPath?: string;
     [key: string]: unknown;
   },

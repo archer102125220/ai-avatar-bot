@@ -156,9 +156,9 @@ export type StandardSkin3DGestureName =
 export type Skin3DGestureName = StandardSkin3DGestureName | (string & {});
 
 /**
- * Detailed configuration option for a 3D animation action.
+ * Detailed configuration for a 3D animation action.
  */
-export interface Skin3DActionOption {
+export interface Skin3DActionConfig {
   /** Action identifier key matching StandardSkin3DGestureName or custom string. */
   name: Skin3DGestureName;
   /** Explicit URL to the .vrma animation file. */
@@ -173,14 +173,14 @@ export interface Skin3DActionOption {
 }
 
 /**
- * Single item in a 3D animation pool: can be a simple action name string or a detailed option object.
+ * Single item in a 3D animation pool: can be a simple action name string or a detailed config object.
  */
-export type Skin3DActionItem = Skin3DGestureName | Skin3DActionOption;
+export type Skin3DActionItem = Skin3DGestureName | Skin3DActionConfig;
 
 /**
- * Gesture option object in gestures dictionary.
+ * Gesture configuration object in gestures dictionary.
  */
-export interface Skin3DGestureOption {
+export interface Skin3DGestureConfig {
   /** Explicit URL to the .vrma animation file. */
   url?: string;
   /** Whether to enable mouse cursor gaze/head tracking during this action. Default: true. */
@@ -190,12 +190,12 @@ export interface Skin3DGestureOption {
 }
 
 /**
- * Custom gesture library dictionary mapping gesture names to VRMA URLs or option objects.
+ * Custom gesture library dictionary mapping gesture names to VRMA URLs or config objects.
  */
 export type Skin3DGesturesMap = {
-  [K in StandardSkin3DGestureName]?: string | Skin3DGestureOption;
+  [K in StandardSkin3DGestureName]?: string | Skin3DGestureConfig;
 } & {
-  [customName: string]: string | Skin3DGestureOption | undefined;
+  [customName: string]: string | Skin3DGestureConfig | undefined;
 };
 
 /**
@@ -232,16 +232,11 @@ export interface Skin3DConfig {
   vrmaRootPath?: string;
   /** Gesture action keys triggered randomly when 3D avatar is clicked. Default: ['goodbye', 'bow', 'waiting'] */
   tapGestures?: Skin3DActionItem[];
-  /** Custom gesture library dictionary mapping gesture names to VRMA URLs or options. */
-  gestures?: SkinCascadeMap<string | Skin3DGestureOption>;
+  /** Custom gesture library dictionary mapping gesture names to VRMA URLs or config objects. */
+  gestures?: SkinCascadeMap<string | Skin3DGestureConfig>;
   /** Custom semantic expression mapping to VRM morph/expression names. */
   expressionMap?: SkinCascadeMap<string>;
 }
-
-/**
- * VRM settings and animation URL configuration.
- */
-export type VRMSettings = Skin3DConfig;
 
 /**
  * Live2D eye gaze and head look-at controller (maps to underlying Cubism FocusController).
@@ -335,7 +330,7 @@ export interface Renderer3D<
   /** Plays a named 3D gesture animation (e.g. 'goodbye', 'bow'). */
   readonly playGesture?: (
     gestureName: string,
-    optionOverride?: Skin3DActionOption
+    optionOverride?: Skin3DActionConfig
   ) => void | Promise<void>;
   /** Pauses or resumes animation rendering loop. */
   setPaused(isPaused: boolean): void;
@@ -528,6 +523,8 @@ export interface SkinEngineOptions {
   gesture?: SkinUnifiedGestureHandler | null;
 
   // ===== Lifecycle & Error Callbacks =====
+  // Note: `onMounted` (component mount lifecycle) and the paired `onVrmFileChangeSuccess` /
+  // `onVrmFileChangeFail` names are intentionally preserved. See `docs/API_NAMING_CONVENTIONS.md`.
   /** Callback fired when avatar model is mounted and rendered. */
   onMounted?: SkinMountedCallback;
   /** Callback fired when 3D initialization or rendering encounters an error. */
@@ -538,8 +535,11 @@ export interface SkinEngineOptions {
   onVrmFileChangeFail?: SkinVRMFileFailCallback;
   /** Callback fired when loading a custom dropped VRM file succeeds. */
   onVrmFileChangeSuccess?: SkinVRMFileSuccessCallback;
-  /** Callback fired when a gesture starts playing. */
-  onGesture?: SkinGestureCallback;
+  /**
+   * Callback fired when a gesture starts playing.
+   * TODO: 未來擴充「正在動作中」事件與狀態（如 `SkinEngineState.isPlayingGesture`、`activeGesture`、`onGestureProgress`，並將 `onGestureEnd` 對齊至 Three.js `AnimationMixer` `finished` 與 Live2D 動作實際播完事件）。
+   */
+  onGestureStart?: SkinGestureCallback;
   /** Callback fired when a gesture completes. */
   onGestureEnd?: SkinGestureCallback;
   /** Callback fired when a gesture encounters an error. */
@@ -612,7 +612,7 @@ export interface SkinEngine extends SubscribableStore<SkinEngineState> {
   /** Plays a named gesture on the current active engine (2D motion or 3D animation). */
   playGesture?(
     name: string,
-    optionOverride?: Skin3DActionOption
+    optionOverride?: Skin3DActionConfig
   ): Promise<void> | void;
   /** Current active gesture / emotion name. */
   gestureName: string;
@@ -632,8 +632,11 @@ export interface SkinEngine extends SubscribableStore<SkinEngineState> {
   onVrmFileChangeFail?: SkinVRMFileFailCallback;
   /** Callback fired on VRM file load success. */
   onVrmFileChangeSuccess?: SkinVRMFileSuccessCallback;
-  /** Callback fired on gesture start. */
-  onGesture?: SkinGestureCallback;
+  /**
+   * Callback fired on gesture start.
+   * TODO: 未來擴充「正在動作中」事件與狀態（如 `SkinEngineState.isPlayingGesture`、`activeGesture`、`onGestureProgress`，並將 `onGestureEnd` 對齊至實際動畫播完事件）。
+   */
+  onGestureStart?: SkinGestureCallback;
   /** Callback fired on gesture end. */
   onGestureEnd?: SkinGestureCallback;
   /** Callback fired on gesture error. */
@@ -645,7 +648,7 @@ export interface SkinEngine extends SubscribableStore<SkinEngineState> {
   /** Callback fired on mode change error. */
   onModelChangeError?: SkinModelChangeErrorCallback;
   /** Whether engine is currently switching between 2D and 3D. */
-  switching?: boolean | null;
+  isSwitching: boolean;
   /** List of Live2D lip sync parameter IDs. */
   lipIds?: string[];
 }

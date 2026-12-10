@@ -29,7 +29,7 @@ import {
   Skin3DConfig,
   Skin3DModelConfig,
   SkinEngineState,
-  type Skin3DActionOption,
+  type Skin3DActionConfig,
   type SkinCascadeMap
 } from './types';
 import type { Gender } from '@/core/types';
@@ -274,7 +274,7 @@ export async function bootVRM(
         ...skin3d,
         vrmaRootPath: safeVrmaRootPath,
         gestures: rawCustomGestures as SkinCascadeMap<
-          string | Skin3DActionOption
+          string | Skin3DActionConfig
         >
       },
       currentGender
@@ -324,7 +324,7 @@ export async function bootVRM(
           const normalized = normalize3DActionItem(match);
           const resolved = resolve3DAction(normalized.name, {
             gestures: rawCustomGestures as SkinCascadeMap<
-              string | Skin3DActionOption
+              string | Skin3DActionConfig
             >,
             gender: currentGender,
             vrmaRootPath: safeVrmaRootPath
@@ -792,7 +792,7 @@ export async function bootVRM(
               poolAction ??
               resolve3DAction(gestureName, {
                 gestures: rawCustomGestures as SkinCascadeMap<
-                  string | Skin3DActionOption
+                  string | Skin3DActionConfig
                 >,
                 gender: currentGender,
                 vrmaRootPath: safeVrmaRootPath
@@ -887,7 +887,7 @@ export async function bootVRM(
 
     async function playGesture(
       gestureName: string,
-      optionOverride?: Skin3DActionOption
+      optionOverride?: Skin3DActionConfig
     ): Promise<void> {
       if (typeof gestureName !== 'string' || gestureName === '') {
         throw new GestureNotFoundError(String(gestureName), '3d');
@@ -922,14 +922,14 @@ export async function bootVRM(
           poolAction ??
           resolve3DAction(gestureName, {
             gestures: rawCustomGestures as SkinCascadeMap<
-              string | Skin3DActionOption
+              string | Skin3DActionConfig
             >,
             gender: currentGender,
             vrmaRootPath: safeVrmaRootPath
           });
 
         let targetAction: THREE.AnimationAction | null = null;
-        const actionOption: Skin3DActionOption | null = resolvedAction;
+        const actionOption: Skin3DActionConfig | null = resolvedAction;
 
         if (
           matchedActionKey !== undefined &&
@@ -1366,7 +1366,7 @@ export async function bootVRM(
       },
       get playGesture(): (
         gestureName: string,
-        optionOverride?: Skin3DActionOption
+        optionOverride?: Skin3DActionConfig
       ) => Promise<void> {
         return playGesture;
       },

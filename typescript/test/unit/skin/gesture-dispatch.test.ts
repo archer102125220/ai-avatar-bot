@@ -94,8 +94,8 @@ describe('Unit Test: core/skin/gesture-dispatch.js (Gesture Routing & Event Flow
       );
     });
 
-    it('should trigger onGesture, execute gesture function, and trigger onGestureEnd upon setting gestureName', async () => {
-      const onGesture = vi.fn();
+    it('should trigger onGestureStart, execute gesture function, and trigger onGestureEnd upon setting gestureName', async () => {
+      const onGestureStart = vi.fn();
       const onGestureEnd = vi.fn();
       const unifiedGestureMock = vi.fn().mockResolvedValue(undefined);
 
@@ -103,7 +103,7 @@ describe('Unit Test: core/skin/gesture-dispatch.js (Gesture Routing & Event Flow
         stageEl,
         startMode: ENGINE_MODE_MAP.twoDimensional,
         gesture: unifiedGestureMock,
-        onGesture,
+        onGestureStart,
         onGestureEnd
       }) as SkinEngine;
 
@@ -112,7 +112,7 @@ describe('Unit Test: core/skin/gesture-dispatch.js (Gesture Routing & Event Flow
       // 等待非同步手勢管線完成
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      expect(onGesture).toHaveBeenCalledWith('happy', engine);
+      expect(onGestureStart).toHaveBeenCalledWith('happy', engine);
       expect(unifiedGestureMock).toHaveBeenCalledWith(
         engine,
         'happy',
