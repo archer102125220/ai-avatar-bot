@@ -127,41 +127,27 @@ export function sanitizeAiProviderHeaders(
 /**
  * Initializes the AI Provider backend connection and client interface.
  *
- * @param setting - AI Provider options.
+ * @param options - AI Provider options (unprefixed canonical fields).
  * @param brain - Optional parent BrainEngine instance.
  * @returns Initialized AI Provider engine instance.
  */
 export async function initAiProvider(
-  setting: AiProviderOptions = {},
+  options: AiProviderOptions = {},
   brain?: BrainEngine | Record<string, unknown>
 ): Promise<AiProviderEngine> {
   const {
-    enableAiProvider,
-    providerEnabled,
     enabled,
-    providerBaseUrl = '',
     baseUrl = '',
-    providerPingUrl = '',
     pingUrl = '',
-    providerAutoPing,
     autoPing,
-    providerChatUrl = '',
     chatUrl = '',
-    providerModel = DEFAULT_AI_PROVIDER_MODEL,
-    model = '',
-    providerHeaders,
-    providerCreateFetchSetting = null,
-    createFetchSetting = null,
-    providerCreateFetchPayload = null,
+    model,
+    headers,
+    createFetchOptions = null,
     createFetchPayload = null,
-    providerResponseFormat = null,
     responseFormat = null,
-    providerExtractToolCalls = null,
     extractToolCalls = null,
-
-    providerMaxTokens = DEFAULT_AI_PROVIDER_MAX_TOKENS,
     maxTokens,
-    providerIsStream = false,
     isStream,
 
     onConnecting = null,
@@ -173,73 +159,51 @@ export async function initAiProvider(
     onReasoningChunk = null,
     onReasoningEnd = null,
     reasoning
-  } = setting;
+  } = options;
 
-  const resolvedBaseUrl = providerBaseUrl || baseUrl || '';
-  const rawPingUrl = providerPingUrl || pingUrl || '';
+  const resolvedBaseUrl = typeof baseUrl === 'string' ? baseUrl : '';
+  const rawPingUrl = typeof pingUrl === 'string' ? pingUrl : '';
   const resolvedPingUrl = resolveAiProviderPingUrl(resolvedBaseUrl, rawPingUrl);
   const resolvedAutoPing: AiProviderPingStrategy =
-    providerAutoPing === false || autoPing === false
+    autoPing === false
       ? false
-      : typeof providerAutoPing === 'string' &&
+      : typeof autoPing === 'string' &&
           (Object.values(AI_PROVIDER_PING_STRATEGY_MAP) as string[]).includes(
-            providerAutoPing
+            autoPing
           ) === true
-        ? providerAutoPing
-        : typeof autoPing === 'string' &&
-            (Object.values(AI_PROVIDER_PING_STRATEGY_MAP) as string[]).includes(
-              autoPing
-            ) === true
-          ? autoPing
-          : DEFAULT_AI_PROVIDER_PING_STRATEGY;
-  const resolvedChatUrl = providerChatUrl || chatUrl || '';
-  const resolvedModel = providerModel || model || DEFAULT_AI_PROVIDER_MODEL;
-  const resolvedCreateFetchSetting =
-    providerCreateFetchSetting || createFetchSetting || null;
-  const resolvedCreateFetchPayload =
-    providerCreateFetchPayload || createFetchPayload || null;
-  const resolvedResponseFormat =
-    providerResponseFormat || responseFormat || null;
-  const resolvedExtractToolCalls =
-    providerExtractToolCalls || extractToolCalls || null;
+        ? autoPing
+        : DEFAULT_AI_PROVIDER_PING_STRATEGY;
+  const resolvedChatUrl = typeof chatUrl === 'string' ? chatUrl : '';
+  const resolvedModel =
+    typeof model === 'string' && model !== ''
+      ? model
+      : DEFAULT_AI_PROVIDER_MODEL;
+  const resolvedCreateFetchOptions = createFetchOptions || null;
+  const resolvedCreateFetchPayload = createFetchPayload || null;
+  const resolvedResponseFormat = responseFormat || null;
+  const resolvedExtractToolCalls = extractToolCalls || null;
   const resolvedMaxTokens =
-    typeof providerMaxTokens === 'number' &&
-    Number.isFinite(providerMaxTokens) === true &&
-    providerMaxTokens > 0
-      ? providerMaxTokens
-      : typeof maxTokens === 'number' &&
-          Number.isFinite(maxTokens) === true &&
-          maxTokens > 0
-        ? maxTokens
-        : DEFAULT_AI_PROVIDER_MAX_TOKENS;
-  const resolvedIsStream =
-    typeof providerIsStream === 'boolean'
-      ? providerIsStream
-      : typeof isStream === 'boolean'
-        ? isStream
-        : false;
+    typeof maxTokens === 'number' &&
+    Number.isFinite(maxTokens) === true &&
+    maxTokens > 0
+      ? maxTokens
+      : DEFAULT_AI_PROVIDER_MAX_TOKENS;
+  const resolvedIsStream = typeof isStream === 'boolean' ? isStream : false;
 
-  let isEnabled: boolean;
-  if (typeof enableAiProvider === 'boolean') {
-    isEnabled = enableAiProvider;
-  } else if (typeof providerEnabled === 'boolean') {
-    isEnabled = providerEnabled;
-  } else if (typeof enabled === 'boolean') {
-    isEnabled = enabled;
-  } else {
-    isEnabled = typeof resolvedBaseUrl === 'string' && resolvedBaseUrl !== '';
-  }
+  const isEnabled: boolean =
+    typeof enabled === 'boolean'
+      ? enabled
+      : typeof resolvedBaseUrl === 'string' && resolvedBaseUrl !== '';
   let _enabled = isEnabled;
-  let _headers: Record<string, string> =
-    sanitizeAiProviderHeaders(providerHeaders);
+  let _headers: Record<string, string> = sanitizeAiProviderHeaders(headers);
 
   const aiProvider: AiProviderEngine = {
     baseUrl: resolvedBaseUrl,
     pingUrl: resolvedPingUrl,
     chatUrl: resolvedChatUrl,
 
-    get createFetchSetting() {
-      return resolvedCreateFetchSetting;
+    get createFetchOptions() {
+      return resolvedCreateFetchOptions;
     },
     get createFetchPayload() {
       return resolvedCreateFetchPayload;
@@ -348,69 +312,69 @@ export async function initAiProvider(
     },
     autoPing: resolvedAutoPing,
     status: DEFAULT_AI_PROVIDER_STATUS as AiProviderStatus,
-    ready: false,
+    isReady: false,
     pendingPing: null,
-    async ping(fetchSetting: RequestInit | null = null): Promise<boolean> {
+    async ping(fetchOptions: RequestInit | null = null): Promise<boolean> {
       if (this.enabled === false) {
         this.status = AI_PROVIDER_STATUS_MAP.IDLE;
-        this.ready = false;
+        this.isReady = false;
         return false;
       }
       this.status = AI_PROVIDER_STATUS_MAP.CONNECTING;
       try {
-        await this.onConnecting(fetchSetting, this);
+        await this.onConnecting(fetchOptions, this);
         const targetUrl = resolveAiProviderEndpoint(
           this.baseUrl,
           this.pingUrl || resolveAiProviderPingUrl(this.baseUrl)
         );
         const customHeaders =
-          typeof fetchSetting?.headers === 'object' &&
-          fetchSetting.headers !== null
-            ? (fetchSetting.headers as Record<string, string>)
+          typeof fetchOptions?.headers === 'object' &&
+          fetchOptions.headers !== null
+            ? (fetchOptions.headers as Record<string, string>)
             : {};
         const hasHeaders =
           Object.keys(_headers).length > 0 ||
           Object.keys(customHeaders).length > 0;
-        const resolvedPingSetting: RequestInit | null =
+        const resolvedPingOptions: RequestInit | null =
           hasHeaders === true ||
-          (typeof fetchSetting === 'object' && fetchSetting !== null)
+          (typeof fetchOptions === 'object' && fetchOptions !== null)
             ? {
                 method: 'GET',
-                ...(fetchSetting || {}),
+                ...(fetchOptions || {}),
                 headers: {
                   ..._headers,
                   ...customHeaders
                 }
               }
-            : fetchSetting;
+            : fetchOptions;
         const response = await fetch(
           targetUrl,
-          resolvedPingSetting as RequestInit
+          resolvedPingOptions as RequestInit
         );
-        this.ready = response.ok === true;
+        this.isReady = response.ok === true;
         this.status =
           response.ok === true
             ? AI_PROVIDER_STATUS_MAP.CONNECTED
             : AI_PROVIDER_STATUS_MAP.ERROR;
         if (response.ok === true) {
-          await this.onConnected(response, fetchSetting, this);
+          await this.onConnected(response, fetchOptions, this);
         } else {
           const statusError = new Error(
             `[AiProvider] Ping failed with HTTP status ${response.status} (${response.statusText})`
           );
-          await this.onError(statusError, fetchSetting, this);
+          await this.onError(statusError, fetchOptions, this);
         }
         return response.ok === true;
       } catch (error) {
-        this.ready = false;
+        this.isReady = false;
         this.status = AI_PROVIDER_STATUS_MAP.ERROR;
-        await this.onError(error, fetchSetting, this);
+        await this.onError(error, fetchOptions, this);
         return false;
       }
     },
     async chat(
       messages: LLMMessage[] | Array<Record<string, unknown>>,
-      onDeltaOrFetchSetting?:
+      onDeltaOrFetchOptions?:
         | ((
             chunkDelta: string,
             accumulatedText: string,
@@ -427,15 +391,15 @@ export async function initAiProvider(
           this.status === AI_PROVIDER_STATUS_MAP.IDLE
         ) {
           await this.ping(
-            typeof onDeltaOrFetchSetting === 'object' &&
-              onDeltaOrFetchSetting !== null
-              ? (onDeltaOrFetchSetting as RequestInit)
+            typeof onDeltaOrFetchOptions === 'object' &&
+              onDeltaOrFetchOptions !== null
+              ? (onDeltaOrFetchOptions as RequestInit)
               : null
           ).catch(() => false);
         }
         const onDelta =
-          typeof onDeltaOrFetchSetting === 'function'
-            ? (onDeltaOrFetchSetting as (
+          typeof onDeltaOrFetchOptions === 'function'
+            ? (onDeltaOrFetchOptions as (
                 chunkDelta: string,
                 accumulatedText: string,
                 engine?: unknown,
@@ -443,12 +407,12 @@ export async function initAiProvider(
                 rawChunk?: unknown
               ) => void)
             : null;
-        const fetchSetting =
-          typeof onDeltaOrFetchSetting === 'object' &&
-          onDeltaOrFetchSetting !== null
-            ? (onDeltaOrFetchSetting as RequestInit)
+        const fetchOptions =
+          typeof onDeltaOrFetchOptions === 'object' &&
+          onDeltaOrFetchOptions !== null
+            ? (onDeltaOrFetchOptions as RequestInit)
             : null;
-        const defaultFetchSetting: RequestInit = {
+        const defaultFetchOptions: RequestInit = {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -520,42 +484,45 @@ export async function initAiProvider(
           }
         }
 
-        let resolvedSetting = fetchSetting;
-        const createSettingFn = this.createFetchSetting as
+        let resolvedFetchOptions = fetchOptions;
+        const createOptionsFn = this.createFetchOptions as
           | ((
               messages: LLMMessage[] | Array<Record<string, unknown>>,
               model: string,
-              defaultFetchSetting: RequestInit,
+              defaultFetchOptions: RequestInit,
               engine: AiProviderEngine
             ) => Promise<RequestInit> | RequestInit)
           | null;
-        if (typeof createSettingFn === 'function') {
-          const currentFetchSetting = await createSettingFn(
+        if (typeof createOptionsFn === 'function') {
+          const currentFetchOptions = await createOptionsFn(
             messages,
             this.model,
-            defaultFetchSetting,
+            defaultFetchOptions,
             this
           );
           if (
-            typeof currentFetchSetting === 'object' &&
-            currentFetchSetting !== null
+            typeof currentFetchOptions === 'object' &&
+            currentFetchOptions !== null
           ) {
-            resolvedSetting = currentFetchSetting;
+            resolvedFetchOptions = currentFetchOptions;
           }
         }
 
-        if (typeof resolvedSetting !== 'object' || resolvedSetting === null) {
-          resolvedSetting = defaultFetchSetting;
+        if (
+          typeof resolvedFetchOptions !== 'object' ||
+          resolvedFetchOptions === null
+        ) {
+          resolvedFetchOptions = defaultFetchOptions;
         } else {
-          resolvedSetting.headers = {
-            ...(defaultFetchSetting.headers as Record<string, string>),
-            ...((resolvedSetting.headers as Record<string, string>) || {})
+          resolvedFetchOptions.headers = {
+            ...(defaultFetchOptions.headers as Record<string, string>),
+            ...((resolvedFetchOptions.headers as Record<string, string>) || {})
           };
           if (
-            typeof resolvedSetting.method !== 'string' ||
-            resolvedSetting.method === ''
+            typeof resolvedFetchOptions.method !== 'string' ||
+            resolvedFetchOptions.method === ''
           ) {
-            resolvedSetting.method = 'POST';
+            resolvedFetchOptions.method = 'POST';
           }
         }
 
@@ -565,7 +532,7 @@ export async function initAiProvider(
               tools: ToolDefinition[] | undefined,
               model: string,
               defaultPayload: Record<string, unknown>,
-              fetchSetting: RequestInit,
+              fetchOptions: RequestInit,
               engine: AiProviderEngine
             ) =>
               | Promise<BodyInit | null | undefined>
@@ -579,19 +546,19 @@ export async function initAiProvider(
             tools,
             this.model,
             defaultPayload,
-            resolvedSetting,
+            resolvedFetchOptions,
             this
           );
           if (
             typeof currentPayload !== 'undefined' &&
             currentPayload !== null
           ) {
-            resolvedSetting.body = currentPayload;
+            resolvedFetchOptions.body = currentPayload;
           }
         }
 
-        if (typeof resolvedSetting.body === 'undefined') {
-          resolvedSetting.body = JSON.stringify(defaultPayload);
+        if (typeof resolvedFetchOptions.body === 'undefined') {
+          resolvedFetchOptions.body = JSON.stringify(defaultPayload);
         }
 
         const targetChatUrl = resolveAiProviderEndpoint(
@@ -599,7 +566,7 @@ export async function initAiProvider(
           this.chatUrl || '/chat/completions'
         );
 
-        const response = await fetch(targetChatUrl, resolvedSetting);
+        const response = await fetch(targetChatUrl, resolvedFetchOptions);
 
         if (response.ok !== true) {
           let errorMsg = `HTTP ${response.status} ${response.statusText}`;
@@ -617,7 +584,7 @@ export async function initAiProvider(
         const formatResponseFn = this.responseFormat as
           | ((
               response: Response,
-              fetchSetting: RequestInit,
+              fetchOptions: RequestInit,
               messages: LLMMessage[] | Array<Record<string, unknown>>,
               engine: AiProviderEngine
             ) => Promise<unknown> | unknown)
@@ -625,7 +592,7 @@ export async function initAiProvider(
         if (typeof formatResponseFn === 'function') {
           return (await formatResponseFn(
             response,
-            resolvedSetting,
+            resolvedFetchOptions,
             messages,
             this
           )) as AiProviderChatResult;
@@ -898,7 +865,7 @@ export async function initAiProvider(
         };
       } catch (error) {
         console.error('[AiProvider] 請求或回應解析失敗:', error);
-        this.ready = false;
+        this.isReady = false;
         throw error;
       }
     }

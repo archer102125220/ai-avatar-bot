@@ -580,7 +580,7 @@ export async function triggerRollingSummaryIfNeeded(
   const memory = engine.memory;
   const compressionOptions = engine.compression || {};
   const currentEngineType =
-    engine.aiProvider?.enabled === true && engine.aiProvider.ready === true
+    engine.aiProvider?.enabled === true && engine.aiProvider.isReady === true
       ? BRAIN_ENGINE_TYPE_MAP.AI_PROVIDER
       : BRAIN_ENGINE_TYPE_MAP.WEB_LLM;
 
@@ -654,7 +654,7 @@ export async function triggerRollingSummaryIfNeeded(
         typeof aiProvider === 'object' &&
         aiProvider !== null &&
         aiProvider.enabled === true &&
-        aiProvider.ready === true &&
+        aiProvider.isReady === true &&
         typeof aiProvider.chat === 'function'
       ) {
         llmChat = async (
@@ -718,8 +718,8 @@ export async function triggerRollingSummaryIfNeeded(
         }
         activeMemory.save();
 
-        if (typeof engine.onSummaryUpdated === 'function') {
-          engine.onSummaryUpdated(newSummary.trim());
+        if (typeof engine.onSummaryUpdate === 'function') {
+          engine.onSummaryUpdate(newSummary.trim());
         }
       }
     } catch (summaryError) {

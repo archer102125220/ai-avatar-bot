@@ -314,7 +314,7 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
       vi.useFakeTimers();
 
       const brainStore = createBrainStore();
-      const onSummaryUpdated = vi.fn();
+      const onSummaryUpdate = vi.fn();
       const mockBrainEngine = {
         locale: 'zh-TW',
         memory: {
@@ -339,10 +339,10 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
         },
         aiProvider: {
           enabled: true,
-          ready: true,
+          isReady: true,
           chat: vi.fn(async () => ({ content: '最新精煉摘要：喜歡蘋果與香蕉' }))
         },
-        onSummaryUpdated,
+        onSummaryUpdate,
         get isSummarizing() {
           return brainStore.getState().isSummarizing;
         }
@@ -361,7 +361,7 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
         '最新精煉摘要：喜歡蘋果與香蕉'
       );
       expect(mockBrainEngine.memory.data.lastSummarizedTurnIndex).toBe(4);
-      expect(onSummaryUpdated).toHaveBeenCalledWith(
+      expect(onSummaryUpdate).toHaveBeenCalledWith(
         '最新精煉摘要：喜歡蘋果與香蕉'
       );
       expect(mockBrainEngine.isSummarizing).toBe(false);
@@ -666,7 +666,7 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
           },
           aiProvider: {
             enabled: true,
-            ready: true,
+            isReady: true,
             chat: vi.fn().mockResolvedValue('支援模式對話摘要')
           },
           memory: initMemory({
@@ -674,7 +674,7 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
             isolateModeHistory: true,
             avatarMode: 'support'
           }),
-          onSummaryUpdated: vi.fn(),
+          onSummaryUpdate: vi.fn(),
           onSummarizingChange: vi.fn()
         };
 
@@ -693,7 +693,7 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
         expect(bucket.summary).toBe('支援模式對話摘要');
         expect(bucket.lastSummarizedTurnIndex).toBe(4);
         expect(fakeBrainEngine.memory.data.summary).toBe(''); // Global summary remains untouched!
-        expect(fakeBrainEngine.onSummaryUpdated).toHaveBeenCalledWith('支援模式對話摘要');
+        expect(fakeBrainEngine.onSummaryUpdate).toHaveBeenCalledWith('支援模式對話摘要');
 
         vi.useRealTimers();
       });

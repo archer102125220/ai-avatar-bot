@@ -70,9 +70,9 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       const onStreamChatting = vi.fn();
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Llama-3-8B-Instruct-q4f32_1-MLC',
-        llmMaxTokens: 512,
-        llmIsStream: true,
+        model: 'Llama-3-8B-Instruct-q4f32_1-MLC',
+        maxTokens: 512,
+        isStream: true,
         onLoading,
         onLoadProgress,
         onLoaded,
@@ -86,7 +86,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       expect(llm.model).toBe('Llama-3-8B-Instruct-q4f32_1-MLC');
       expect(llm.maxTokens).toBe(512);
       expect(llm.isStream).toBe(true);
-      expect(llm.supported).toBe(true); // navigator.gpu mocked in test/setup.ts
+      expect(llm.isSupported).toBe(true); // navigator.gpu mocked in test/setup.ts
 
       llm.onLoading();
       expect(onLoading).toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
 
       const onLoadError = vi.fn();
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Llama-3-8B-Instruct',
+        model: 'Llama-3-8B-Instruct',
         onLoadError
       });
 
@@ -136,22 +136,27 @@ describe('Unit Test: core/brain/web-llm.js', () => {
           }
         } as unknown as WebLLMModule.MLCEngine);
 
-      const onLlmOomFallback = vi.fn();
+      const onOomFallback = vi.fn();
       const onLoaded = vi.fn();
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
-        webLlmFallbackModel: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+        model: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
+        fallbackModel: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
         enableOomFallback: true,
-        onLlmOomFallback,
+        maxTokens: 768,
+        isStream: false,
+        onOomFallback,
         onLoaded
       });
+
+      expect(llm.maxTokens).toBe(768);
+      expect(llm.isStream).toBe(false);
 
       const loadedEngine = await llm.load();
       expect(loadedEngine).toBeDefined();
       expect(llm.state).toBe(STATE_MAP.READY);
       expect(llm.model).toBe('Qwen2.5-1.5B-Instruct-q4f16_1-MLC');
-      expect(onLlmOomFallback).toHaveBeenCalledTimes(1);
-      expect(onLlmOomFallback).toHaveBeenCalledWith(
+      expect(onOomFallback).toHaveBeenCalledTimes(1);
+      expect(onOomFallback).toHaveBeenCalledWith(
         expect.objectContaining({
           failedModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
           fallbackModel: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'
@@ -165,19 +170,19 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         .mockRejectedValueOnce(new Error('Primary GPU out of memory'))
         .mockRejectedValueOnce(new Error('Fallback GPU allocation error'));
 
-      const onLlmOomFallback = vi.fn();
+      const onOomFallback = vi.fn();
       const onLoadError = vi.fn();
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
-        webLlmFallbackModel: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+        model: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
+        fallbackModel: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
         enableOomFallback: true,
-        onLlmOomFallback,
+        onOomFallback,
         onLoadError
       });
 
       await expect(llm.load()).rejects.toThrow('Fallback GPU allocation error');
       expect(llm.state).toBe(STATE_MAP.ERROR);
-      expect(onLlmOomFallback).toHaveBeenCalledTimes(1);
+      expect(onOomFallback).toHaveBeenCalledTimes(1);
       expect(onLoadError).toHaveBeenCalledTimes(1);
     });
 
@@ -186,24 +191,24 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         new Error('WebGPU buffer allocation exceeds memory limits')
       );
 
-      const onLlmOomFallback = vi.fn();
+      const onOomFallback = vi.fn();
       const onLoadError = vi.fn();
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
+        model: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
         enableOomFallback: false,
-        onLlmOomFallback,
+        onOomFallback,
         onLoadError
       });
 
       await expect(llm.load()).rejects.toThrow('WebGPU buffer allocation exceeds memory limits');
       expect(llm.state).toBe(STATE_MAP.ERROR);
-      expect(onLlmOomFallback).not.toHaveBeenCalled();
+      expect(onOomFallback).not.toHaveBeenCalled();
       expect(onLoadError).toHaveBeenCalledTimes(1);
     });
 
     it('should be idempotent if load() is called multiple times while already loaded', async () => {
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Llama-3-8B-Instruct'
+        model: 'Llama-3-8B-Instruct'
       });
       await llm.load();
       expect(llm.state).toBe(STATE_MAP.READY);
@@ -213,12 +218,12 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       expect(engine2).toBeDefined();
     });
 
-    it('should handle supported flag when navigator.gpu is unavailable', () => {
+    it('should handle isSupported flag when navigator.gpu is unavailable', () => {
       const origGpu = navigator.gpu;
       try {
         Reflect.deleteProperty(navigator, 'gpu');
         const llm: WebLLMController = initWebLLM();
-        expect(llm.supported).toBe(false);
+        expect(llm.isSupported).toBe(false);
       } finally {
         Object.defineProperty(navigator, 'gpu', {
           value: origGpu,
@@ -232,7 +237,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
   describe('chat', () => {
     it('should return null if engine is not loaded', async () => {
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Llama-3-8B-Instruct'
+        model: 'Llama-3-8B-Instruct'
       });
       const res = await llm.chat([{ role: 'user', content: 'hi' }]);
       expect(res).toBeNull();
@@ -271,8 +276,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC',
-        llmIsStream: false
+        model: 'Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC',
+        isStream: false
       });
       await llm.load();
 
@@ -315,8 +320,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Non-Hermes-Model',
-        llmIsStream: false
+        model: 'Non-Hermes-Model',
+        isStream: false
       });
       await llm.load();
 
@@ -370,7 +375,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC'
+        model: 'Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC'
       });
       await llm.load();
 
@@ -428,8 +433,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Llama-3-8B-Instruct',
-        llmIsStream: false
+        model: 'Llama-3-8B-Instruct',
+        isStream: false
       });
       await llm.load();
 
@@ -482,8 +487,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Llama-3-8B-Instruct',
-        llmIsStream: true
+        model: 'Llama-3-8B-Instruct',
+        isStream: true
       });
       await llm.load();
 
@@ -526,8 +531,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC',
-        llmIsStream: false
+        model: 'Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC',
+        isStream: false
       });
       await llm.load();
 
@@ -805,7 +810,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         })
       );
 
-      const llm: WebLLMController = initWebLLM({ llmIsStream: true });
+      const llm: WebLLMController = initWebLLM({ isStream: true });
       await llm.load();
       const res = (await llm.chat(
         [{ role: 'user', content: '搜尋' }],
@@ -840,7 +845,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         })
       );
 
-      const llm2: WebLLMController = initWebLLM({ llmIsStream: true });
+      const llm2: WebLLMController = initWebLLM({ isStream: true });
       await llm2.load();
       const res2 = (await llm2.chat(
         [{ role: 'user', content: '現在時間' }],
@@ -877,7 +882,7 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         })
       );
 
-      const llm: WebLLMController = initWebLLM({ llmIsStream: false });
+      const llm: WebLLMController = initWebLLM({ isStream: false });
       await llm.load();
       const res = (await llm.chat(
         [{ role: 'user', content: '測試降級' }],
@@ -889,12 +894,12 @@ describe('Unit Test: core/brain/web-llm.js', () => {
     });
 
     it('should test resolvedIsStream options and streaming continuation in chatWithWebLLM', async () => {
-      // 1. isStream & LLMIsStream options resolution
+      // 1. isStream option resolution (defaults to true, respects explicit false)
+      const llmDefault: WebLLMController = initWebLLM();
+      expect(llmDefault.isStream).toBe(true);
+
       const llm1: WebLLMController = initWebLLM({ isStream: false });
       expect(llm1.isStream).toBe(false);
-
-      const llm2: WebLLMController = initWebLLM({ llmIsStream: false });
-      expect(llm2.isStream).toBe(false);
 
       // 2. chatWithWebLLM with streaming auto-continue triggering stream callbacks
       let chatCallCount = 0;
@@ -1052,8 +1057,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       const onDelta = vi.fn();
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
-        llmIsStream: true,
+        model: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
+        isStream: true,
         onReasoningStart,
         onReasoningChunk,
         onReasoningEnd
@@ -1113,8 +1118,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       );
 
       const llm: WebLLMController = initWebLLM({
-        webLlmModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
-        llmIsStream: false
+        model: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
+        isStream: false
       });
       await llm.load();
 
@@ -1157,8 +1162,8 @@ describe('Unit Test: core/brain/web-llm.js', () => {
 
       const llm: WebLLMController = initWebLLM(
         {
-          webLlmModel: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
-          llmIsStream: true,
+          model: 'Hermes-3-Llama-3.1-8B-q4f32_1-MLC',
+          isStream: true,
           onReasoningStart: optionsOnStart,
           onReasoningChunk: optionsOnChunk,
           onReasoningEnd: optionsOnEnd

@@ -88,29 +88,25 @@ interface MLCEngineInstance {
 /**
  * Initializes the WebLLM in-browser inference engine.
  *
- * @param setting - WebLLM options.
+ * @param options - WebLLM options (unprefixed canonical fields).
  * @param brain - Parent Brain engine instance.
  * @returns Initialized WebLLM engine controller.
  */
 export function initWebLLM(
-  setting: LLMEngineOptions = {},
+  options: LLMEngineOptions = {},
   brain?: BrainEngine | Record<string, unknown>
 ): LLMEngine {
   const {
-    webLlmModel,
     model,
-    webLlmFallbackModel,
     fallbackModel,
     enableOomFallback = true,
-    llmMaxTokens,
     maxTokens,
-    llmIsStream,
     isStream,
     onLoading,
     onLoadProgress,
     onLoaded,
     onLoadError,
-    onLlmOomFallback,
+    onOomFallback,
     onChatting,
     onStreamChatting,
     onReasoningStart,
@@ -118,58 +114,42 @@ export function initWebLLM(
     onReasoningEnd,
     reasoning,
     temperature
-  } = setting;
+  } = options;
 
   const resolvedModel =
-    (typeof webLlmModel === 'string' && webLlmModel !== '' ? webLlmModel : undefined) ||
-    (typeof model === 'string' && model !== '' ? model : undefined) ||
-    DEFAULT_LLM_MODEL;
+    typeof model === 'string' && model !== '' ? model : DEFAULT_LLM_MODEL;
 
   const resolvedTemperature =
     typeof temperature === 'number' && Number.isFinite(temperature) === true
       ? temperature
       : 0.6;
 
-  const resolvedFallbackInput =
-    webLlmFallbackModel !== undefined
-      ? webLlmFallbackModel
-      : fallbackModel;
-
   const isFallbackExplicitlyDisabled =
     enableOomFallback === false ||
-    resolvedFallbackInput === null ||
-    resolvedFallbackInput === false;
+    fallbackModel === null ||
+    fallbackModel === false;
 
   const resolvedFallbackModel =
     isFallbackExplicitlyDisabled === false
-      ? typeof resolvedFallbackInput === 'string' && resolvedFallbackInput !== ''
-        ? resolvedFallbackInput
+      ? typeof fallbackModel === 'string' && fallbackModel !== ''
+        ? fallbackModel
         : DEFAULT_LLM_FALLBACK_MODEL
       : null;
 
   const resolvedMaxTokens =
-    typeof llmMaxTokens === 'number' &&
-    Number.isFinite(llmMaxTokens) === true &&
-    llmMaxTokens > 0
-      ? llmMaxTokens
-      : typeof maxTokens === 'number' &&
-          Number.isFinite(maxTokens) === true &&
-          maxTokens > 0
-        ? maxTokens
-        : DEFAULT_LLM_MAX_TOKENS;
+    typeof maxTokens === 'number' &&
+    Number.isFinite(maxTokens) === true &&
+    maxTokens > 0
+      ? maxTokens
+      : DEFAULT_LLM_MAX_TOKENS;
 
-  const resolvedIsStream =
-    typeof llmIsStream === 'boolean'
-      ? llmIsStream
-      : typeof isStream === 'boolean'
-        ? isStream
-        : true;
+  const resolvedIsStream = typeof isStream === 'boolean' ? isStream : true;
 
   let engine: MLCEngineInstance | null = null;
   let loadingPromise: Promise<MLCEngineInstance> | null = null;
 
   const llm: LLMEngine = {
-    get supported(): boolean {
+    get isSupported(): boolean {
       return typeof navigator !== 'undefined' && 'gpu' in navigator;
     },
     state: STATE_MAP.IDLE,
@@ -231,10 +211,10 @@ export function initWebLLM(
         }
       };
     },
-    get onLlmOomFallback() {
-      return function _onLlmOomFallback(info: LlmOomFallbackInfo) {
-        if (typeof onLlmOomFallback === 'function') {
-          onLlmOomFallback(info);
+    get onOomFallback() {
+      return function _onOomFallback(info: LlmOomFallbackInfo) {
+        if (typeof onOomFallback === 'function') {
+          onOomFallback(info);
         } else if (
           typeof (brain as Partial<BrainEngine>)?.onLlmOomFallback ===
           'function'
@@ -333,8 +313,8 @@ export function initWebLLM(
               fallbackModel: resolvedFallbackModel,
               error: primaryError
             };
-            if (typeof onLlmOomFallback === 'function') {
-              onLlmOomFallback(oomInfo);
+            if (typeof onOomFallback === 'function') {
+              onOomFallback(oomInfo);
             } else if (
               typeof (brain as Partial<BrainEngine>)?.onLlmOomFallback ===
               'function'

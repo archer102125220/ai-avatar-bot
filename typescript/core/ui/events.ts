@@ -242,7 +242,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
 
       if (brainEngine.aiProvider?.enabled === true) {
         const isServerReady =
-          brainEngine.aiProvider.ready === true ||
+          brainEngine.aiProvider.isReady === true ||
           (await brainEngine.aiProvider.ping());
         llmButtonEl.textContent = isServerReady === true ? '🧠✓' : '🧠✗';
         if (isServerReady === true) {
@@ -262,7 +262,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
 
         return;
       }
-      if (brainEngine.llm?.supported !== true) {
+      if (brainEngine.llm?.isSupported !== true) {
         uiDom.toast(
           '這個裝置不支援 WebGPU，先用知識庫模式就好（功能一樣可用）。'
         );

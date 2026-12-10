@@ -21,7 +21,7 @@ declare global {
   interface Window {
     aiAvatarWidget?: AiAvatarWidget;
     playGesture?: (gestureName: string) => void;
-    pingAiProvider?: (fetchSetting?: RequestInit | null) => Promise<boolean>;
+    pingAiProvider?: (fetchOptions?: RequestInit | null) => Promise<boolean>;
   }
 }
 
@@ -1000,7 +1000,7 @@ async function bootstrapDemo(): Promise<void> {
     onAiProviderConnecting() {
       console.log('[avatar] 🧠 AI Provider 連線探活中 (connecting)...');
     },
-    onAiProviderConnected(_response, _fetchSetting, aiProvider) {
+    onAiProviderConnected(_response, _fetchOptions, aiProvider) {
       const providerObj =
         typeof aiProvider === 'object' && aiProvider !== null
           ? (aiProvider as { model?: unknown })
@@ -1082,10 +1082,10 @@ async function bootstrapDemo(): Promise<void> {
     }
   };
 
-  window.pingAiProvider = async (fetchSetting?: RequestInit | null) => {
+  window.pingAiProvider = async (fetchOptions?: RequestInit | null) => {
     if (typeof window.aiAvatarWidget?.pingAiProvider === 'function') {
       console.log('[pingAiProvider] 發起連線探活...');
-      const ok = await window.aiAvatarWidget.pingAiProvider(fetchSetting);
+      const ok = await window.aiAvatarWidget.pingAiProvider(fetchOptions);
       console.log(
         `[pingAiProvider] 探活結果: ${ok === true ? '成功' : '失敗'}`
       );

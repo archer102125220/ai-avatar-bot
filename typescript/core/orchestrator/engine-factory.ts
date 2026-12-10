@@ -200,7 +200,7 @@ export async function setupBrainEngine({
     aiProviderBaseUrl = '',
     aiProviderModel = DEFAULT_AI_PROVIDER_MODEL,
     aiProviderHeaders,
-    aiProviderCreateFetchSetting,
+    aiProviderCreateFetchOptions,
     aiProviderCreateFetchPayload,
     aiProviderResponseFormat,
     aiProviderPingUrl,
@@ -295,7 +295,7 @@ export async function setupBrainEngine({
     aiProviderBaseUrl,
     aiProviderModel,
     aiProviderHeaders,
-    aiProviderCreateFetchSetting,
+    aiProviderCreateFetchOptions,
     aiProviderCreateFetchPayload,
     aiProviderResponseFormat,
     aiProviderPingUrl,
@@ -556,7 +556,7 @@ export async function setupBrainEngine({
     },
     onAiProviderConnected(
       response?: unknown,
-      _fetchSetting?: unknown,
+      _fetchOptions?: unknown,
       aiProvider?: unknown,
       ...args: unknown[]
     ) {
@@ -633,7 +633,7 @@ export async function setupBrainEngine({
         widget,
         'onAiProviderConnected',
         response,
-        _fetchSetting,
+        _fetchOptions,
         aiProvider,
         ...args
       );
@@ -671,11 +671,11 @@ export async function setupBrainEngine({
         ...args
       );
     },
-    onSummaryUpdated(summary?: unknown, ...args: unknown[]) {
+    onSummaryUpdate(summary?: unknown, ...args: unknown[]) {
       return callOptionEvent(
         options,
         widget,
-        'onSummaryUpdated',
+        'onSummaryUpdate',
         summary,
         ...args
       );
@@ -715,11 +715,11 @@ export async function setupBrainEngine({
         ...args
       );
     },
-    onChatHistoryChanged(chatLog?: unknown, ...args: unknown[]) {
+    onChatHistoryChange(chatLog?: unknown, ...args: unknown[]) {
       return callOptionEvent(
         options,
         widget,
-        'onChatHistoryChanged',
+        'onChatHistoryChange',
         chatLog,
         ...args
       );

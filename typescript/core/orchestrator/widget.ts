@@ -104,10 +104,10 @@ export function createAvatarWidget({
         AI_PROVIDER_STATUS_MAP.CONNECTED
       );
     },
-    async pingAiProvider(fetchSetting?: RequestInit | null): Promise<boolean> {
+    async pingAiProvider(fetchOptions?: RequestInit | null): Promise<boolean> {
       const brain = getEngines().brainEngine;
       if (typeof brain?.pingAiProvider === 'function') {
-        return brain.pingAiProvider(fetchSetting);
+        return brain.pingAiProvider(fetchOptions);
       }
       return false;
     },

@@ -379,7 +379,7 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
     // Establish AI Provider readiness via real ping() flow
     const pingOk = await widget?.brainEngine?.aiProvider?.ping();
     expect(pingOk).toBe(true);
-    expect(widget?.brainEngine?.aiProvider?.ready).toBe(true);
+    expect(widget?.brainEngine?.aiProvider?.isReady).toBe(true);
 
     // Trigger user pipeline end-to-end
     widget?.handleUser('請推論後回答');

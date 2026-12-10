@@ -10,7 +10,7 @@ import type {
   BrainCompressionOptions,
   LLMMessage,
   ChatLogItem,
-  AiProviderFetchSettingFactory,
+  AiProviderFetchOptionsFactory,
   AiProviderFetchPayloadFactory,
   AiProviderToolCallExtractor
 } from '@/core/brain';
@@ -175,9 +175,9 @@ export interface AvatarBotOptions {
    * Automatically applied to both health-check ping and chat completion requests.
    */
   aiProviderHeaders?: Record<string, string>;
-  /** Custom fetch configuration object or factory for AI Provider. */
-  aiProviderCreateFetchSetting?:
-    | AiProviderFetchSettingFactory
+  /** Custom fetch RequestInit options object or factory for AI Provider. */
+  aiProviderCreateFetchOptions?:
+    | AiProviderFetchOptionsFactory
     | ((...args: unknown[]) => RequestInit)
     | RequestInit;
   /** Custom fetch payload object or factory for AI Provider. */
@@ -438,7 +438,7 @@ export interface AvatarBotOptions {
   /** Callback fired when an existing chat message is updated. */
   onUpdateChatMessage?: (item: ChatLogItem, ...args: unknown[]) => void;
   /** Callback fired when conversation history changes. */
-  onChatHistoryChanged?: (history: ChatLogItem[], ...args: unknown[]) => void;
+  onChatHistoryChange?: (history: ChatLogItem[], ...args: unknown[]) => void;
   /** Callback fired when spoken subtitle text changes. */
   onSpokenDisplayTextChange?: (text: string, ...args: unknown[]) => void;
   /** Callback fired when spoken subtitle times out. */
@@ -495,8 +495,11 @@ export interface AvatarBotOptions {
   ) => void;
   /** Callback fired when auto-continuation completes. */
   onAutoContinueEnd?: (info: AutoContinueEndInfo, ...args: unknown[]) => void;
-  /** Callback fired when rolling memory summary updates. */
-  onSummaryUpdated?: (summary: string, ...args: unknown[]) => void;
+  /**
+   * Callback fired when rolling memory summary content is regenerated (receives new summary string).
+   * Distinct from `onSummarizingChange` which notifies boolean progress transitions.
+   */
+  onSummaryUpdate?: (summary: string, ...args: unknown[]) => void;
   /** Callback fired when background memory summarization state changes. */
   onSummarizingChange?: (isSummarizing: boolean) => void;
   /** Callback fired when brain falls back between engines. */
@@ -610,10 +613,10 @@ export interface AiAvatarWidget {
   /**
    * Manually pings the configured AI Provider to verify server health and model connectivity.
    * Updates `aiProviderStatus` in the root store and returns boolean success.
-   * @param fetchSetting - Optional custom fetch options for the ping request.
+   * @param fetchOptions - Optional custom fetch options for the ping request.
    * @returns Promise resolving to true if ping succeeded, false otherwise.
    */
-  pingAiProvider: (fetchSetting?: RequestInit | null) => Promise<boolean>;
+  pingAiProvider: (fetchOptions?: RequestInit | null) => Promise<boolean>;
   /**
    * Custom HTTP headers for the AI Provider.
    * Getter returns a frozen read-only record (`Object.freeze`).

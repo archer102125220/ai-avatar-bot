@@ -27,13 +27,13 @@ interface MockBrainEngine {
   memory?: { clear: ReturnType<typeof vi.fn>; [key: string]: unknown };
   aiProvider?: {
     enabled: boolean;
-    ready?: boolean;
+    isReady?: boolean;
     model?: string;
     ping?: ReturnType<typeof vi.fn>;
     [key: string]: unknown;
   };
   llm?: {
-    supported: boolean;
+    isSupported: boolean;
     state?: string;
     progress?: number;
     load?: ReturnType<typeof vi.fn>;
@@ -99,7 +99,7 @@ describe('UI Events Binding', () => {
         chatLog: [{ role: 'user', text: 'hi' }],
         memory: { clear: vi.fn() },
         aiProvider: { enabled: false },
-        llm: { supported: true, state: STATE_MAP.IDLE, load: vi.fn() }
+        llm: { isSupported: true, state: STATE_MAP.IDLE, load: vi.fn() }
       }
     };
   });
@@ -308,7 +308,7 @@ describe('UI Events Binding', () => {
       // 1. AI Provider enabled and ready
       mockContext.brainEngine.aiProvider = {
         enabled: true,
-        ready: true,
+        isReady: true,
         model: 'llama3:latest',
         ping: vi.fn().mockResolvedValue(true)
       };
@@ -319,7 +319,7 @@ describe('UI Events Binding', () => {
       expect(uiDom.bubbleText).toContain('AI 伺服器大腦運作中');
 
       // 2. AI Provider enabled but not ready
-      mockContext.brainEngine.aiProvider.ready = false;
+      mockContext.brainEngine.aiProvider.isReady = false;
       mockContext.brainEngine.aiProvider.ping = vi
         .fn()
         .mockResolvedValue(false);
@@ -330,18 +330,21 @@ describe('UI Events Binding', () => {
 
       // 3. WebLLM not supported
       mockContext.brainEngine.aiProvider = { enabled: false };
-      mockContext.brainEngine.llm = { supported: false };
+      mockContext.brainEngine.llm = { isSupported: false };
       await uiDom.llmButtonEl.onclick?.(pointerEvent);
       expect(uiDom.bubbleText).toContain('這個裝置不支援 WebGPU');
 
       // 4. WebLLM already ready
-      mockContext.brainEngine.llm = { supported: true, state: STATE_MAP.READY };
+      mockContext.brainEngine.llm = {
+        isSupported: true,
+        state: STATE_MAP.READY
+      };
       await uiDom.llmButtonEl.onclick?.(pointerEvent);
       expect(uiDom.bubbleText).toContain('AI 大腦已啟用');
 
       // 5. WebLLM loading
       mockContext.brainEngine.llm = {
-        supported: true,
+        isSupported: true,
         state: STATE_MAP.LOADING,
         progress: 0.45
       };
@@ -351,7 +354,7 @@ describe('UI Events Binding', () => {
       // 6. WebLLM unloaded -> trigger load
       const loadMock = vi.fn();
       mockContext.brainEngine.llm = {
-        supported: true,
+        isSupported: true,
         state: STATE_MAP.IDLE,
         load: loadMock
       };

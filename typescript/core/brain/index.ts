@@ -65,11 +65,11 @@ export * from './stream-parser';
 /**
  * Creates and initializes the Brain cognitive engine instance (orchestrating AI Provider, WebLLM, RAG knowledge, and memory).
  *
- * @param setting - Brain engine options.
+ * @param options - Brain engine options.
  * @returns Initialized Brain engine instance.
  */
 export async function initBrainEngine(
-  setting: BrainEngineOptions = {}
+  options: BrainEngineOptions = {}
 ): Promise<BrainEngine> {
   const {
     webLlmModel,
@@ -110,7 +110,7 @@ export async function initBrainEngine(
     webLlmFallbackModel,
     enableOomFallback = true,
     llmMaxTokens,
-    llmIsStream,
+    webLlmIsStream,
     onLlmLoading,
     onLlmLoadProgress,
     onLlmLoaded,
@@ -130,12 +130,12 @@ export async function initBrainEngine(
 
     onAddChatMessage,
     onUpdateChatMessage,
-    onChatHistoryChanged,
+    onChatHistoryChange,
     onSpokenAudioPlayNow,
     onSpokenDisplayTextChange,
     onSpokenAudioTextChange,
     onEmotionChange,
-    onSummaryUpdated,
+    onSummaryUpdate,
     onSummarizingChange,
     onStreamStart,
     onStreamChunk,
@@ -145,7 +145,7 @@ export async function initBrainEngine(
     onAutoContinueResume = null,
     onAutoContinueEnd = null,
 
-    aiProviderCreateFetchSetting = null,
+    aiProviderCreateFetchOptions = null,
     aiProviderCreateFetchPayload = null,
     aiProviderResponseFormat = null,
     aiProviderPingUrl,
@@ -174,7 +174,7 @@ export async function initBrainEngine(
     onToolNotFound = null,
     onToolError = null,
     reasoning
-  } = setting;
+  } = options;
 
   const resolvedWebLlmModel =
     typeof webLlmModel === 'string' && webLlmModel !== ''
@@ -321,7 +321,7 @@ export async function initBrainEngine(
     typeof isolateModeHistory === 'boolean'
       ? isolateModeHistory
       : DEFAULT_ISOLATE_MODE_HISTORY;
-  let _avatarMode: AvatarMode = (setting.avatarMode ||
+  let _avatarMode: AvatarMode = (options.avatarMode ||
     DEFAULT_AVATAR_MODE) as AvatarMode;
   let _sharedPreIsolationChatLog: ChatLogItem[] = [];
   const _modeChatLogs: Record<string, ChatLogItem[]> = {};
@@ -348,8 +348,8 @@ export async function initBrainEngine(
           }));
         }
         brainEngine.chatLog = _modeChatLogs[newMode];
-        if (typeof brainEngine.onChatHistoryChanged === 'function') {
-          brainEngine.onChatHistoryChanged(brainEngine.chatLog);
+        if (typeof brainEngine.onChatHistoryChange === 'function') {
+          brainEngine.onChatHistoryChange(brainEngine.chatLog);
         }
       }
     },
@@ -407,9 +407,6 @@ export async function initBrainEngine(
     get companionFallbackIndex(): number {
       return brainStore.getState().companionFallbackIndex;
     },
-    get companionFallbackIdx(): number {
-      return brainStore.getState().companionFallbackIndex;
-    },
     resetCompanionFallback(): void {
       brainStore.setState({ companionFallbackIndex: 0 });
     },
@@ -463,12 +460,12 @@ export async function initBrainEngine(
 
     onAddChatMessage: onAddChatMessage || null,
     onUpdateChatMessage: onUpdateChatMessage || null,
-    onChatHistoryChanged: onChatHistoryChanged || null,
+    onChatHistoryChange: onChatHistoryChange || null,
     onSpokenAudioPlayNow: onSpokenAudioPlayNow || null,
     onSpokenDisplayTextChange: onSpokenDisplayTextChange || null,
     onSpokenAudioTextChange: onSpokenAudioTextChange || null,
     onEmotionChange: onEmotionChange || null,
-    onSummaryUpdated: onSummaryUpdated || null,
+    onSummaryUpdate: onSummaryUpdate || null,
     onSummarizingChange: onSummarizingChange || null,
     onStreamStart: onStreamStart || null,
     onStreamChunk: onStreamChunk || null,
@@ -660,10 +657,10 @@ export async function initBrainEngine(
       }
     },
     pingAiProvider: async (
-      fetchSetting?: RequestInit | null
+      fetchOptions?: RequestInit | null
     ): Promise<boolean> => {
       if (aiProvider !== null && typeof aiProvider.ping === 'function') {
-        return aiProvider.ping(fetchSetting);
+        return aiProvider.ping(fetchOptions);
       }
       return false;
     },
@@ -743,12 +740,11 @@ export async function initBrainEngine(
 
   llm = initWebLLM(
     {
-      webLlmModel: resolvedWebLlmModel,
-      webLlmFallbackModel: resolvedWebLlmFallbackModel,
+      model: resolvedWebLlmModel,
       fallbackModel: resolvedWebLlmFallbackModel,
       enableOomFallback: brainEngine.enableOomFallback,
-      llmMaxTokens: resolvedLLMMaxTokens,
-      llmIsStream,
+      maxTokens: resolvedLLMMaxTokens,
+      isStream: webLlmIsStream,
       onLoading: (...args: unknown[]) => {
         return brainEngine.onLlmLoading?.(...args);
       },
@@ -776,7 +772,7 @@ export async function initBrainEngine(
             : new Error(String(error ?? 'Unknown error'));
         return brainEngine.onLlmLoadError?.(safeError, ...args);
       },
-      onLlmOomFallback: (info: LlmOomFallbackInfo) => {
+      onOomFallback: (info: LlmOomFallbackInfo) => {
         return brainEngine.onLlmOomFallback?.(info);
       },
       onChatting: (response?: unknown, ...args: unknown[]) => {
@@ -810,25 +806,25 @@ export async function initBrainEngine(
   });
   aiProvider = await initAiProvider(
     {
-      enableAiProvider,
-      providerModel: aiProviderModel,
-      providerBaseUrl: aiProviderBaseUrl,
-      providerHeaders: aiProviderHeaders,
+      enabled: enableAiProvider,
+      model: aiProviderModel,
+      baseUrl: aiProviderBaseUrl,
+      headers: aiProviderHeaders,
       reasoning: brainEngine.reasoning,
 
-      providerCreateFetchSetting: aiProviderCreateFetchSetting,
-      providerCreateFetchPayload: aiProviderCreateFetchPayload,
-      providerResponseFormat: aiProviderResponseFormat,
+      createFetchOptions: aiProviderCreateFetchOptions,
+      createFetchPayload: aiProviderCreateFetchPayload,
+      responseFormat: aiProviderResponseFormat,
 
-      providerPingUrl: aiProviderPingUrl,
-      providerAutoPing: aiProviderAutoPing,
-      providerChatUrl: aiProviderChatUrl,
-      providerMaxTokens: aiProviderMaxTokens,
-      providerIsStream: aiProviderIsStream,
-      providerExtractToolCalls: aiProviderExtractToolCalls,
+      pingUrl: aiProviderPingUrl,
+      autoPing: aiProviderAutoPing,
+      chatUrl: aiProviderChatUrl,
+      maxTokens: aiProviderMaxTokens,
+      isStream: aiProviderIsStream,
+      extractToolCalls: aiProviderExtractToolCalls,
 
-      onConnecting: (fetchSetting?: unknown, ...args: unknown[]) => {
-        return brainEngine.onAiProviderConnecting?.(fetchSetting, ...args);
+      onConnecting: (fetchOptions?: unknown, ...args: unknown[]) => {
+        return brainEngine.onAiProviderConnecting?.(fetchOptions, ...args);
       },
       onConnected: (response?: unknown, ...args: unknown[]) => {
         return brainEngine.onAiProviderConnected?.(response, ...args);
@@ -861,7 +857,7 @@ export async function initBrainEngine(
 
   if (
     brainEngine.preloadWebLLM === true &&
-    brainEngine.llm?.supported === true
+    brainEngine.llm?.isSupported === true
   ) {
     brainEngine.llm.load().catch((error: unknown) => {
       console.warn('[initBrainEngine] Preload WebLLM failed:', error);
@@ -955,10 +951,7 @@ export function getCompanionFallbackResponse(
       : typeof (engine as { companionFallbackIndex?: number })
             .companionFallbackIndex === 'number'
         ? (engine as { companionFallbackIndex: number }).companionFallbackIndex
-        : typeof (engine as { companionFallbackIdx?: number })
-              .companionFallbackIdx === 'number'
-          ? (engine as { companionFallbackIdx: number }).companionFallbackIdx
-          : 0;
+        : 0;
 
   if (store !== undefined) {
     store.setState((prev) => ({
@@ -968,7 +961,6 @@ export function getCompanionFallbackResponse(
     try {
       (engine as Record<string, unknown>).companionFallbackIndex =
         currentIdx + 1;
-      (engine as Record<string, unknown>).companionFallbackIdx = currentIdx + 1;
     } catch {
       // Ignored if readonly
     }
@@ -1198,8 +1190,8 @@ export function addChatMessage(
   if (typeof engine.onAddChatMessage === 'function') {
     engine.onAddChatMessage(item);
   }
-  if (typeof engine.onChatHistoryChanged === 'function') {
-    engine.onChatHistoryChanged(engine.chatLog);
+  if (typeof engine.onChatHistoryChange === 'function') {
+    engine.onChatHistoryChange(engine.chatLog);
   }
   return item.id;
 }
@@ -1273,8 +1265,8 @@ export function updateChatMessage(
   if (typeof engine.onUpdateChatMessage === 'function') {
     engine.onUpdateChatMessage(item);
   }
-  if (typeof engine.onChatHistoryChanged === 'function') {
-    engine.onChatHistoryChanged(engine.chatLog);
+  if (typeof engine.onChatHistoryChange === 'function') {
+    engine.onChatHistoryChange(engine.chatLog);
   }
   return item.id;
 }
@@ -1315,7 +1307,7 @@ export async function answerQuestion(
   function triggerBackgroundWebLLMLoad() {
     if (
       engine.autoFallbackWebLLM === true &&
-      engine.llm?.supported === true &&
+      engine.llm?.isSupported === true &&
       engine.llm?.state === STATE_MAP.IDLE
     ) {
       engine.llm.load().catch((loadError: unknown) => {
@@ -1327,7 +1319,10 @@ export async function answerQuestion(
     }
   }
 
-  if (engine.aiProvider?.enabled === true && engine.aiProvider.ready === true) {
+  if (
+    engine.aiProvider?.enabled === true &&
+    engine.aiProvider.isReady === true
+  ) {
     try {
       if (typeof engine.chatWithAiProvider === 'function') {
         return await engine.chatWithAiProvider(question);
@@ -1347,7 +1342,7 @@ export async function answerQuestion(
     }
   } else if (
     engine.aiProvider?.enabled === true &&
-    engine.aiProvider.ready === false
+    engine.aiProvider.isReady === false
   ) {
     triggerBackgroundWebLLMLoad();
   }
@@ -1369,7 +1364,7 @@ export async function answerQuestion(
         error
       );
     }
-  } else if (engine.llm?.supported === true) {
+  } else if (engine.llm?.isSupported === true) {
     console.info(
       `[answerQuestion] WebLLM 當前狀態為 "${engine.llm?.state}"（非 READY），使用知識庫檢索模式處理。`
     );

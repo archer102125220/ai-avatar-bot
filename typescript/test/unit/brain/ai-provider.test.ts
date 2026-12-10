@@ -38,13 +38,13 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider = await initAiProvider({
-        providerBaseUrl: 'http://localhost:11434'
+        baseUrl: 'http://localhost:11434'
       });
 
       expect(provider.enabled).toBe(true);
       expect(provider.baseUrl).toBe('http://localhost:11434');
       await provider.pendingPing;
-      expect(provider.ready).toBe(true);
+      expect(provider.isReady).toBe(true);
       expect(provider.status).toBe(AI_PROVIDER_STATUS_MAP.CONNECTED);
       expect(global.fetch).toHaveBeenCalledWith(
         'http://localhost:11434/api/tags',
@@ -52,14 +52,35 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       );
     });
 
-    it('should remain disabled if no baseUrl and enableAiProvider is false', async () => {
+    it('should remain disabled if no baseUrl and enabled is false', async () => {
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: false
+        enabled: false
       });
 
       expect(provider.enabled).toBe(false);
-      expect(provider.ready).toBe(false);
+      expect(provider.isReady).toBe(false);
       expect(provider.status).toBe(AI_PROVIDER_STATUS_MAP.IDLE);
+    });
+
+    it('should respect unprefixed model, maxTokens, isStream, and headers options when calling initAiProvider standalone (regression)', async () => {
+      const provider: AiProviderController = await initAiProvider({
+        baseUrl: 'https://api.example.com/v1',
+        autoPing: false,
+        model: 'custom-standalone-model',
+        maxTokens: 2048,
+        isStream: true,
+        headers: {
+          Authorization: 'Bearer standalone-token'
+        }
+      });
+
+      expect(provider.enabled).toBe(true);
+      expect(provider.model).toBe('custom-standalone-model');
+      expect(provider.maxTokens).toBe(2048);
+      expect(provider.isStream).toBe(true);
+      expect(provider.headers).toEqual({
+        Authorization: 'Bearer standalone-token'
+      });
     });
 
     it('should respect autoPing strategies: eager, lazy, and manual', async () => {
@@ -71,8 +92,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
 
       // 1. eager: pings in background, returns immediately without waiting
       const eagerProvider = await initAiProvider({
-        providerBaseUrl: 'http://localhost:11434',
-        providerAutoPing: AI_PROVIDER_PING_STRATEGY_MAP.EAGER
+        baseUrl: 'http://localhost:11434',
+        autoPing: AI_PROVIDER_PING_STRATEGY_MAP.EAGER
       });
       expect(eagerProvider.autoPing).toBe('eager');
       expect(eagerProvider.status).toBe(AI_PROVIDER_STATUS_MAP.CONNECTING);
@@ -84,8 +105,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
 
       // 2. lazy: does NOT ping on init
       const lazyProvider = await initAiProvider({
-        providerBaseUrl: 'http://localhost:11434',
-        providerAutoPing: AI_PROVIDER_PING_STRATEGY_MAP.LAZY
+        baseUrl: 'http://localhost:11434',
+        autoPing: AI_PROVIDER_PING_STRATEGY_MAP.LAZY
       });
       expect(lazyProvider.autoPing).toBe('lazy');
       expect(lazyProvider.status).toBe(AI_PROVIDER_STATUS_MAP.IDLE);
@@ -93,8 +114,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
 
       // 3. manual / false: does NOT ping on init
       const manualProvider = await initAiProvider({
-        providerBaseUrl: 'http://localhost:11434',
-        providerAutoPing: false
+        baseUrl: 'http://localhost:11434',
+        autoPing: false
       });
       expect(manualProvider.autoPing).toBe(false);
       expect(manualProvider.status).toBe(AI_PROVIDER_STATUS_MAP.IDLE);
@@ -172,15 +193,15 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         .mockResolvedValue({ ok: true } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.example.com',
+        enabled: true,
+        baseUrl: 'https://api.example.com',
         onConnecting,
         onConnected
       });
 
       const result = await provider.ping();
       expect(result).toBe(true);
-      expect(provider.ready).toBe(true);
+      expect(provider.isReady).toBe(true);
       expect(onConnecting).toHaveBeenCalled();
       expect(onConnected).toHaveBeenCalled();
     });
@@ -190,14 +211,14 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.example.com',
+        enabled: true,
+        baseUrl: 'https://api.example.com',
         onError
       });
 
       const result = await provider.ping();
       expect(result).toBe(false);
-      expect(provider.ready).toBe(false);
+      expect(provider.isReady).toBe(false);
       expect(provider.status).toBe(AI_PROVIDER_STATUS_MAP.ERROR);
       expect(onError).toHaveBeenCalled();
     });
@@ -211,14 +232,14 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.example.com',
+        enabled: true,
+        baseUrl: 'https://api.example.com',
         onError
       });
 
       const result = await provider.ping();
       expect(result).toBe(false);
-      expect(provider.ready).toBe(false);
+      expect(provider.isReady).toBe(false);
       expect(provider.status).toBe(AI_PROVIDER_STATUS_MAP.ERROR);
       expect(onError).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -250,9 +271,9 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1',
-        providerChatUrl: '/chat/completions'
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1',
+        chatUrl: '/chat/completions'
       });
 
       const response = await provider.chat([{ role: 'user', content: '你好' }]);
@@ -290,8 +311,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1'
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1'
       });
 
       const tools: ToolDefinition[] = [
@@ -336,8 +357,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1'
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1'
       });
 
       const response = await provider.chat([
@@ -356,8 +377,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1'
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1'
       });
 
       await expect(
@@ -468,8 +489,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         });
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1'
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1'
       });
 
       const res = await provider.chat([
@@ -501,9 +522,9 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       }));
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1',
-        providerResponseFormat: customFormat
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1',
+        responseFormat: customFormat
       });
 
       const result = await provider.chat([{ role: 'user', content: 'test' }]);
@@ -532,9 +553,9 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       });
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.openai.com/v1',
-        providerExtractToolCalls: customExtractToolCalls
+        enabled: true,
+        baseUrl: 'https://api.openai.com/v1',
+        extractToolCalls: customExtractToolCalls
       });
 
       const result = await provider.chat([
@@ -697,9 +718,9 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider: AiProviderController = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.custom.com',
-        providerCreateFetchPayload: async (msgs: unknown) => {
+        enabled: true,
+        baseUrl: 'https://api.custom.com',
+        createFetchPayload: async (msgs: unknown) => {
           customPayloadPassed = true;
           return JSON.stringify({ custom_msgs: msgs });
         }
@@ -791,7 +812,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
 
       const provider = await initAiProvider({
         baseUrl: 'https://api.example.com',
-        providerIsStream: true,
+        isStream: true,
         onReasoningStart,
         onReasoningChunk,
         onReasoningEnd
@@ -854,7 +875,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       const provider = await initAiProvider(
         {
           baseUrl: 'https://api.example.com',
-          providerIsStream: true,
+          isStream: true,
           onReasoningStart: optionsOnStart,
           onReasoningChunk: optionsOnChunk,
           onReasoningEnd: optionsOnEnd
@@ -893,7 +914,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       const onReasoningEnd = vi.fn();
       const provider = await initAiProvider({
         baseUrl: 'https://api.example.com',
-        providerIsStream: false,
+        isStream: false,
         onReasoningEnd
       });
 
@@ -921,7 +942,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
 
       const provider = await initAiProvider({
         baseUrl: 'https://api.example.com',
-        providerIsStream: false
+        isStream: false
       });
 
       const result = await provider.chat([{ role: 'user', content: 'test' }]);
@@ -1031,10 +1052,10 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       });
     });
 
-    it('should initialize with providerHeaders and freeze getter output', async () => {
+    it('should initialize with headers and freeze getter output', async () => {
       const provider = await initAiProvider({
-        providerBaseUrl: 'https://api.example.com',
-        providerHeaders: {
+        baseUrl: 'https://api.example.com',
+        headers: {
           Authorization: 'Bearer token-1',
           'x-api-key': 'ant-123'
         }
@@ -1055,8 +1076,8 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
 
     it('should support updating headers dynamically via setter and sanitize new values', async () => {
       const provider = await initAiProvider({
-        providerBaseUrl: 'https://api.example.com',
-        providerHeaders: {
+        baseUrl: 'https://api.example.com',
+        headers: {
           'X-Init': 'init'
         }
       });
@@ -1086,9 +1107,9 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       } as unknown as Response);
 
       const provider = await initAiProvider({
-        enableAiProvider: true,
-        providerBaseUrl: 'https://api.example.com',
-        providerHeaders: {
+        enabled: true,
+        baseUrl: 'https://api.example.com',
+        headers: {
           Authorization: 'Bearer ping-token'
         }
       });
@@ -1121,7 +1142,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       );
     });
 
-    it('should inject custom headers into chat() defaultFetchSetting and allow createFetchSetting to override', async () => {
+    it('should inject custom headers into chat() defaultFetchOptions and allow createFetchOptions to override', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({
@@ -1134,14 +1155,14 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         })
       } as unknown as Response);
 
-      let capturedDefaultSetting: RequestInit | null = null;
-      const createFetchSetting = vi.fn(
-        (_messages, _model, defaultFetchSetting, _engine) => {
-          capturedDefaultSetting = defaultFetchSetting;
+      let capturedDefaultOptions: RequestInit | null = null;
+      const createFetchOptions = vi.fn(
+        (_messages, _model, defaultFetchOptions, _engine) => {
+          capturedDefaultOptions = defaultFetchOptions;
           return {
-            ...defaultFetchSetting,
+            ...defaultFetchOptions,
             headers: {
-              ...(defaultFetchSetting.headers as Record<string, string>),
+              ...(defaultFetchOptions.headers as Record<string, string>),
               'X-Overridden': 'hook-value'
             }
           };
@@ -1149,18 +1170,18 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       );
 
       const provider = await initAiProvider({
-        providerBaseUrl: 'https://api.example.com',
-        providerHeaders: {
+        baseUrl: 'https://api.example.com',
+        headers: {
           Authorization: 'Bearer chat-token',
           'HTTP-Referer': 'https://my-app.test'
         },
-        createFetchSetting
+        createFetchOptions
       });
 
       await provider.chat([{ role: 'user', content: 'Hello' }]);
 
-      expect(createFetchSetting).toHaveBeenCalled();
-      expect(capturedDefaultSetting).toEqual(
+      expect(createFetchOptions).toHaveBeenCalled();
+      expect(capturedDefaultOptions).toEqual(
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({

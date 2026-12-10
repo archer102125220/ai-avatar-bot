@@ -44,8 +44,8 @@ interface MockCapturedBrainOptions {
   onAiProviderError?: (err: Error) => void;
   onAddChatMessage: (...args: unknown[]) => void;
   onUpdateChatMessage: (...args: unknown[]) => void;
-  onSummaryUpdated: (summary: string) => void;
-  onChatHistoryChanged: (history: unknown[]) => void;
+  onSummaryUpdate: (summary: string) => void;
+  onChatHistoryChange: (history: unknown[]) => void;
   onSpokenAudioPlayNow: (text: string) => void;
   onSpokenDisplayTextChange: (text: string) => void;
   onSpokenAudioTextChange: (text: string) => void;
@@ -648,9 +648,9 @@ describe('Orchestrator Engine Factory', () => {
       expect(onAiProviderError).toHaveBeenCalledWith(expect.any(Error));
       expect(mockUiDom.llmButtonEl.textContent).toBe('🧠✗');
 
-      // onSummaryUpdated, onChatHistoryChanged, onSpokenAudioPlayNow, onSpokenDisplayTextChange, onSpokenAudioTextChange
-      capturedBrainOptions.onSummaryUpdated('New Summary');
-      capturedBrainOptions.onChatHistoryChanged([
+      // onSummaryUpdate, onChatHistoryChange, onSpokenAudioPlayNow, onSpokenDisplayTextChange, onSpokenAudioTextChange
+      capturedBrainOptions.onSummaryUpdate('New Summary');
+      capturedBrainOptions.onChatHistoryChange([
         { role: 'user', content: 'hi' }
       ]);
       capturedBrainOptions.onSpokenAudioPlayNow('Hello audio');

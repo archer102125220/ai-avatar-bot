@@ -302,7 +302,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         avatarMode: AVATAR_MODE_MAP.companion,
         knowledge: [{ q: '網站介紹', kw: '網站', a: '這是官網' }],
         companionKnowledge: [{ q: '你開心嗎', kw: '開心', a: '我很開心！' }],
-        companionFallbackIdx: 0
+        companionFallbackIndex: 0
       };
 
       // Companion knowledge match
@@ -314,7 +314,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(getRetrievalAnswer(brainEngine, '網站介紹')).toBe('這是官網');
 
       // Fallback in companion mode
-      brainEngine.companionFallbackIdx = 0;
+      brainEngine.companionFallbackIndex = 0;
       const fallback = getRetrievalAnswer(brainEngine, '外太空有外星人嗎');
       expect(typeof fallback).toBe('string');
     });
@@ -355,14 +355,14 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const enEngine = {
         locale: 'en-US',
         memory: { data: { name: 'Alice' } },
-        companionFallbackIdx: 0
+        companionFallbackIndex: 0
       };
       expect(getCompanionFallbackResponse(enEngine, 'hi')).toContain('Alice');
 
       const jaEngine = {
         locale: 'ja-JP',
         memory: { data: { name: 'さくら' } },
-        companionFallbackIdx: 0
+        companionFallbackIndex: 0
       };
       expect(getCompanionFallbackResponse(jaEngine, 'こんにちは')).toContain(
         'さくら'
@@ -371,14 +371,14 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const koEngine = {
         locale: 'ko-KR',
         memory: { data: { name: '지우' } },
-        companionFallbackIdx: 0
+        companionFallbackIndex: 0
       };
       expect(getCompanionFallbackResponse(koEngine, '안녕')).toContain('지우');
 
       const customFallbackEngine = {
         locale: 'zh-TW',
         companionFallbackContext: '自訂陪伴兜底回覆',
-        companionFallbackIdx: 0
+        companionFallbackIndex: 0
       };
       expect(getCompanionFallbackResponse(customFallbackEngine, '哈囉')).toBe(
         '自訂陪伴兜底回覆'
@@ -387,7 +387,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const arrayFallbackEngine = {
         locale: 'zh-TW',
         companionFallback: ['自訂清單回覆一', '自訂清單回覆二'],
-        companionFallbackIdx: 0
+        companionFallbackIndex: 0
       };
       expect(getCompanionFallbackResponse(arrayFallbackEngine, '哈囉')).toBe(
         '自訂清單回覆一'
@@ -402,7 +402,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
     it('should record messages into chatLog and notify listeners with unified ChatLogItem', () => {
       const onAddChatMessage = vi.fn((_item: unknown, _extra?: unknown) => {});
       const onUpdateChatMessage = vi.fn((_item: unknown, _extra?: unknown) => {});
-      const onChatHistoryChanged = vi.fn();
+      const onChatHistoryChange = vi.fn();
 
       interface ChatLogItem {
         id: string;
@@ -414,13 +414,13 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         chatSeq: number;
         onAddChatMessage: ReturnType<typeof vi.fn>;
         onUpdateChatMessage: ReturnType<typeof vi.fn>;
-        onChatHistoryChanged: ReturnType<typeof vi.fn>;
+        onChatHistoryChange: ReturnType<typeof vi.fn>;
       } = {
         chatLog: [],
         chatSeq: 0,
         onAddChatMessage,
         onUpdateChatMessage,
-        onChatHistoryChanged
+        onChatHistoryChange
       };
 
       const messageId = addChatMessage(brainEngine, 'user', '哈囉！');
@@ -434,7 +434,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
           text: '哈囉！'
         })
       );
-      expect(onChatHistoryChanged).toHaveBeenCalledOnce();
+      expect(onChatHistoryChange).toHaveBeenCalledOnce();
 
       updateChatMessage(brainEngine, messageId, '哈囉～更新版！', {
         streaming: false
@@ -599,7 +599,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const chatWithAiProvider = vi.fn().mockResolvedValue(undefined);
 
       const brainEngine = {
-        aiProvider: { enabled: true, ready: true },
+        aiProvider: { enabled: true, isReady: true },
         chatWithAiProvider
       };
 
@@ -612,7 +612,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const emitAnswerMock = vi.fn();
 
       const brainEngine = {
-        aiProvider: { enabled: true, ready: true },
+        aiProvider: { enabled: true, isReady: true },
         chatWithAiProvider: vi
           .fn()
           .mockRejectedValue(new Error('AI Provider offline')),
@@ -639,8 +639,8 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
 
       const brainEngine = {
         autoFallbackWebLLM: true,
-        aiProvider: { enabled: true, ready: false },
-        llm: { supported: true, state: STATE_MAP.IDLE, load: loadMock },
+        aiProvider: { enabled: true, isReady: false },
+        llm: { isSupported: true, state: STATE_MAP.IDLE, load: loadMock },
         knowledge: [{ q: '測試', kw: '測試', a: '測試回答' }],
         emitAnswer: emitAnswerMock,
         STATE_MAP
@@ -737,12 +737,12 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const brainEngine: {
         aiProvider: {
           enabled: boolean;
-          ready: boolean;
+          isReady: boolean;
           chat?: ReturnType<typeof vi.fn>;
         };
         autoFallbackWebLLM: boolean;
         llm: {
-          supported: boolean;
+          isSupported: boolean;
           state: string;
           load: ReturnType<typeof vi.fn>;
         };
@@ -757,9 +757,9 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         onEmotionChange: ReturnType<typeof vi.fn>;
         answerQuestion?: (q: string) => Promise<unknown>;
       } = {
-        aiProvider: { enabled: true, ready: false },
+        aiProvider: { enabled: true, isReady: false },
         autoFallbackWebLLM: true,
-        llm: { supported: true, state: STATE_MAP.IDLE, load: loadMock },
+        llm: { isSupported: true, state: STATE_MAP.IDLE, load: loadMock },
         STATE_MAP,
         onBrainFallback,
         knowledge: [{ q: '知識', a: '答案' }],
@@ -777,7 +777,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       }
 
       // 2. aiProvider throws error -> onBrainFallback throws -> catches safely
-      brainEngine.aiProvider.ready = true;
+      brainEngine.aiProvider.isReady = true;
       brainEngine.aiProvider.chat = vi
         .fn()
         .mockRejectedValue(new Error('AI Provider crash'));

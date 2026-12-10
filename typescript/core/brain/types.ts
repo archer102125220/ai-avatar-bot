@@ -131,7 +131,10 @@ export interface MemoryAdapter {
  * Memory subsystem instance controller.
  */
 export interface MemoryInstance {
-  /** Whether memory is currently enabled. */
+  /**
+   * Whether memory is currently enabled.
+   * Note: Sub-instance feature toggle intentionally uses `enabled` (vs top-level `enableMemory`); see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   enabled: boolean;
   /** Whether mode-scoped memory isolation is enabled. */
   isolateModeHistory?: boolean;
@@ -248,7 +251,8 @@ export interface BrainCompressionOptions {
 }
 
 /**
- * In-memory UI conversation log item.
+ * In-memory UI conversation log item (serializable DTO).
+ * Note: DTO payload flags such as `streaming` intentionally omit the `is*` prefix; see `docs/API_NAMING_CONVENTIONS.md`.
  */
 export interface ChatLogItem {
   id: string;
@@ -318,27 +322,33 @@ export interface ParsedToolCall {
 
 /**
  * Options for in-browser WebLLM engine.
+ * Note: Standalone sub-engine options use unprefixed canonical field names; see `docs/API_NAMING_CONVENTIONS.md`.
  */
 export interface LLMEngineOptions {
   /** In-browser WebGPU LLM model identifier (MLC format). */
-  webLlmModel?: string;
   model?: string;
+  /** Sampling temperature for generation (default 0.6). */
   temperature?: number;
-  /** Fallback model identifier for WebGPU OOM recovery. */
-  webLlmFallbackModel?: string | null | false;
+  /** Fallback model identifier for WebGPU OOM recovery. Set to null or false to disable. */
   fallbackModel?: string | null | false;
+  /** Whether to enable automatic WebGPU OOM fallback (default true). */
   enableOomFallback?: boolean;
-  llmMaxTokens?: number;
+  /** Maximum output tokens per generation. */
   maxTokens?: number;
-  llmIsStream?: boolean;
+  /** Whether in-browser WebLLM uses streaming output (default true). */
   isStream?: boolean;
+  /**
+   * Lifecycle state-machine callbacks (`onLoading` / `onLoadProgress` / `onLoaded` / `onLoadError`)
+   * intentionally mirror `STATE_MAP` loading lifecycle states; see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onLoading?: ((...args: unknown[]) => unknown) | null;
   onLoadProgress?: ((...args: unknown[]) => unknown) | null;
   onLoaded?: ((...args: unknown[]) => unknown) | null;
   onLoadError?: ((...args: unknown[]) => unknown) | null;
   onChatting?: ((...args: unknown[]) => unknown) | null;
   onStreamChatting?: ((...args: unknown[]) => unknown) | null;
-  onLlmOomFallback?:
+  /** Callback fired when WebGPU OOM triggers fallback to `fallbackModel`. */
+  onOomFallback?:
     ((info: LlmOomFallbackInfo, ...args: unknown[]) => void) | null;
   /** @experimental AI reasoning output is currently an experimental feature. */
   onReasoningStart?:
@@ -357,7 +367,8 @@ export interface LLMEngineOptions {
  * In-browser WebLLM engine instance interface.
  */
 export interface LLMEngine {
-  readonly supported: boolean;
+  /** Whether the current browser environment supports WebGPU. */
+  readonly isSupported: boolean;
   state: string | number;
   progress: number;
   model: string;
@@ -373,7 +384,7 @@ export interface LLMEngine {
   readonly onLoadError: (...args: unknown[]) => unknown;
   readonly onChatting: (...args: unknown[]) => unknown;
   readonly onStreamChatting: (...args: unknown[]) => unknown;
-  readonly onLlmOomFallback?: (info: LlmOomFallbackInfo) => void;
+  readonly onOomFallback?: (info: LlmOomFallbackInfo) => void;
   /** @experimental AI reasoning output is currently an experimental feature. */
   readonly onReasoningStart?: (info: ReasoningStartInfo) => void;
   /** @experimental AI reasoning output is currently an experimental feature. */
@@ -404,12 +415,12 @@ export interface LLMEngine {
 }
 
 /**
- * Factory callback for creating custom fetch RequestInit settings for AI Provider.
+ * Factory callback for creating custom fetch RequestInit options for AI Provider.
  */
-export type AiProviderFetchSettingFactory = (
+export type AiProviderFetchOptionsFactory = (
   messages: LLMMessage[] | Array<Record<string, unknown>>,
   model: string,
-  defaultFetchSetting: RequestInit,
+  defaultFetchOptions: RequestInit,
   engine: AiProviderEngine
 ) => Promise<RequestInit> | RequestInit;
 
@@ -421,7 +432,7 @@ export type AiProviderFetchPayloadFactory = (
   tools: ToolDefinition[] | undefined,
   model: string,
   defaultPayload: Record<string, unknown>,
-  fetchSetting: RequestInit,
+  fetchOptions: RequestInit,
   engine: AiProviderEngine
 ) => Promise<BodyInit | null | undefined> | BodyInit | null | undefined;
 
@@ -435,50 +446,33 @@ export type AiProviderToolCallExtractor = (
 
 /**
  * Options for server-side AI Provider engine.
+ * Note: Standalone sub-engine options use unprefixed canonical field names; see `docs/API_NAMING_CONVENTIONS.md`.
  */
 export interface AiProviderOptions {
-  enableAiProvider?: boolean;
-  /** @deprecated 請改用 enableAiProvider 或 enabled */
-  providerEnabled?: boolean;
+  /** Whether this AI Provider instance is enabled. Defaults to true when `baseUrl` is non-empty. */
   enabled?: boolean;
-  providerBaseUrl?: string;
+  /** Base URL of the OpenAI-compatible / Ollama AI Provider endpoint. */
   baseUrl?: string;
-  providerPingUrl?: string;
+  /** Custom health-check ping URL path or full URL. */
   pingUrl?: string;
-  providerAutoPing?: AiProviderPingStrategy;
+  /** Health-check ping strategy ('eager' | 'lazy' | 'manual' | false). */
   autoPing?: AiProviderPingStrategy;
-  providerChatUrl?: string;
+  /** Custom chat completion endpoint path or full URL (default '/chat/completions'). */
   chatUrl?: string;
-  providerModel?: string;
+  /** Target model identifier on the AI Provider server. */
   model?: string;
   /**
    * Optional custom HTTP headers sent with AI Provider requests (e.g. Authorization, x-api-key).
    * Automatically applied to both health-check ping and chat completion requests.
    */
-  providerHeaders?: Record<string, string>;
-  providerCreateFetchSetting?:
-    | AiProviderFetchSettingFactory
+  headers?: Record<string, string>;
+  /** Custom fetch RequestInit options object or factory callback. */
+  createFetchOptions?:
+    | AiProviderFetchOptionsFactory
     | ((...args: unknown[]) => RequestInit)
     | RequestInit
     | null;
-  createFetchSetting?:
-    | AiProviderFetchSettingFactory
-    | ((...args: unknown[]) => RequestInit)
-    | RequestInit
-    | null;
-  providerCreateFetchPayload?:
-    | AiProviderFetchPayloadFactory
-    | ((
-        ...args: unknown[]
-      ) =>
-        | Promise<BodyInit | Record<string, unknown> | null | undefined>
-        | BodyInit
-        | Record<string, unknown>
-        | null
-        | undefined)
-    | BodyInit
-    | Record<string, unknown>
-    | null;
+  /** Custom fetch body payload object or factory callback. */
   createFetchPayload?:
     | AiProviderFetchPayloadFactory
     | ((
@@ -492,18 +486,20 @@ export interface AiProviderOptions {
     | BodyInit
     | Record<string, unknown>
     | null;
-  providerResponseFormat?:
-    ((...args: unknown[]) => unknown) | string | Record<string, unknown> | null;
+  /** Custom response format ('sse', 'json', parser callback, or config object). */
   responseFormat?:
     ((...args: unknown[]) => unknown) | string | Record<string, unknown> | null;
-  providerExtractToolCalls?:
-    AiProviderToolCallExtractor | ((...args: unknown[]) => unknown) | null;
+  /** Custom extractor callback for parsing tool calls from streaming chunks. */
   extractToolCalls?:
     AiProviderToolCallExtractor | ((...args: unknown[]) => unknown) | null;
-  providerMaxTokens?: number;
+  /** Maximum output tokens per completion request. */
   maxTokens?: number;
-  providerIsStream?: boolean;
+  /** Whether AI Provider uses streaming SSE response (default false). */
   isStream?: boolean;
+  /**
+   * Connection state-machine callbacks (`onConnecting` / `onConnected` / `onError`)
+   * intentionally mirror `AI_PROVIDER_STATUS_MAP`; see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onConnecting?: ((...args: unknown[]) => void) | null;
   onConnected?: ((...args: unknown[]) => void) | null;
   onError?: ((error?: unknown, ...args: unknown[]) => void) | null;
@@ -544,8 +540,8 @@ export interface AiProviderEngine {
   chatUrl: string;
   /** @experimental AI reasoning output is currently an experimental feature. */
   readonly reasoning?: ReasoningOptions;
-  readonly createFetchSetting:
-    AiProviderFetchSettingFactory | RequestInit | null | unknown;
+  readonly createFetchOptions:
+    AiProviderFetchOptionsFactory | RequestInit | null | unknown;
   readonly createFetchPayload:
     | AiProviderFetchPayloadFactory
     | BodyInit
@@ -569,8 +565,13 @@ export interface AiProviderEngine {
   readonly onReasoningChunk?: (info: ReasoningChunkInfo) => void;
   readonly onReasoningEnd?: (info: ReasoningEndInfo) => void;
   model: string;
+  /**
+   * Whether this AI Provider instance is enabled.
+   * Note: Sub-instance feature toggle intentionally uses `enabled` (vs top-level `enableAiProvider`); see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   enabled: boolean;
-  ready: boolean;
+  /** Whether the AI Provider server has passed health-check ping and is ready for chat requests. */
+  isReady: boolean;
   status?: AiProviderStatus;
   autoPing?: AiProviderPingStrategy;
   pendingPing?: Promise<boolean> | null;
@@ -580,10 +581,10 @@ export interface AiProviderEngine {
    * Setter accepts a new headers record to update internal configuration.
    */
   headers: Readonly<Record<string, string>>;
-  ping(fetchSetting?: unknown): Promise<boolean>;
+  ping(fetchOptions?: unknown): Promise<boolean>;
   chat(
     messages: LLMMessage[] | Array<Record<string, unknown>>,
-    onDeltaOrFetchSetting?:
+    onDeltaOrFetchOptions?:
       | ((
           chunkDelta: string,
           accumulatedText: string,
@@ -776,7 +777,15 @@ export interface BrainEngineOptions {
   companionWelcomeText?: string | ((context: unknown) => string) | null;
   assistantWelcomeText?: string | ((context: unknown) => string) | null;
   llmMaxTokens?: number;
-  llmIsStream?: boolean;
+  /**
+   * Whether the in-browser WebLLM engine uses streaming output (default `true`).
+   * Distinct from `aiProviderIsStream` (which controls remote AI Provider SSE streaming and defaults to `false`).
+   */
+  webLlmIsStream?: boolean;
+  /**
+   * WebLLM lifecycle callbacks intentionally align with `STATE_MAP` (`loading` / `ready` / `error`);
+   * see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onLlmLoading?: (...args: unknown[]) => void;
   onLlmLoadProgress?: (
     progress: LlmLoadProgressInfo,
@@ -790,14 +799,18 @@ export interface BrainEngineOptions {
   onReasoningStart?: (info: ReasoningStartInfo, ...args: unknown[]) => void;
   onReasoningChunk?: (info: ReasoningChunkInfo, ...args: unknown[]) => void;
   onReasoningEnd?: (info: ReasoningEndInfo, ...args: unknown[]) => void;
-  onAiProviderConnecting?: (fetchSetting?: unknown, ...args: unknown[]) => void;
+  /**
+   * AI Provider connection callbacks intentionally align with `AI_PROVIDER_STATUS_MAP` (`connecting` / `connected` / `error`);
+   * see `docs/API_NAMING_CONVENTIONS.md`.
+   */
+  onAiProviderConnecting?: (fetchOptions?: unknown, ...args: unknown[]) => void;
   onAiProviderConnected?: (response?: unknown, ...args: unknown[]) => void;
   onAiProviderError?: (error: Error, ...args: unknown[]) => void;
   onAiProviderChatting?: (response?: unknown, ...args: unknown[]) => void;
   onAiProviderStreamChatting?: (chunk?: unknown, ...args: unknown[]) => void;
   onAddChatMessage?: (item: ChatLogItem, ...args: unknown[]) => unknown;
   onUpdateChatMessage?: (item: ChatLogItem, ...args: unknown[]) => unknown;
-  onChatHistoryChanged?: (
+  onChatHistoryChange?: (
     history: ChatLogItem[],
     ...args: unknown[]
   ) => unknown;
@@ -814,8 +827,12 @@ export interface BrainEngineOptions {
   onSpokenDisplayTextChange?: (text: string, ...args: unknown[]) => unknown;
   onSpokenAudioTextChange?: (text: string, ...args: unknown[]) => unknown;
   onEmotionChange?: (emotion: string, ...args: unknown[]) => unknown;
-  onSummaryUpdated?: (summary: string, ...args: unknown[]) => unknown;
-  /** Callback fired when background memory summarization state changes. */
+  /**
+   * Callback fired when rolling memory summary content is regenerated (receives new summary string).
+   * Distinct from `onSummarizingChange` which notifies boolean progress transitions.
+   */
+  onSummaryUpdate?: (summary: string, ...args: unknown[]) => unknown;
+  /** Callback fired when background memory summarization boolean state changes. */
   onSummarizingChange?: (isSummarizing: boolean) => void;
   onStreamStart?: (...args: unknown[]) => unknown;
   onStreamChunk?: (chunk: string, ...args: unknown[]) => unknown;
@@ -836,8 +853,8 @@ export interface BrainEngineOptions {
     info: AutoContinueEndInfo,
     ...args: unknown[]
   ) => unknown;
-  aiProviderCreateFetchSetting?:
-    | AiProviderFetchSettingFactory
+  aiProviderCreateFetchOptions?:
+    | AiProviderFetchOptionsFactory
     | ((...args: unknown[]) => RequestInit)
     | RequestInit
     | null;
@@ -957,8 +974,6 @@ export interface BrainEngine {
   companionFallback?: unknown;
   /** Pointer index of current fallback phrase in companion persona mode. */
   readonly companionFallbackIndex: number;
-  /** @deprecated 請改用 companionFallbackIndex */
-  readonly companionFallbackIdx: number;
   /** Resets companion fallback phrase counter to 0. */
   resetCompanionFallback(): void;
   companionFallbackContext?: string | ((context: unknown) => string);
@@ -997,7 +1012,7 @@ export interface BrainEngine {
   onReasoningEnd?:
     ((info: ReasoningEndInfo, ...args: unknown[]) => void) | null;
   onAiProviderConnecting:
-    ((fetchSetting?: unknown, ...args: unknown[]) => void) | null;
+    ((fetchOptions?: unknown, ...args: unknown[]) => void) | null;
   onAiProviderConnected:
     ((response?: unknown, ...args: unknown[]) => void) | null;
   onAiProviderError: ((error: Error, ...args: unknown[]) => void) | null;
@@ -1008,7 +1023,7 @@ export interface BrainEngine {
   onAddChatMessage: ((item: ChatLogItem, ...args: unknown[]) => unknown) | null;
   onUpdateChatMessage:
     ((item: ChatLogItem, ...args: unknown[]) => unknown) | null;
-  onChatHistoryChanged:
+  onChatHistoryChange:
     ((history: ChatLogItem[], ...args: unknown[]) => unknown) | null;
   onSpokenAudioPlayNow: ((text: string, ...args: unknown[]) => unknown) | null;
   onSpokenDisplayTextChange:
@@ -1016,7 +1031,7 @@ export interface BrainEngine {
   onSpokenAudioTextChange:
     ((text: string, ...args: unknown[]) => unknown) | null;
   onEmotionChange: ((emotion: string, ...args: unknown[]) => unknown) | null;
-  onSummaryUpdated: ((summary: string, ...args: unknown[]) => unknown) | null;
+  onSummaryUpdate: ((summary: string, ...args: unknown[]) => unknown) | null;
   /** Callback fired when background memory summarization state changes. */
   readonly onSummarizingChange?: ((isSummarizing: boolean) => void) | null;
   onStreamStart: ((...args: unknown[]) => unknown) | null;
@@ -1103,5 +1118,5 @@ export interface BrainEngine {
    * Returns a frozen read-only record (`Object.freeze`).
    */
   aiProviderHeaders: Readonly<Record<string, string>>;
-  pingAiProvider?: (fetchSetting?: RequestInit | null) => Promise<boolean>;
+  pingAiProvider?: (fetchOptions?: RequestInit | null) => Promise<boolean>;
 }
