@@ -81,9 +81,10 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       text: '正在聆聽…',
       state: 'listening',
       level: 75,
-      i18n: i18nEngine,
+      i18nEngine,
     });
 
+    expect(uiDom.getState().voiceLive.isActive).toBe(true);
     expect(uiDom.voiceLiveEl.getAttribute('css-is-active')).toBe('true');
     expect(uiDom.voiceLiveEl.style.display).toBe('');
     expect(uiDom.voiceLiveEl.getAttribute('css-state')).toBe('listening');
@@ -114,8 +115,9 @@ describe('UI DOM & Scaffolding (initUi)', () => {
     uiDom.updateVoiceStatus({
       isContinuousSession: false,
       level: 0,
-      i18n: i18nEngine,
+      i18nEngine,
     });
+    expect(uiDom.getState().voiceLive.isActive).toBe(false);
     expect(uiDom.voiceLiveEl.getAttribute('css-is-active')).toBeNull();
     expect(uiDom.voiceLiveEl.getAttribute('css-state')).toBeNull();
     expect(uiDom.voiceLiveEl.style.display).toBe('none');
@@ -129,7 +131,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       isListening: true,
       isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.companion,
-      i18n: i18nEngine,
+      i18nEngine,
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBe('listening');
     expect(uiDom.micButtonEl.getAttribute('aria-pressed')).toBe('true');
@@ -152,7 +154,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       isListening: false,
       isContinuousSession: false,
       avatarMode: AVATAR_MODE_MAP.assistant,
-      i18n: i18nEngine,
+      i18nEngine,
     });
     expect(uiDom.micButtonEl.getAttribute('css-state')).toBeNull();
     expect(uiDom.micButtonEl.getAttribute('aria-pressed')).toBe('false');
@@ -178,7 +180,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       isListening: true,
       isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.assistant,
-      i18n: null,
+      i18nEngine: null,
     });
     expect(uiDom.micButtonEl.textContent).toBe('● 聆聽中');
 
@@ -187,7 +189,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       isListening: true,
       isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.companion,
-      i18n: null,
+      i18nEngine: null,
     });
     expect(uiDom.micButtonEl.textContent).toBe('● 對話中');
 
@@ -196,7 +198,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       isListening: false,
       isContinuousSession: true,
       avatarMode: AVATAR_MODE_MAP.assistant,
-      i18n: null,
+      i18nEngine: null,
     });
     expect(uiDom.micButtonEl.textContent).toBe('◌ 對話中');
 
@@ -205,7 +207,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       isListening: false,
       isContinuousSession: false,
       avatarMode: AVATAR_MODE_MAP.assistant,
-      i18n: null,
+      i18nEngine: null,
     });
     expect(uiDom.micButtonEl.textContent).toBe('🎙️ 即時');
 
@@ -215,7 +217,7 @@ describe('UI DOM & Scaffolding (initUi)', () => {
       text: '',
       state: 'processing',
       level: 150,
-      i18n: null,
+      i18nEngine: null,
     });
     expect(uiDom.voiceStatusEl.textContent).toBe('即時語音待命');
     expect(uiDom.voiceLevelEl.style.width).toBe('100%');

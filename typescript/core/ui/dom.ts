@@ -352,8 +352,11 @@ export function initUi(
       });
     },
     updateVoiceStatus(options?: VoiceStatusOptions) {
-      if (typeof options?.i18n === 'object' && options.i18n !== null) {
-        currentI18nEngine = options.i18n;
+      if (
+        typeof options?.i18nEngine === 'object' &&
+        options.i18nEngine !== null
+      ) {
+        currentI18nEngine = options.i18nEngine;
       }
       const prevState = store.getState();
       const nextIsContinuousSession =
@@ -409,7 +412,7 @@ export function initUi(
           isContinuousSession: nextIsContinuousSession
         },
         voiceLive: {
-          active: nextIsContinuousSession,
+          isActive: nextIsContinuousSession,
           text: nextVoiceText,
           state: nextIsContinuousSession === true ? nextVoiceState : '',
           level: nextVoiceLevel
@@ -431,8 +434,11 @@ export function initUi(
           ? options.avatarMode
           : prevState.avatarMode;
 
-      if (typeof options?.i18n === 'object' && options.i18n !== null) {
-        currentI18nEngine = options.i18n;
+      if (
+        typeof options?.i18nEngine === 'object' &&
+        options.i18nEngine !== null
+      ) {
+        currentI18nEngine = options.i18nEngine;
       }
 
       store.setState({

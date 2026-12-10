@@ -21,7 +21,11 @@ import {
   ENGINE_MODE_MAP,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
-import type { AvatarMode, LlmOomFallbackInfo } from '@/core/types';
+import type {
+  AvatarMode,
+  EngineMode,
+  LlmOomFallbackInfo
+} from '@/core/types';
 import {
   initUi,
   renderHistory,
@@ -37,7 +41,12 @@ import type {
   UpdateChatMessageOptions
 } from '@/core/brain';
 import type { SpeechEngine, SpeechEngineOptions } from '@/core/speech';
-import type { SkinEngine, SkinEngineOptions } from '@/core/skin';
+import type {
+  SkinEngine,
+  SkinEngineOptions,
+  Renderer2D,
+  Renderer3D
+} from '@/core/skin';
 import type {
   ToolsEngine,
   ToolDefinition,
@@ -182,6 +191,7 @@ export async function setupBrainEngine({
     webLlmFallbackModel,
     enableOomFallback,
     llmMaxTokens,
+    webLlmIsStream,
     maxHistoryTurns,
     memoryKey,
     memoryAdapter,
@@ -205,6 +215,7 @@ export async function setupBrainEngine({
     aiProviderResponseFormat,
     aiProviderPingUrl,
     aiProviderAutoPing,
+    aiProviderChatUrl,
     aiProviderMaxTokens,
     aiProviderIsStream,
     customEngines = {},
@@ -248,6 +259,7 @@ export async function setupBrainEngine({
       );
     },
     llmMaxTokens: resolvedLlmMaxTokens,
+    webLlmIsStream,
     preloadWebLLM: rootStore.getState().preloadWebLLM,
     autoFallbackWebLLM: rootStore.getState().autoFallbackWebLLM,
     enableAutoContinue: rootStore.getState().enableAutoContinue,
@@ -300,6 +312,7 @@ export async function setupBrainEngine({
     aiProviderResponseFormat,
     aiProviderPingUrl,
     aiProviderAutoPing,
+    aiProviderChatUrl,
     aiProviderMaxTokens:
       typeof aiProviderMaxTokens === 'number' &&
       Number.isFinite(aiProviderMaxTokens) === true &&
@@ -854,7 +867,7 @@ export interface SetupSpeechParams {
   handleUser: (text?: string) => void;
   onTapAvatar: () => void;
   streamPipeline: StreamPipeline;
-  safeNeuralVoice: string;
+  neuralVoice: string;
 }
 
 /**
@@ -870,7 +883,7 @@ export async function setupSpeechEngine({
   handleUser,
   onTapAvatar,
   streamPipeline,
-  safeNeuralVoice
+  neuralVoice
 }: SetupSpeechParams): Promise<SpeechEngine> {
   const {
     customEngines = {},
@@ -887,7 +900,7 @@ export async function setupSpeechEngine({
       typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
         ? ttsEndpoint
         : DEFAULT_TTS_ENDPOINT,
-    neuralVoice: safeNeuralVoice,
+    neuralVoice,
     locale: rootStore.getState().locale,
     getGender: () => {
       return rootStore.getState().speechGender || rootStore.getState().gender;
@@ -921,7 +934,7 @@ export async function setupSpeechEngine({
           isListening,
           isContinuousSession,
           avatarMode: currentAvatarMode as AvatarMode,
-          i18n: i18nEngine
+          i18nEngine
         });
       }
       callOptionEvent(
@@ -945,7 +958,7 @@ export async function setupSpeechEngine({
           text,
           state,
           level,
-          i18n: i18nEngine
+          i18nEngine
         });
       }
       callOptionEvent(
@@ -1501,7 +1514,7 @@ export async function setupSkinEngine({
         ...args
       );
     },
-    onVrmFileChangeSuccess() {
+    onVrmFileChangeSuccess(vrmUrl?: string, ...args: unknown[]) {
       const { skinEngine: currentSkin, speechEngine } = getEngines();
       const rootState = rootStore?.getState?.() || {};
       const enableSkinModeToggle =
@@ -1518,7 +1531,58 @@ export async function setupSkinEngine({
       if (speechEngine !== null && typeof speechEngine === 'object') {
         speechEngine.spokenDisplayText = '換上你的角色了！🎭';
       }
-      callOptionEvent(options, widget, 'onVrmFileChangeSuccess');
+      callOptionEvent(
+        options,
+        widget,
+        'onVrmFileChangeSuccess',
+        vrmUrl,
+        ...args
+      );
+    },
+    // TODO: 未來擴充「正在動作中」事件（如 `onGestureProgress`）並同步於此透傳
+    onGestureStart(
+      gestureName?: string,
+      skinEngineInstance?: SkinEngine,
+      ...args: unknown[]
+    ) {
+      callOptionEvent(
+        options,
+        widget,
+        'onGestureStart',
+        gestureName,
+        skinEngineInstance,
+        ...args
+      );
+    },
+    onGestureEnd(
+      gestureName?: string,
+      skinEngineInstance?: SkinEngine,
+      ...args: unknown[]
+    ) {
+      callOptionEvent(
+        options,
+        widget,
+        'onGestureEnd',
+        gestureName,
+        skinEngineInstance,
+        ...args
+      );
+    },
+    onGestureError(
+      error?: Error,
+      gestureName?: string,
+      skinEngineInstance?: SkinEngine,
+      ...args: unknown[]
+    ) {
+      callOptionEvent(
+        options,
+        widget,
+        'onGestureError',
+        error,
+        gestureName,
+        skinEngineInstance,
+        ...args
+      );
     },
     onModelChangeStart(newEngineMode: string) {
       const uiDom = getUiDom();
@@ -1531,7 +1595,11 @@ export async function setupSkinEngine({
       }
       callOptionEvent(options, widget, 'onModelChangeStart', newEngineMode);
     },
-    onModelChangeEnd() {
+    onModelChangeEnd(
+      renderer?: Renderer2D | Renderer3D | null,
+      newMode?: EngineMode,
+      ...args: unknown[]
+    ) {
       const uiDom = getUiDom();
       const { skinEngine: currentSkin, speechEngine } = getEngines();
       if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
@@ -1563,7 +1631,17 @@ export async function setupSkinEngine({
           }
         });
       }
-      callOptionEvent(options, widget, 'onModelChangeEnd');
+      callOptionEvent(
+        options,
+        widget,
+        'onModelChangeEnd',
+        renderer,
+        newMode,
+        ...args
+      );
+    },
+    onModelChangeError(error?: Error, ...args: unknown[]) {
+      callOptionEvent(options, widget, 'onModelChangeError', error, ...args);
     }
   };
 

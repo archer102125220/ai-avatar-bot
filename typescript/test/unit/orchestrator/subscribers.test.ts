@@ -517,7 +517,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
         isListening: false,
         isContinuousSession: false,
         avatarMode: 'companion',
-        i18n: customI18nEngine
+        i18nEngine: customI18nEngine
       });
 
       // Trigger with both empty -> fallback to newLocale

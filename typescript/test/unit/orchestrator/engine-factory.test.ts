@@ -95,9 +95,17 @@ interface MockCapturedSkinOptions {
   on3DError: (err: Error) => void;
   on2DError: (err: Error) => void;
   onVrmFileChangeFail: (err: Error) => void;
-  onVrmFileChangeSuccess: () => void;
+  onVrmFileChangeSuccess: (vrmUrl?: string) => void;
+  onGestureStart: (gestureName?: string, skinEngine?: unknown) => void;
+  onGestureEnd: (gestureName?: string, skinEngine?: unknown) => void;
+  onGestureError: (
+    err?: Error,
+    gestureName?: string,
+    skinEngine?: unknown
+  ) => void;
   onModelChangeStart: (...args: unknown[]) => void;
   onModelChangeEnd: (...args: unknown[]) => void;
+  onModelChangeError: (err?: Error) => void;
   computeMouth: () => number;
   onMounted: () => Promise<void> | void;
   skin2d?: {
@@ -956,7 +964,7 @@ describe('Orchestrator Engine Factory', () => {
         handleUser,
         onTapAvatar,
         streamPipeline: mockStreamPipeline,
-        safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
 
       expect(speechEngine).toBeDefined();
@@ -997,7 +1005,7 @@ describe('Orchestrator Engine Factory', () => {
         handleUser,
         onTapAvatar,
         streamPipeline: mockStreamPipeline,
-        safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
       expect(engineFromInstance).toBe(validCustomSpeechEngine);
 
@@ -1015,7 +1023,7 @@ describe('Orchestrator Engine Factory', () => {
         handleUser,
         onTapAvatar,
         streamPipeline: mockStreamPipeline,
-        safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
       expect(engineFromFactory).toBe(validCustomSpeechEngine);
       expect(customSpeechFactory).toHaveBeenCalledWith(
@@ -1040,7 +1048,7 @@ describe('Orchestrator Engine Factory', () => {
         handleUser,
         onTapAvatar,
         streamPipeline: mockStreamPipeline,
-        safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
       expect(engineFallbackInvalid).toBeDefined();
       expect(engineFallbackInvalid).not.toBe(validCustomSpeechEngine);
@@ -1065,7 +1073,7 @@ describe('Orchestrator Engine Factory', () => {
         handleUser,
         onTapAvatar,
         streamPipeline: mockStreamPipeline,
-        safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
       expect(engineFallbackThrow).toBeDefined();
       expect(consoleErrorSpy).toHaveBeenCalledWith(
@@ -1126,7 +1134,7 @@ describe('Orchestrator Engine Factory', () => {
         handleUser,
         onTapAvatar,
         streamPipeline: mockStreamPipeline,
-        safeNeuralVoice: 'zh-TW-HsiaoChenNeural'
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
 
       expect(typeof capturedSpeechOptions.getGender()).toBe('string');
@@ -1938,13 +1946,23 @@ describe('Orchestrator Engine Factory', () => {
       const onTwoDimensionalError = vi.fn();
       const VRMFileChangeFail = vi.fn();
       const VRMFileChangeSuccess = vi.fn();
+      const onGestureStart = vi.fn();
+      const onGestureEnd = vi.fn();
+      const onGestureError = vi.fn();
+      const onModelChangeEnd = vi.fn();
+      const onModelChangeError = vi.fn();
 
       const stageEl = document.createElement('div');
       await setupSkinEngine({
         options: {
           on2DError: onTwoDimensionalError,
           onVrmFileChangeFail: VRMFileChangeFail,
-          onVrmFileChangeSuccess: VRMFileChangeSuccess
+          onVrmFileChangeSuccess: VRMFileChangeSuccess,
+          onGestureStart,
+          onGestureEnd,
+          onGestureError,
+          onModelChangeEnd,
+          onModelChangeError
         },
         widget: mockWidget,
         rootStore,
@@ -1970,14 +1988,40 @@ describe('Orchestrator Engine Factory', () => {
       );
       expect(VRMFileChangeFail).toHaveBeenCalled();
 
-      // 3. onVrmFileChangeSuccess
-      capturedSkinOptions!.onVrmFileChangeSuccess?.();
+      // 3. onVrmFileChangeSuccess forwards vrmUrl (regression)
+      capturedSkinOptions!.onVrmFileChangeSuccess?.('blob:https://example.com/avatar.vrm');
       expect(mockEngines.speechEngine?.spokenDisplayText).toBe(
         '換上你的角色了！🎭'
       );
-      expect(VRMFileChangeSuccess).toHaveBeenCalled();
+      expect(VRMFileChangeSuccess).toHaveBeenCalledWith(
+        'blob:https://example.com/avatar.vrm'
+      );
 
-      // 4. onModelChangeEnd with 3D skin and pointerdown gesture
+      // 3b. Gesture lifecycle and model change error forwarding (regression)
+      const gestureErr = new Error('Gesture not found');
+      capturedSkinOptions!.onGestureStart?.('wave', mockEngines.skinEngine);
+      capturedSkinOptions!.onGestureEnd?.('wave', mockEngines.skinEngine);
+      capturedSkinOptions!.onGestureError?.(
+        gestureErr,
+        'wave',
+        mockEngines.skinEngine
+      );
+      expect(onGestureStart).toHaveBeenCalledWith(
+        'wave',
+        mockEngines.skinEngine
+      );
+      expect(onGestureEnd).toHaveBeenCalledWith('wave', mockEngines.skinEngine);
+      expect(onGestureError).toHaveBeenCalledWith(
+        gestureErr,
+        'wave',
+        mockEngines.skinEngine
+      );
+
+      const modeSwitchErr = new Error('3D WebGL init failed');
+      capturedSkinOptions!.onModelChangeError?.(modeSwitchErr);
+      expect(onModelChangeError).toHaveBeenCalledWith(modeSwitchErr);
+
+      // 4. onModelChangeEnd with 3D skin forwards renderer and newMode (regression)
       let pointerDown3DHandler: (() => void) | undefined;
       let hitHandler: (() => void) | undefined;
       const mockCanvas3D = {
@@ -2003,7 +2047,14 @@ describe('Orchestrator Engine Factory', () => {
       };
 
       mockEngines.skinEngine = currentSkin3D as unknown as MockSkinEngine;
-      capturedSkinOptions!.onModelChangeEnd?.();
+      capturedSkinOptions!.onModelChangeEnd?.(
+        currentSkin3D.renderer,
+        ENGINE_MODE_MAP.threeDimensional
+      );
+      expect(onModelChangeEnd).toHaveBeenCalledWith(
+        currentSkin3D.renderer,
+        ENGINE_MODE_MAP.threeDimensional
+      );
       hitHandler?.();
       expect(mockEngines.speechEngine?.triggerTap).toHaveBeenCalled();
 
@@ -2028,11 +2079,59 @@ describe('Orchestrator Engine Factory', () => {
       };
 
       mockEngines.skinEngine = currentSkin2D as unknown as MockSkinEngine;
-      capturedSkinOptions!.onModelChangeEnd?.();
+      capturedSkinOptions!.onModelChangeEnd?.(
+        currentSkin2D.renderer,
+        ENGINE_MODE_MAP.twoDimensional
+      );
+      expect(onModelChangeEnd).toHaveBeenCalledWith(
+        currentSkin2D.renderer,
+        ENGINE_MODE_MAP.twoDimensional
+      );
       pointerDown2DHandler?.();
       expect(mockEngines.speechEngine?.triggerTap).toHaveBeenCalled();
 
       initSkinSpy.mockRestore();
+    });
+
+    it('should forward webLlmIsStream and aiProviderChatUrl in setupBrainEngine (regression)', async () => {
+      let capturedBrainOptions: Record<string, unknown> | null = null;
+      const customBrainFactory = vi.fn(async (opts: unknown) => {
+        capturedBrainOptions = opts as Record<string, unknown>;
+        return {
+          addChatMessage: vi.fn(),
+          updateChatMessage: vi.fn(),
+          answerQuestion: vi.fn(),
+          getWelcomeText: vi.fn(),
+          buildLLMMessages: vi.fn(),
+          classifyEmotion: vi.fn(),
+          applyEmotionFromText: vi.fn(),
+          memory: {},
+          llm: {},
+          aiProvider: {},
+          chatLog: []
+        } as unknown as BrainEngine;
+      });
+
+      await setupBrainEngine({
+        options: {
+          webLlmIsStream: false,
+          aiProviderChatUrl: '/v2/custom-chat',
+          customEngines: { brain: customBrainFactory }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        streamPipeline: mockStreamPipeline
+      });
+
+      expect(capturedBrainOptions).toEqual(
+        expect.objectContaining({
+          webLlmIsStream: false,
+          aiProviderChatUrl: '/v2/custom-chat'
+        })
+      );
     });
   });
 

@@ -194,6 +194,8 @@ export interface AvatarBotOptions {
   aiProviderIsStream?: boolean;
   /** Custom ping URL endpoint to verify AI Provider connectivity. */
   aiProviderPingUrl?: string;
+  /** Custom chat completion endpoint path or full URL for AI Provider (default '/chat/completions'). */
+  aiProviderChatUrl?: string;
   /**
    * Health-check ping strategy for AI Provider ('eager' | 'lazy' | 'manual' | false).
    * - 'eager' (default): pings in background during initialization (non-blocking).
@@ -255,6 +257,11 @@ export interface AvatarBotOptions {
   enableOomFallback?: boolean;
   /** Maximum token limit for WebLLM responses. */
   llmMaxTokens?: number;
+  /**
+   * Whether the in-browser WebLLM engine uses streaming output (default `true`).
+   * Distinct from `aiProviderIsStream` (which controls remote AI Provider SSE streaming and defaults to `false`).
+   */
+  webLlmIsStream?: boolean;
   /** Whether to preload WebLLM model on initialization. */
   preloadWebLLM?: boolean;
   /** Whether to automatically fallback to WebLLM if AI Provider fails. */
@@ -399,7 +406,10 @@ export interface AvatarBotOptions {
   onError?: (error: Error, widget: AiAvatarWidget, ...args: unknown[]) => void;
   /** Callback fired when the user taps/clicks on the avatar. */
   onTapAvatar?: (widget: AiAvatarWidget, ...args: unknown[]) => void;
-  /** Callback fired when WebLLM starts loading. */
+  /**
+   * WebLLM lifecycle callbacks intentionally align with `STATE_MAP` (`loading` / `ready` / `error`);
+   * see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onLlmLoading?: (...args: unknown[]) => void;
   /** Callback fired during WebLLM download/init progress. */
   onLlmLoadProgress?: (
@@ -427,7 +437,10 @@ export interface AvatarBotOptions {
    * @experimental AI reasoning output is currently an experimental feature.
    */
   onReasoningEnd?: (info: ReasoningEndInfo, ...args: unknown[]) => void;
-  /** Callback fired when connecting to AI Provider. */
+  /**
+   * AI Provider connection callbacks intentionally align with `AI_PROVIDER_STATUS_MAP` (`connecting` / `connected` / `error`);
+   * see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onAiProviderConnecting?: (...args: unknown[]) => void;
   /** Callback fired when AI Provider connects successfully. */
   onAiProviderConnected?: (...args: unknown[]) => void;
@@ -464,12 +477,17 @@ export interface AvatarBotOptions {
     shortLabel?: string,
     ...args: unknown[]
   ) => void;
-  /** Callback fired once when speech synthesis begins speaking its first audio chunk. */
+  /**
+   * Speech lifecycle callbacks follow Mode A (`onSpeakStart` once per utterance/stream,
+   * `onSpeaking` per sentence/chunk, `onSpeakEnd` on completion); see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onSpeakStart?: (text: string, ...args: unknown[]) => void;
   /** Callback fired each time a speech sentence/chunk begins playing (including continuous/streaming sentences). */
   onSpeaking?: (text: string, ...args: unknown[]) => void;
   /** Callback fired when speech synthesis finishes speaking. */
   onSpeakEnd?: (...args: unknown[]) => void;
+  /** Callback fired when an LLM streaming response begins. */
+  onStreamStart?: (...args: unknown[]) => void;
   /** Callback fired when an answer chunk is streamed. */
   onStreamChunk?: (
     chunkDelta: string,
@@ -586,10 +604,35 @@ export interface AvatarBotOptions {
   on3DError?: (error: Error, ...args: unknown[]) => void;
   /** Callback fired on 2D error. */
   on2DError?: (error: Error, ...args: unknown[]) => void;
-  /** Callback fired on VRM file change failure. */
+  /**
+   * Callback fired on VRM file change failure.
+   * Note: Paired `onVrmFileChangeSuccess` / `onVrmFileChangeFail` names are intentionally preserved; see `docs/API_NAMING_CONVENTIONS.md`.
+   */
   onVrmFileChangeFail?: (error: Error, ...args: unknown[]) => void;
   /** Callback fired on VRM file change success. */
   onVrmFileChangeSuccess?: (vrmUrl?: string, ...args: unknown[]) => void;
+  /**
+   * Callback fired when an avatar gesture starts playing.
+   * TODO: 未來擴充「正在動作中」事件與狀態（如 `SkinEngineState.isPlayingGesture`、`activeGesture`、`onGestureProgress`，並將 `onGestureEnd` 對齊至 Three.js `AnimationMixer` `finished` 與 Live2D 動作實際播完事件）。
+   */
+  onGestureStart?: (
+    gestureName?: string,
+    skinEngine?: SkinEngine,
+    ...args: unknown[]
+  ) => void;
+  /** Callback fired when an avatar gesture completes. */
+  onGestureEnd?: (
+    gestureName?: string,
+    skinEngine?: SkinEngine,
+    ...args: unknown[]
+  ) => void;
+  /** Callback fired when an avatar gesture encounters an error. */
+  onGestureError?: (
+    error?: Error,
+    gestureName?: string,
+    skinEngine?: SkinEngine,
+    ...args: unknown[]
+  ) => void;
   /** Callback fired when 2D/3D model mode change starts. */
   onModelChangeStart?: (newMode: EngineMode, ...args: unknown[]) => void;
   /** Callback fired when 2D/3D model mode change ends. */
@@ -598,6 +641,8 @@ export interface AvatarBotOptions {
     newMode: EngineMode,
     ...args: unknown[]
   ) => void;
+  /** Callback fired when 2D/3D model mode change fails. */
+  onModelChangeError?: (error?: Error, ...args: unknown[]) => void;
 }
 
 /**

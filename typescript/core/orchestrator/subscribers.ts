@@ -87,7 +87,7 @@ export function setupStoreSubscribers({
         isListening: speechEngine?.isListening ?? false,
         isContinuousSession: speechEngine?.isContinuousSession ?? false,
         avatarMode: newAvatarMode,
-        i18n: i18nEngine
+        i18nEngine
       });
     }
   });
@@ -408,13 +408,13 @@ export function setupI18nSubscribers({
           isListening: speechEngine?.isListening ?? false,
           isContinuousSession: speechEngine?.isContinuousSession ?? false,
           avatarMode: rootStore.getState().avatarMode,
-          i18n: i18nEngine
+          i18nEngine
         });
       }
       if (typeof uiDom?.updateVoiceStatus === 'function') {
         uiDom.updateVoiceStatus({
           isContinuousSession: speechEngine?.isContinuousSession ?? false,
-          i18n: i18nEngine
+          i18nEngine
         });
       }
       renderSuggestions(widget);

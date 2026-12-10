@@ -71,7 +71,7 @@ describe('Orchestrator Options & Configuration', () => {
         }
       });
 
-      expect(normalized.targetAvatarMode).toBe('doctor');
+      expect(normalized.avatarMode).toBe('doctor');
       expect(normalized.rootStore.getState().avatarMode).toBe('doctor');
     });
 
@@ -80,12 +80,12 @@ describe('Orchestrator Options & Configuration', () => {
       const normalized = normalizeOptions({ container });
 
       expect(normalized.container).toBe(container);
-      expect(normalized.targetAvatarMode).toBe(DEFAULT_AVATAR_MODE);
-      expect(normalized.safeGender).toBe(DEFAULT_GENDER);
-      expect(normalized.safeNeuralVoice).toBe(
+      expect(normalized.avatarMode).toBe(DEFAULT_AVATAR_MODE);
+      expect(normalized.gender).toBe(DEFAULT_GENDER);
+      expect(normalized.neuralVoice).toBe(
         getDefaultNeuralVoice(DEFAULT_GENDER)
       );
-      expect(normalized.initialMinimal).toBe(false);
+      expect(normalized.isMinimal).toBe(false);
       expect(normalized.enableModelDrop).toBe(false);
       expect(normalized.enableSkinModeToggle).toBe(true);
 
@@ -161,8 +161,8 @@ describe('Orchestrator Options & Configuration', () => {
         gender: GENDER_MAP.male
       });
 
-      expect(normalizedMale.safeGender).toBe(GENDER_MAP.male);
-      expect(normalizedMale.safeNeuralVoice).toBe(
+      expect(normalizedMale.gender).toBe(GENDER_MAP.male);
+      expect(normalizedMale.neuralVoice).toBe(
         getDefaultNeuralVoice(GENDER_MAP.male)
       );
 
@@ -171,8 +171,8 @@ describe('Orchestrator Options & Configuration', () => {
         gender: GENDER_MAP.female
       });
 
-      expect(normalizedFemale.safeGender).toBe(GENDER_MAP.female);
-      expect(normalizedFemale.safeNeuralVoice).toBe(
+      expect(normalizedFemale.gender).toBe(GENDER_MAP.female);
+      expect(normalizedFemale.neuralVoice).toBe(
         getDefaultNeuralVoice(GENDER_MAP.female)
       );
 
@@ -181,7 +181,7 @@ describe('Orchestrator Options & Configuration', () => {
         gender: GENDER_MAP.male,
         neuralVoice: 'custom-neural-voice'
       });
-      expect(normalizedCustomVoice.safeNeuralVoice).toBe('custom-neural-voice');
+      expect(normalizedCustomVoice.neuralVoice).toBe('custom-neural-voice');
 
       const normalizedSpeechGenderAndLocale = normalizeOptions({
         container,
@@ -189,30 +189,30 @@ describe('Orchestrator Options & Configuration', () => {
         speechGender: GENDER_MAP.male,
         locale: 'en-US'
       });
-      expect(normalizedSpeechGenderAndLocale.safeNeuralVoice).toBe(
+      expect(normalizedSpeechGenderAndLocale.neuralVoice).toBe(
         'en-US-GuyNeural'
       );
     });
 
-    it('should compute initialMinimal correctly based on isMinimal and isIframe', () => {
+    it('should compute isMinimal correctly based on isMinimal and isIframe', () => {
       const container = document.createElement('div');
 
       const norm1 = normalizeOptions({ container, isMinimal: true });
-      expect(norm1.initialMinimal).toBe(true);
+      expect(norm1.isMinimal).toBe(true);
 
       const norm2 = normalizeOptions({
         container,
         isMinimal: true,
         isIframe: true
       });
-      expect(norm2.initialMinimal).toBe(false); // isIframe overrides isMinimal
+      expect(norm2.isMinimal).toBe(false); // isIframe overrides isMinimal
 
       const norm3 = normalizeOptions({
         container,
         isMinimal: false,
         isIframe: false
       });
-      expect(norm3.initialMinimal).toBe(false);
+      expect(norm3.isMinimal).toBe(false);
     });
 
     it('should initialize custom i18n engine if provided as function or object', () => {
@@ -403,11 +403,11 @@ describe('Orchestrator Options & Configuration', () => {
       const container = document.createElement('div');
 
       const normDefault = normalizeOptions({ container });
-      expect(normDefault.initialMinimal).toBe(false);
+      expect(normDefault.isMinimal).toBe(false);
       expect(normDefault.rootStore.getState().isMinimal).toBe(false);
 
       const normMinimal = normalizeOptions({ container, isMinimal: true });
-      expect(normMinimal.initialMinimal).toBe(true);
+      expect(normMinimal.isMinimal).toBe(true);
       expect(normMinimal.rootStore.getState().isMinimal).toBe(true);
 
       const normIframe = normalizeOptions({
@@ -415,7 +415,7 @@ describe('Orchestrator Options & Configuration', () => {
         isIframe: true,
         isMinimal: true
       });
-      expect(normIframe.initialMinimal).toBe(false);
+      expect(normIframe.isMinimal).toBe(false);
       expect(normIframe.rootStore.getState().isMinimal).toBe(false);
     });
   });

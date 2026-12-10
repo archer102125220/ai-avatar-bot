@@ -359,6 +359,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
   describe('createStreamPipeline', () => {
     it('should begin speech on stream start and push chunks as sentences arrive', () => {
       const options = {
+        onStreamStart: vi.fn(),
         onStreamEnd: vi.fn()
       };
 
@@ -371,6 +372,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       });
 
       streamPipeline.onStreamStart();
+      expect(options.onStreamStart).toHaveBeenCalledTimes(1);
       // Speech playback is lazily deferred until the first answer chunk arrives
       expect(mockEngines.speechEngine.beginSpeech).not.toHaveBeenCalled();
       expect(streamPipeline.getStreamSpeechId()).toBe(0);

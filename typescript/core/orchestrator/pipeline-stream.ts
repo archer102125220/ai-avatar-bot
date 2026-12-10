@@ -107,6 +107,7 @@ export function createStreamPipeline({
       hasSpeechStarted = false;
       streamSpeechId = 0;
       streamSpeechState.sentenceBuffer = '';
+      callOptionEvent(options, resolveWidget(), 'onStreamStart');
     },
 
     onReasoningStart(info?: ReasoningStartInfo) {

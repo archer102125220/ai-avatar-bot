@@ -13,8 +13,8 @@ import type { SkinEngine } from '@/core/skin';
  * Reactive state model for the real-time voice conversation status bar.
  */
 export interface UiVoiceLiveState {
-  /** Whether real-time voice continuous conversation mode is active. */
-  active: boolean;
+  /** Whether the real-time voice conversation status bar is active. */
+  isActive: boolean;
   /** Current status label text. */
   text: string;
   /** CSS state identifier (e.g. 'listening', 'speaking'). */
@@ -68,7 +68,7 @@ export interface VoiceStatusOptions {
   /** Audio volume level meter indicator (0 to 100). */
   level?: number;
   /** Internationalization engine instance for fallback text translation. */
-  i18n?: I18nEngine | null;
+  i18nEngine?: I18nEngine | null;
 }
 
 /**
@@ -82,11 +82,12 @@ export interface MicStateOptions {
   /** Current avatar personality mode ('companion' | 'assistant'). */
   avatarMode?: AvatarMode;
   /** Internationalization engine instance for label translation. */
-  i18n?: I18nEngine | null;
+  i18nEngine?: I18nEngine | null;
 }
 
 /**
  * Options for updating dialogue bubble visibility and thinking indicator states.
+ * Note: Action-intent flag `show` intentionally omits the `is*` prefix; see `docs/API_NAMING_CONVENTIONS.md`.
  */
 export interface UpdateBubbleOptions {
   /** Whether the dialogue bubble is visible. */

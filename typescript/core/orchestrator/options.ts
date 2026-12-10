@@ -33,7 +33,7 @@ import type {
   I18nEngine,
   ReasoningOptions
 } from './types';
-import type { Gender, ReasoningMode } from '@/core/types';
+import type { AvatarMode, Gender, ReasoningMode } from '@/core/types';
 
 /**
  * Safely invokes a user-defined event callback function with optional context and arguments.
@@ -58,12 +58,12 @@ export interface NormalizedOptionsResult {
   container: HTMLElement;
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
-  initialMinimal: boolean;
+  isMinimal: boolean;
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
-  safeGender: string;
-  safeNeuralVoice: string;
-  targetAvatarMode: string;
+  gender: Gender;
+  neuralVoice: string;
+  avatarMode: AvatarMode;
 }
 
 /**
@@ -111,26 +111,26 @@ export function normalizeOptions(
     new Set([...Object.values(AVATAR_MODE_MAP), ...customModeKeys])
   );
 
-  const targetAvatarMode =
+  const resolvedAvatarMode: AvatarMode =
     typeof avatarMode === 'string' && avatarMode !== ''
       ? avatarMode
       : DEFAULT_AVATAR_MODE;
-  if (initialAvailableModes.includes(targetAvatarMode) === false) {
+  if (initialAvailableModes.includes(resolvedAvatarMode) === false) {
     throw new TypeError(
-      `[ai-avatar-bot] Invalid avatarMode "${targetAvatarMode}". Expected one of: [${initialAvailableModes.join(', ')}].`
+      `[ai-avatar-bot] Invalid avatarMode "${resolvedAvatarMode}". Expected one of: [${initialAvailableModes.join(', ')}].`
     );
   }
 
-  let safeGender: Gender = DEFAULT_GENDER;
+  let resolvedGender: Gender = DEFAULT_GENDER;
   if (gender === GENDER_MAP.female || gender === GENDER_MAP.male) {
-    safeGender = gender;
+    resolvedGender = gender;
   }
 
-  let initialMinimal = false;
+  let resolvedMinimal = false;
   if (isIframe === true) {
-    initialMinimal = false;
+    resolvedMinimal = false;
   } else if (isMinimal === true) {
-    initialMinimal = true;
+    resolvedMinimal = true;
   }
 
   let i18nEngine: I18nEngine;
@@ -178,11 +178,11 @@ export function normalizeOptions(
       ? speechGender
       : null;
 
-  let safeNeuralVoice = neuralVoice;
+  let resolvedNeuralVoice = neuralVoice;
   if (typeof neuralVoice !== 'string' || neuralVoice === '') {
-    safeNeuralVoice = localeVoice(
+    resolvedNeuralVoice = localeVoice(
       resolvedLocale,
-      safeSpeechGender || safeGender
+      safeSpeechGender || resolvedGender
     );
   }
 
@@ -218,7 +218,7 @@ export function normalizeOptions(
   };
 
   const rootStore: AvatarBotStore = createBaseStore<AvatarBotStoreState>({
-    gender: safeGender,
+    gender: resolvedGender,
     brainGender:
       typeof brainGender === 'string' &&
       brainGender !== '' &&
@@ -232,7 +232,7 @@ export function normalizeOptions(
       (Object.values(GENDER_MAP) as string[]).includes(skinGender)
         ? skinGender
         : null,
-    avatarMode: targetAvatarMode,
+    avatarMode: resolvedAvatarMode,
     enableMemory:
       typeof enableMemory === 'boolean' ? enableMemory : DEFAULT_ENABLE_MEMORY,
     isolateModeHistory:
@@ -270,7 +270,7 @@ export function normalizeOptions(
         : null,
     modes: typeof modes === 'object' && modes !== null ? modes : {},
     locale: resolvedLocale,
-    isMinimal: initialMinimal,
+    isMinimal: resolvedMinimal,
     enableModelDrop,
     enableSkinModeToggle,
     reasoning: safeReasoning,
@@ -310,11 +310,11 @@ export function normalizeOptions(
     container,
     rootStore,
     i18nEngine,
-    initialMinimal,
+    isMinimal: resolvedMinimal,
     enableModelDrop,
     enableSkinModeToggle,
-    safeGender,
-    safeNeuralVoice,
-    targetAvatarMode
+    gender: resolvedGender,
+    neuralVoice: resolvedNeuralVoice,
+    avatarMode: resolvedAvatarMode
   };
 }

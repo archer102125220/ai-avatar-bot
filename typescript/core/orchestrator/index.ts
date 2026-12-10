@@ -55,10 +55,10 @@ export async function initAvatarBot(
     container,
     rootStore,
     i18nEngine,
-    initialMinimal,
+    isMinimal,
     enableModelDrop,
     enableSkinModeToggle,
-    safeNeuralVoice
+    neuralVoice
   } = normalizeOptions(rawOptions, prebuiltI18nEngine);
 
   const stageEl = document.createElement('div');
@@ -171,7 +171,7 @@ export async function initAvatarBot(
     handleUser,
     onTapAvatar,
     streamPipeline,
-    safeNeuralVoice
+    neuralVoice
   });
 
   toolsEngine = await setupToolsEngine({
@@ -217,7 +217,7 @@ export async function initAvatarBot(
         ? i18nEngine.t('ui.voice.standby')
         : '即時語音待命',
     level: 0,
-    i18n: i18nEngine
+    i18nEngine
   });
 
   initSkinModeChangeButton(aiAvatarWidget, {
@@ -265,16 +265,16 @@ export async function initAvatarBot(
     }
     aiAvatarWidget.hiddenMinimalEl();
   } else {
-    if (uiDom.isMinimal !== initialMinimal) {
-      uiDom.isMinimal = initialMinimal;
+    if (uiDom.isMinimal !== isMinimal) {
+      uiDom.isMinimal = isMinimal;
     }
-    if (initialMinimal === true) {
+    if (isMinimal === true) {
       aiAvatarWidget.showMinimalEl();
     } else {
       aiAvatarWidget.hiddenMinimalEl();
     }
     if (typeof aiAvatarWidget.onMinimalTrigger === 'function') {
-      aiAvatarWidget.onMinimalTrigger(initialMinimal, aiAvatarWidget);
+      aiAvatarWidget.onMinimalTrigger(isMinimal, aiAvatarWidget);
     }
   }
 

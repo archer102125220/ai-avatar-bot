@@ -16,7 +16,7 @@ export function createUiStore(
     isMinimal: false,
     avatarMode: DEFAULT_AVATAR_MODE,
     voiceLive: {
-      active: false,
+      isActive: false,
       text: '',
       state: '',
       level: 0
