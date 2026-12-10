@@ -1,10 +1,10 @@
 # 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步檢視與重構追蹤清單
 *(Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist)*
 
-> **文件狀態**：逐步討論與分階段推進中 (Living Master Checklist)  
+> **文件狀態**：全六階段皆已完成（2026-12-10 收官）  
 > **建立日期**：2026-11-26  
 > **關聯核心**：`core/constants.ts`、`core/types.ts`、`core/index.ts`、`core/plugins/emotion-tools.ts`、`core/orchestrator/*`  
-> **關聯規格書**：[`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)、[`TODO-8`](./TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md)
+> **關聯規格書**：[`API_NAMING_CONVENTIONS`](./API_NAMING_CONVENTIONS.md)、[`TODO-1`](./TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`TODO-4`](./TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`TODO-5`](./TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)、[`TODO-8`](./TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md)
 
 ---
 
@@ -27,7 +27,7 @@
 | **階段三** | **控制器實例 `AiAvatarWidget` 與 `rootStore`** | `core/orchestrator/widget.ts`、`subscribers.ts`、`index.ts`、`options.ts`、`types.ts`、`core/brain/*` | ✅ 已拍板 | ✅ 已完成 | L80 – L100 |
 | **階段四** | **協調器內部管線、工廠、內建插件與語音性別同步** | `engine-factory.ts`、`pipeline-*.ts`、`options.ts`、`index.ts`、`subscribers.ts`、`interaction.ts`、`widget.ts`、`core/plugins/*`、`core/speech/*` | ✅ 已拍板 | ✅ 已完成 | L103 – L132 |
 | **階段五** | **跨引擎規格書總對帳、無障礙鍵／ID 正名與全專案 UI 狀態屬性／CSS 保底收斂** | `docs/TODO-1/4/5/6.md`、`core/ui/*`、`core/i18n/locales/*`、`core/orchestrator/widget.ts`、`engine-factory.ts`、`style/style.scss` | ✅ 已拍板 | ✅ 已完成 | L136 – L154 |
-| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態 | 💬 待後續 Session 討論 | ⏳ 待處理 | L157 – L172 |
+| **階段六** | **全套件跨引擎參數與狀態屬性命名一致性總體檢** | `core/**` 全引擎與協調器公開介面、Options、Store 狀態、`docs/API_NAMING_CONVENTIONS.md` | ✅ 已拍板 | ✅ 已完成 | L157 – L192 |
 
 ---
 
@@ -154,19 +154,28 @@
 
 ---
 
-## 🧭 階段六：全套件跨引擎參數、狀態與介面屬性命名一致性總體檢（💬 待後續 Session 討論）
+## 🧭 階段六：全套件跨引擎參數、狀態與介面屬性命名一致性總體檢（✅ 已完成）
 
-> **背景脈絡**：在階段一處理 `enableSkinModeToggle` vs `isSkinModeToggleEnabled` 時發現，同一個布林開關或設定項在「頂層 `AvatarBotOptions`」、「正規化結果 `NormalizedOptionsResult`」、「Store 狀態」、「引擎 `Options`」與「執行期實例屬性」之間，有時會因為當初分別實作而產生不同命名格式。在 `v1.0.0` 正式版發佈前，應針對全套件所有子引擎（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`）與協調器（`orchestrator`）進行一次跨層級的參數與屬性命名一致性總體檢。
+> **背景脈絡**：在階段一處理 `enableSkinModeToggle` vs `isSkinModeToggleEnabled` 時發現，同一個布林開關或設定項在「頂層 `AvatarBotOptions`」、「正規化結果 `NormalizedOptionsResult`」、「Store 狀態」、「引擎 `Options`」與「執行期實例屬性」之間存在命名落差。在 `v1.0.0` 正式版發佈前，已完成全套件 7 大模組（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`、`orchestrator`）分 5 階段（Phase 6A ～ 6E）跨層級一致性重構，並將所有準則與刻意保留決策（ADR）固化至 [`docs/API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md)。
 
-- [ ] **6.1 布林開關與狀態屬性命名規範統一（`enable*` vs `is*Enabled` vs `allow*` vs `*On`）**
-  - **檢查重點**：
-    1. **「功能開關（Feature Flag / Toggle Option）」**：凡是代表「是否啟用某功能」且由設定傳入或可讀寫切換的同一布林值，從 `Options` ➔ `NormalizedOptionsResult` ➔ `StoreState` ➔ `Engine/Widget Instance` 應維持單一名稱（例如 `enableMemory` vs `memory.enabled`；`enableAiProvider` vs `aiProvider.enabled`；*註：`enableSkinModeToggle` 與 `enableModelDrop` 已分別於階段一、二完成全層單一名稱收斂 ✅*）。
-    2. **「執行期衍生狀態（Runtime Derived State）」**：僅在代表執行期動態狀態（非設定開關本身）時使用 `is*`（如 `isSpeaking`、`isListening`、`isProcessing`、`isThinking`、`isSummarizing`、`isAiProviderReady`、`isHistoryOpen`、`isMinimal`），並檢查是否還有舊式命名殘留（如 `convoOn` vs `continuousMode` / `isContinuousMode`）。
-- [ ] **6.2 跨層傳遞參數名對稱性檢查（頂層 `AvatarBotOptions` ⇄ 子引擎 `*EngineOptions` ⇄ 子模組 `*Options`）**
-  - **檢查重點**：
-    1. 盤點同一個設定在頂層與子引擎/子模組之間的命名差異，確認哪些是必要的領域前綴（例如頂層 `aiProviderBaseUrl` 進入 `initAiProvider` 時是否應統一為 `aiProviderBaseUrl` 或維持 `providerBaseUrl`），哪些是不必要的同義異名。
-    2. 檢查各引擎 `normalizeOptions` 或工廠函式回傳的內部正規化欄位（如 `safeGender`、`safeNeuralVoice`、`targetAvatarMode`、`initialMinimal`），是否應與實際欄位名（`gender`、`neuralVoice`、`avatarMode`、`isMinimal`）收斂對齊。
-- [ ] **6.3 型別與設定介面後綴一致性（`*Options` vs `*Config` vs `*Params` vs `*Setting`）**
-  - **檢查重點**：全套件公開匯出的設定型別後綴盤點（例如大部分引擎為 `*EngineOptions`，部分子結構為 `Skin2DConfig` / `CustomModeConfig` / `CreateAvatarWidgetParams` / `fetchSetting`），確認哪些屬於合理語意區隔、哪些應在 `v1.0.0` 前統一為 `*Options`。
-- [ ] **6.4 事件回呼命名時態與格式一致性（`on*Change` vs `on*Changed`、`on*Start/End` vs `on*ing`）**
-  - **檢查重點**：全套件所有 `on*` 事件回呼名稱盤點，確保跨引擎的時態慣例一致（例如現在式 `on*Change` vs 過去式 `on*Changed`、進行式 `onLlmLoading` vs `on*Start` / `on*End`；*註：語音事件已確立模式 A 三段式 `onSpeakStart` / `onSpeaking` / `onSpeakEnd` ✅*）。
+- [x] **6.1 布林開關、執行期狀態命名規範與 18 處 `@deprecated` 清倉（Phase 6A ～ 6D）**
+  - **6.1-A 語音與 UI 狀態正名**：`SpeechEngine`、`UiMicState`、`VoiceStatusOptions`、`MicStateOptions` 與協調器事件參數統一正名為 **`isContinuousSession`**（區隔靜態 `avatarMode` 與執行期連續語音工作階段啟停）與 **`isMuted`**；`STTEngineOptions.getConvoOn` ➔ **`getContinuousSession`**（`ToolsEngineOptions.isConvoOn` 維持留待 `TODO-4` 耦合項 01 移除，`engine-factory.ts` 端改傳 `speechEngine?.isContinuousSession`）。
+  - **6.1-B 外觀切換狀態**：`SkinEngine.switching?: boolean | null` ➔ **`isSwitching: boolean`**。
+  - **6.1-C 布林四層邊界**：確立頂層 `enable*`/`is*` ⇄ 子實例功能開關 `enabled`（`memory.enabled`、`aiProvider.enabled`）⇄ 子實例與 Store 執行期狀態 `is*`（`AiProviderEngine.isReady`、`LLMEngine.isSupported`、`UiVoiceLiveState.isActive`）⇄ DTO / 命令載體維持原狀（`ChatLogItem.streaming`、`UpdateBubbleOptions.show`）。
+  - **6.1-D 清倉全部 18 處 `@deprecated`**：全數移除 `core/brain`（2 處：`providerEnabled`、`companionFallbackIdx`）與 `core/speech`（16 處：`noSpeechRuns`、`ttsRate`、`preloadTapGreeting`、`onSpeakingEnd`、`onVoiceStatusChanged`、`onMicStateChanged`、`onLanguageChanged`）殘留舊別名。
+- [x] **6.2 跨層傳遞參數名對稱性、正規化欄位對齊與 5 個實質 Bug 修復（Phase 6C ～ 6D）**
+  - **6.2-A `AiProviderOptions` 純淨無前綴收斂 ＋ 修復 3 個 Bug**：全面收斂為 `enabled` / `baseUrl` / `pingUrl` / `autoPing` / `chatUrl` / `model` / `headers` / `createFetchOptions` / `createFetchPayload` / `responseFormat` / `extractToolCalls` / `maxTokens` / `isStream` / `reasoning`，修復 `initAiProvider` 原本解構預設值吃掉 `model` / `maxTokens` / `isStream` 的 3 個 Bug 並補齊回歸測試。
+  - **6.2-B `LLMEngineOptions` 純淨無前綴收斂**：收斂為 `model` / `fallbackModel` / `enableOomFallback` / `maxTokens` / `isStream` / `temperature` / `reasoning` / `onOomFallback`（同步 `LLMEngine.onOomFallback`）。
+  - **6.2-C 正規化欄位對齊與內部變數規範**：`NormalizedOptionsResult` 收斂並收緊型別為 `isMinimal: boolean`、`gender: Gender`、`neuralVoice: string`、`avatarMode: AvatarMode`；`SetupSpeechParams.safeNeuralVoice` ➔ `neuralVoice: string`；同步於 `API_NAMING_CONVENTIONS.md` 明定函式內部 `resolved*`（推導值）vs `safe*`（清洗值）慣例且嚴禁外露於公開型別。
+  - **6.2-D 六大引擎命名零例外**：`VoiceStatusOptions.i18n` / `MicStateOptions.i18n` 統一正名為 **`i18nEngine`**。
+  - **6.2-E 頂層 `AvatarBotOptions` 補齊 4 組透傳 ＋ 修復 2 個漏傳 Bug**：
+    1. 修復 `setupSkinEngine` 之 `onVrmFileChangeSuccess(vrmUrl)` 與 `onModelChangeEnd(renderer, newMode)` 參數漏傳 Bug。
+    2. 頂層補齊並透傳 `webLlmIsStream`（同步將 `BrainEngineOptions.llmIsStream` 正名為 `webLlmIsStream` 對比 `aiProviderIsStream`）、`aiProviderChatUrl`、`onStreamStart`（`pipeline-stream.ts` 補發 `callOptionEvent`）、`onGestureStart/End/Error`、`onModelChangeError`。
+- [x] **6.3 型別與設定介面後綴三大分工（Phase 6A ～ 6C & 6E）**
+  - **6.3-A / 6.3-B**：移除 0 引用別名 `VRMSettings`（統一 `Skin3DConfig`）；單數 `Skin3DActionOption` / `Skin3DGestureOption` 正名為 **`Skin3DActionConfig` / `Skin3DGestureConfig`**。
+  - **6.3-C**：5 個子引擎初始化函式形參 `setting` ➔ `options`；公開 `FetchSetting` 全面正名為 `*FetchOptions*`（`AiProviderFetchOptionsFactory`、`aiProviderCreateFetchOptions`、`createFetchOptions`、`pingAiProvider(fetchOptions?)`）。
+  - **6.3-D**：於 [`API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md) 正式確立 `*Options` / `*Config` / `*Params` 三大分工，刻意保留現有 12 個 `*Config` 與 13 個 `*Params`。
+- [x] **6.4 事件回呼時態正名與 5 組刻意保留清單（Phase 6A, 6C, 6D, 6E）**
+  - **6.4-A / 6.4-B**：`onChatHistoryChanged` ➔ **`onChatHistoryChange`**、`onSummaryUpdated` ➔ **`onSummaryUpdate`**（與 `onSummarizingChange` 區隔）。
+  - **6.4-C**：`SkinEngineOptions.onGesture` ➔ **`onGestureStart`**（旁補未來「正在動作中」事件與狀態 TODO 註解並列入 README Roadmap）。
+  - **6.4-D / 6.4-E**：刻意保留 `onVrmFileChangeSuccess` / `onVrmFileChangeFail`、WebLLM 與 AI Provider 狀態機事件、`onMounted` 與語音模式 A 三段式事件，均已補齊程式碼 JSDoc 註記並收錄至 [`API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md)。

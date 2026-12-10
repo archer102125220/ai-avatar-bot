@@ -218,7 +218,7 @@ yarn build
   - AI Reasoning (Chain-of-Thought) and `createStreamParser` dual-track architecture
   - Two-tier WebGPU OOM adaptive fallback mechanism
   - Built-in static asset sync CLI (`sync`) and 6+ framework plugins (Vite, Next, Nuxt, Webpack...)
-  - Cross-platform automated test suite (Vitest 753 tests across 44 suites, TypeScript compile-time checks, Playwright E2E smoke test, 100% pass rate)
+  - Cross-platform automated test suite (Vitest 755 tests across 44 suites, TypeScript compile-time checks, Playwright E2E smoke test, 100% pass rate)
 - [ ] **Phase 3: Vue 3 & React Official Wrapper Component Libraries (`/vue`, `/react`)**
   - Develop `<AiAvatarBot />` components and reactive Hooks / Composables
 - [ ] **Phase 4: Public npm Release & Multi-Package Maintenance**

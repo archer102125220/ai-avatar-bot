@@ -5,7 +5,7 @@
 > **建立日期**：2026-11-25  
 > **對應追蹤**：[`package/typescript/README_ZH.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/README_ZH.md) 🗺️ 未來架構演進待辦事項（TODO 6）  
 > **關聯核心**：[`package/typescript/core/i18n/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/)、`core/orchestrator/`、`core/brain/`、`core/speech/`、`core/tools/`、`core/ui/`  
-> **關聯前期**：[`docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`docs/TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)
+> **關聯前期**：[`docs/API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md)、[`docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)、[`docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-4-SPEECH-ENGINE-CLEAN-DECOUPLING.md)、[`docs/TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-5-UI-ENGINE-REACTIVE-STORE-DECOUPLING.md)、[`docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)
 
 ---
 
@@ -74,8 +74,8 @@
    - **收網方案**：
      - 自 `SpeechEngine` 移除硬編碼語言標籤推導與 `onLanguageChange` / `onLanguageChanged`（語音引擎的 `setLocale` 僅負責更新 STT `recognition.lang` 與 TTS 音色）。
      - 在 `subscribers.ts` 中統一由 `i18nEngine` 的 `onLocaleChange`（或 `subscribe('locale')`）作為唯一語系同步起點，移除重複的 `brainEngine.setLocale` / `speechEngine.setLocale` 呼叫，並支援 `rootStore.setState({ locale })` 反向同步至 `i18nEngine.setLocale()`（透過相等性守衛避免循環觸發）。
-2. **UI 引擎 `i18n` 參數名與動態語系輪詢對齊（對齊 TODO 5）**：
-   - 將 [`core/ui/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L71-L85) 中 `VoiceStatusOptions.i18n` 與 `MicStateOptions.i18n` 統一正名為 `i18nEngine`（或直接由 `initUi` 閉包內的 `currentI18nEngine` 自動提供）。
+2. **UI 引擎 `i18nEngine` 參數名對齊與動態語系輪詢（對齊 TODO 5）**：
+   - ~~將 [`core/ui/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts#L71-L85) 中 `VoiceStatusOptions.i18n` 與 `MicStateOptions.i18n` 統一正名為 `i18nEngine`。~~ *(已於 [`TODO-7` 階段六 (Phase 6D)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅)*
    - [`core/ui/events.ts#L169`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L169) 的語言切換按鈕改為輪詢 `Object.keys(context.i18nEngine?.messages || {})`（fallback 至 `SUPPORTED_LOCALES`），讓開發者新增的自訂語系也能透過 UI 按鈕切換。
    - [`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts) 的 `initUi()` 在傳入 `i18nEngine` 時，於結尾自動執行一次 `updateUIStrings(container, i18nEngine)`。
    - ~~**評估 `ui.engine.ariaLabel` 鍵名語意對齊**~~ *(已於 [`TODO-7` 階段五](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅)*：已將 [`core/ui/dom.ts#L175-L177`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L175-L177) 的 DOM ID 與無障礙屬性同步正名為 `#btn-skin-mode` 與 `data-i18n-aria="ui.skinMode.ariaLabel"`，並更新四語系字典（`zh-TW` / `en-US` / `ja-JP` / `ko-KR`），徹底消除 `engine` 歧義。
@@ -128,6 +128,6 @@
 - [ ] `core/i18n/locales/*.ts` 內 21 個死鍵（`speech.*` 8 鍵、`prompt.*` 8 鍵、`greeting.*` 3 鍵、`welcome.*` 2 鍵）全數與對應子引擎接通，零未引用死鍵。
 - [ ] `core/ui/events.ts`、`core/speech/`、`core/orchestrator/engine-factory.ts`、`core/brain/compression.ts`、`core/tools/` 內之硬編碼繁中字串全數抽離至 `locales/*.ts`。
 - [ ] `core/orchestrator/subscribers.ts` 消除 `brainEngine.setLocale` / `speechEngine.setLocale` 雙重呼叫與頂層 `onLocaleChange` 三重觸發（並自 `SpeechEngine` 移除 `onLanguageChange` / `onLanguageChanged`）。
-- [ ] `core/ui/` 完成 `i18nEngine` 參數名對齊、自訂語系按鈕輪詢與 `initUi` 自動執行 `updateUIStrings`（註：`ui.skinMode.ariaLabel` 與 `#btn-skin-mode` 已於 [`TODO-7` 階段五](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅）。
+- [ ] `core/ui/` 完成自訂語系按鈕輪詢與 `initUi` 自動執行 `updateUIStrings`（註：`i18nEngine` 參數名對齊已於 [`TODO-7` 階段六 (Phase 6D)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅；`ui.skinMode.ariaLabel` 與 `#btn-skin-mode` 已於階段五完成 ✅）。
 - [x] `customEngines.i18n` 支援 `async` 工廠函式並接入 `validateI18nEngine` 驗證（已於 [`TODO-7` 階段四 (4.2-3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 透過 `setupI18nEngine` 完成 ✅）。
 - [ ] `README_ZH.md` 與 `README.md` 更新自訂語系擴充範例（`i18nMessages` + `localeLabels`）並將狀態標記為 `✅ TODO 6 (Implemented)`。

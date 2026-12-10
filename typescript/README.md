@@ -8,7 +8,7 @@
 [繁體中文](./README_ZH.md) | English | [🎮 Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app) | [📦 NPM Package](https://www.npmjs.com/package/@ai-avatar-bot/sdk)
 
 > [!IMPORTANT]
-> **🚧 Public Beta Notice (`v1.0.0-beta.x`)**: `@ai-avatar-bot/sdk` is currently live on npm in **Public Beta**, accompanied by an [interactive Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app). Core rendering (Live2D/VRM), Speech (STT/TTS), Memory Compression, and Tool Calling pipelines are fully verified (753 unit tests across 44 suites), while **Domain-Neutral Brain Decoupling** ([RFC & Roadmap](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)) is actively underway to decouple cognitive inference callbacks from speech/avatar terminology before `v1.0.0` GA. During the Beta phase, install via the `@beta` dist-tag: `npm install @ai-avatar-bot/sdk@beta`.
+> **🚧 Public Beta Notice (`v1.0.0-beta.x`)**: `@ai-avatar-bot/sdk` is currently live on npm in **Public Beta**, accompanied by an [interactive Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app). Core rendering (Live2D/VRM), Speech (STT/TTS), Memory Compression, and Tool Calling pipelines are fully verified (755 unit tests across 44 suites) and aligned with our [API Naming Conventions](./docs/API_NAMING_CONVENTIONS.md), while **Domain-Neutral Brain Decoupling** ([RFC & Roadmap](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)) is actively underway to decouple cognitive inference callbacks from speech/avatar terminology before `v1.0.0` GA. During the Beta phase, install via the `@beta` dist-tag: `npm install @ai-avatar-bot/sdk@beta`.
 
 > Lightweight, strictly typed, modular, and framework-agnostic interactive SDK for Web AI Digital Avatars (2D Live2D / 3D VRM).
 
@@ -64,7 +64,7 @@
   * Written natively in modern TypeScript (ES2022+ / Bundler resolution).
   * Generates high-fidelity `.d.ts` declaration maps with thorough JSDoc annotations for immediate inline documentation in VS Code, WebStorm, and Cursor.
 * 🧠 **Multi-Tier AI Brain (Brain Engine)**:
-  * Connects to Cloud AI Providers (Ollama, vLLM, OpenAI-compatible APIs) with type-safe request/payload factory hooks (`AiProviderFetchSettingFactory`, `AiProviderFetchPayloadFactory`).
+  * Connects to Cloud AI Providers (Ollama, vLLM, OpenAI-compatible APIs) with type-safe request/payload factory hooks (`AiProviderFetchOptionsFactory`, `AiProviderFetchPayloadFactory`).
   * In-Browser On-Device Models via WebGPU (WebLLM, 100% offline & client-side).
   * Automated 3-tier fallback: AI Provider ➔ WebLLM ➔ Bigram Knowledge Retrieval.
 * 🗣️ **Full-Duplex / Continuous Speech System (Speech Engine)**:
@@ -538,13 +538,14 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | :--- | :--- | :--- | :--- |
 | `enableAiProvider` | `boolean` | `false` | Whether to enable remote AI server provider (Ollama / custom API). |
 | `aiProviderBaseUrl` | `string` | `''` | Base URL of the remote AI API server. |
+| `aiProviderChatUrl` | `string` | `'/chat/completions'` | Custom chat completion endpoint path or full URL for the remote AI Provider. |
 | `aiProviderPingUrl` | `string` | `undefined` | Custom health-check ping endpoint path. If omitted, smart inference is used (`/api/tags` for Ollama, `/models` for OpenAI-compatible). |
 | `aiProviderAutoPing` | `AiProviderPingStrategy` (`'eager' \| 'lazy' \| 'manual' \| false`) | `'eager'` | Auto-ping strategy on startup: `'eager'` (non-blocking background ping, fast page load), `'lazy'` (ping on first user query), `'manual'` or `false` (manual ping only). |
 | `aiProviderModel` | `string` | `'hermes3:latest'` | Model identifier for remote AI provider (defaults to flagship tool-calling/reasoning model). |
 | `aiProviderHeaders` | `Record<string, string>` | `undefined` | Custom HTTP headers sent with all AI Provider requests (e.g. `Authorization`, `x-api-key`, custom proxy tokens). |
-| `aiProviderIsStream` | `boolean` | `true` | Whether to enable streaming for AI provider responses. |
+| `aiProviderIsStream` | `boolean` | `false` | Whether to enable SSE streaming for the **remote AI Provider** (defaults to `false` for compatibility with non-streaming custom proxies/JSON backends; distinct from `webLlmIsStream`). |
 | `aiProviderMaxTokens` | `number` | `2048` | Max response tokens for remote AI provider. |
-| `aiProviderCreateFetchSetting` | `AiProviderFetchSettingFactory \| RequestInit` | `undefined` | Custom Fetch Header / RequestInit factory function. |
+| `aiProviderCreateFetchOptions` | `AiProviderFetchOptionsFactory \| RequestInit` | `undefined` | Custom Fetch Header / RequestInit options factory function or object. |
 | `aiProviderCreateFetchPayload` | `AiProviderFetchPayloadFactory \| Record<string, unknown> \| BodyInit` | `undefined` | Custom JSON payload factory function or object. |
 | `aiProviderResponseFormat` | `string \| Record<string, unknown>` | `undefined` | Custom AI provider response format (`'sse'`, `'json'`, etc.). |
 | `aiProviderExtractToolCalls` | `AiProviderToolCallExtractor` | `undefined` | Custom parser callback for extracting tool calls from streaming chunks. |
@@ -553,6 +554,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `enableOomFallback` | `boolean` | `true` | Whether to automatically fallback to lightweight model on WebGPU OOM errors. |
 | `reasoning` | `ReasoningOptions` | `{ mode: 'auto', showThinkingInBubble: true }` | ⚠️ **[Experimental]** AI reasoning/thinking options (`mode`: `'auto' \| 'always' \| 'never'`, `showThinkingInBubble`: `boolean`, `promptDirective?`: `string \| ((locale: string) => string) \| false`). Stability across models is currently under active validation. |
 | `llmMaxTokens` | `number` | `1024` | Maximum response tokens limit for in-browser WebLLM. |
+| `webLlmIsStream` | `boolean` | `true` | Whether the **in-browser WebLLM** engine uses streaming output (defaults to `true` for responsive local token-by-token subtitles and sentence-level TTS; distinct from `aiProviderIsStream` which controls remote AI Provider SSE streaming and defaults to `false`). |
 | `preloadWebLLM` | `boolean` | `false` | Whether to preload WebLLM weights immediately upon initialization. |
 | `autoFallbackWebLLM` | `boolean` | `true` | Whether to auto-fallback to WebLLM if remote AI Provider fails. |
 | `enableAutoContinue` | `boolean` | `false` | Whether to auto-continue generation when response reaches token limit (`finish_reason === 'length'`). |
@@ -606,7 +608,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `enableModelDrop` | `boolean` | `false` | Allow drag-and-drop `.vrm` hot swapping (disabled by default). |
 | `enableSkinModeToggle` | `boolean` | `true` | Show 2D/3D skin mode toggle button when both models are available. |
 | `gesture` | `SkinUnifiedGestureHandler` | `undefined` | Global unified gesture interceptor `(engine, gestureName, context) => Promise<void> \| void`, allowing custom gesture routing and safe delegation via `context.gesture2D` / `context.gesture3D`. |
-| `tapGestures` | `string[] \| Skin3DActionItem[]` | `['goodbye', 'bow', 'waiting']` (3D) | List of gestures picked randomly when the avatar is clicked/tapped. Available across 2D/3D, supporting objects like `{ action: 'waiting', pointerLook: false }`. |
+| `tapGestures` | `string[] \| Skin3DActionConfig[]` | `['goodbye', 'bow', 'waiting']` (3D) | List of gestures picked randomly when the avatar is clicked/tapped. Available across 2D/3D, supporting objects like `{ name: 'waiting', pointerLook: false }`. |
 | `tapMotions` | `string[]` | `undefined` | 2D Live2D specific list of motion group names triggered randomly on tap. |
 | `motionMap` | `Record<string, string>` | `{}` | 2D Live2D custom motion mapping dictionary (e.g. `{ wave: 'SpecialWave' }`). |
 | `expressionMap` | `Record<string, string>` | `{}` | Universal semantic expression mapping dictionary for 2D/3D (e.g. `{ happy: 'MyCustomSmile' }`). |
@@ -643,6 +645,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onSpeakStart` | `(text: string) => void` | Fired once when a speech utterance or stream begins speaking its first audio chunk. |
 | `onSpeaking` | `(text: string) => void` | Fired each time a spoken sentence/chunk begins playing (fires for both the first sentence and every subsequent sentence in continuous/streaming speech). |
 | `onSpeakEnd` | `() => void` | Fired once when the entire speech queue finishes speaking. |
+| `onStreamStart` | `() => void` | Fired when an LLM streaming response begins. |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | Fired on each incremental answer stream chunk with raw underlying chunk forwarded. |
 | `onStreamEnd` | `(fullText: string) => void` | Fired when brain LLM stream completes. |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[Experimental]** Fired when AI model reasoning/thinking process begins (silent track). |
@@ -655,8 +658,10 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onAutoContinueEnd` | `(info: AutoContinueEndInfo) => void` | Fired when auto-continuation completes. |
 | `onAddChatMessage` | `(item: ChatLogItem) => void` | Fired when a chat message is added. |
 | `onUpdateChatMessage` | `(item: ChatLogItem) => void` | Fired when an existing chat message is updated. |
-| `onMicStateChange` | `(isListening: boolean, continuousMode: boolean) => void` | Fired when microphone listening state changes. |
-| `onVoiceStatusChange` | `(continuousMode: boolean, text?: string, state?: string, level?: number) => void` | Fired when voice conversation status changes. |
+| `onChatHistoryChange` | `(history: ChatLogItem[]) => void` | Fired when the conversation history array changes. |
+| `onSummaryUpdate` | `(summary: string) => void` | Fired when rolling memory summary content is regenerated (distinct from boolean `onSummarizingChange`). |
+| `onMicStateChange` | `(isListening: boolean, isContinuousSession: boolean) => void` | Fired when microphone listening state changes. |
+| `onVoiceStatusChange` | `(isContinuousSession: boolean, text?: string, state?: string, level?: number) => void` | Fired when voice conversation status changes. |
 | `onLocaleChange` | `(locale: string, label?: string, shortLabel?: string) => void` | Fired when active locale changes. |
 | `onToolCall` | `(pendingToolData: Record<string, unknown>, widget?: AiAvatarWidget) => void` | Fired when a tool is triggered for execution without an inline execute handler. |
 | `onToolOffer` | `(info: ToolOfferInfo, widget?: AiAvatarWidget) => void` | Fired when a tool execution is offered to the user. |
@@ -671,8 +676,16 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onToolError` | `(info: ToolErrorInfo, widget: AiAvatarWidget) => unknown` | Fired when tool execution fails. |
 | `onBrainFallback` | `(fromEngine: string, toEngine: string, error: unknown) => void` | Fired when brain engine falls back between tiers. |
 | `onAiProviderConnecting` | `(...args: unknown[]) => void` | Fired when AI provider initiates health-check connection. |
-| `onAiProviderConnected` | `(response: unknown, fetchSetting?: unknown, aiProvider?: unknown, ...args: unknown[]) => void` | Fired when AI provider connection ping succeeds. |
+| `onAiProviderConnected` | `(response: unknown, fetchOptions?: unknown, aiProvider?: unknown, ...args: unknown[]) => void` | Fired when AI provider connection ping succeeds. |
 | `onAiProviderError` | `(error: Error, ...args: unknown[]) => void` | Fired when AI provider connection ping or request fails. |
+| `onGestureStart` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | Fired when an avatar gesture starts playing. |
+| `onGestureEnd` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | Fired when an avatar gesture finishes dispatching/playing. |
+| `onGestureError` | `(error?: Error, gestureName?: string, skinEngine?: SkinEngine) => void` | Fired when a gesture fails to resolve or play. |
+| `onModelChangeStart` | `(newMode: EngineMode) => void` | Fired when 2D/3D model mode switching starts. |
+| `onModelChangeEnd` | `(renderer: Renderer2D \| Renderer3D \| null, newMode: EngineMode) => void` | Fired when 2D/3D model mode switching finishes. |
+| `onModelChangeError` | `(error?: Error) => void` | Fired when 2D/3D model mode switching fails. |
+| `onVrmFileChangeSuccess` | `(vrmUrl?: string) => void` | Fired when a dropped `.vrm` file loads successfully. |
+| `onVrmFileChangeFail` | `(error: Error) => void` | Fired when a dropped `.vrm` file fails to load. |
 | `onError` | `(error: Error, widget: AiAvatarWidget) => void` | Fired on unexpected runtime error. |
 
 ---
@@ -686,7 +699,7 @@ The Brain Engine features a high-availability 3-tier architecture with dedicated
 ```typescript
 import { 
   initAvatarBot, 
-  type AiProviderFetchSettingFactory, 
+  type AiProviderFetchOptionsFactory, 
   type AiProviderFetchPayloadFactory,
   type LLMMessage 
 } from '@ai-avatar-bot/sdk';
@@ -706,13 +719,13 @@ const createOllamaPayload: AiProviderFetchPayloadFactory = (
 };
 
 // Strongly typed request init factory
-const createOllamaFetchSetting: AiProviderFetchSettingFactory = (
+const createOllamaFetchOptions: AiProviderFetchOptionsFactory = (
   messages,
   model,
-  defaultSetting
+  defaultFetchOptions
 ) => {
   return {
-    ...defaultSetting,
+    ...defaultFetchOptions,
     headers: {
       'Content-Type': 'application/json'
     }
@@ -725,10 +738,14 @@ const widget = await initAvatarBot({
   aiProviderBaseUrl: 'http://localhost:11434/api/chat',
   aiProviderModel: 'qwen2.5:latest',
   aiProviderCreateFetchPayload: createOllamaPayload,
-  aiProviderCreateFetchSetting: createOllamaFetchSetting,
+  aiProviderCreateFetchOptions: createOllamaFetchOptions,
   autoFallbackWebLLM: true
 });
 ```
+
+> **💡 Streaming Switches (`webLlmIsStream` vs `aiProviderIsStream`)**: The SDK intentionally keeps two independent streaming switches because local WebGPU inference and remote enterprise APIs have opposite trade-offs:
+> - **`webLlmIsStream`** (default **`true`**): Controls in-browser WebLLM streaming. Enabled by default so users see live subtitles and hear sentence-by-sentence TTS immediately while local GPU generation runs.
+> - **`aiProviderIsStream`** (default **`false`**): Controls remote AI Provider SSE streaming. Disabled by default so custom backends or internal proxies that only return standard JSON work out of the box; set `aiProviderIsStream: true` when connecting to OpenAI/Ollama/vLLM SSE endpoints.
 
 #### 1.1 AI Provider Health Ping & Reactive Store State Management (Pattern A)
 
@@ -1502,8 +1519,8 @@ widget.speechEngine?.subscribe('isSpeaking', (speaking: boolean) => {
 * **Sub-Engines**: `BrainEngine`, `BrainEngineOptions`, `SpeechEngine`, `SpeechEngineOptions`, `SkinEngine`, `SkinEngineOptions`, `ToolsEngine`, `ToolsEngineOptions`, `I18nEngine`, `I18nEngineOptions`, `I18nEngineState`, `UiDom`, `UiEngineState`, `UiContext`
 * **I18n & Dictionaries**: `SupportedLocale`, `LocaleLabelInfo`, `TranslationDictionary`, `TranslateFunction`, `LocaleChangeListener`, `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `LOCALE_LABELS`, `DEFAULT_I18N_MESSAGES`, `validateI18nEngine`, `resolveLocalized`, `formatParams`
 * **Brain & Memory**: `LLMMessage<TContent>`, `BrainCompressionOptions`, `MemoryData`, `MemoryAdapter`, `KnowledgeEntry`, `ChatLogItem`, `ParsedToolCall`, `ChatHistoryItem`, `MemoryInstance`, `PersonaProfile`, `CustomModeConfig`, `ModeMemoryBucket`, `MemoryClearTarget`, `PromptPlaceholder`, `DataFenceTag`, `PROMPT_PLACEHOLDER_MAP`, `DATA_FENCE_TAG_MAP`, `MEMORY_CLEAR_TARGET_MAP`, `CURRENT_MODE_MEMORY_VERSION`, `DEFAULT_ISOLATE_MODE_HISTORY`
-* **AI Provider**: `AiProviderFetchSettingFactory`, `AiProviderFetchPayloadFactory`, `AiProviderToolCallExtractor`, `AiProviderOptions`, `AiProviderEngine`
-* **Skin & Spatial**: `Skin2DConfig`, `Skin3DConfig`, `Skin3DCameraConfig`, `Skin3DModelConfig`, `Renderer2D`, `Renderer3D`, `Point2D`, `Vector2Coord`, `Vector2Tuple`, `Vector2Input`, `Vector3Coord`, `Vector3Tuple`, `Vector3Input`, `Vector3Scale`
+* **AI Provider**: `AiProviderFetchOptionsFactory`, `AiProviderFetchPayloadFactory`, `AiProviderToolCallExtractor`, `AiProviderOptions`, `AiProviderEngine`
+* **Skin & Spatial**: `Skin2DConfig`, `Skin3DConfig`, `Skin3DCameraConfig`, `Skin3DModelConfig`, `Skin3DActionConfig`, `Skin3DGestureConfig`, `Renderer2D`, `Renderer3D`, `Point2D`, `Vector2Coord`, `Vector2Tuple`, `Vector2Input`, `Vector3Coord`, `Vector3Tuple`, `Vector3Input`, `Vector3Scale`
 * **Tools**: `ToolDefinition`, `ToolRouteCandidate`, `ToolExecutePayload`, `PendingToolState`, `ToolOfferInfo`, `ToolInputRequiredInfo`, `ToolAmbiguousInfo`, `ToolConfirmInfo`, `ToolCancelInfo`, `ToolExecuteInfo`, `ToolResultData`
 * **Extensible Literal Unions**: `AvatarMode`, `Gender`, `FitMode`, `EngineMode`, `AutoContinueMode`, `ChatRole`, `ReasoningMode`, `ToolEventName`
 * **Resolvers**: `LocalizableOrResolver<T, C>`, `DynamicTextOrResolver<C>`, `AutoContinuePromptResolver`
@@ -1538,7 +1555,7 @@ export interface AiAvatarWidget {
 
   // AI Provider & Headers
   readonly isAiProviderReady: boolean;
-  pingAiProvider(fetchSetting?: RequestInit | null): Promise<boolean>;
+  pingAiProvider(fetchOptions?: RequestInit | null): Promise<boolean>;
   aiProviderHeaders: Readonly<Record<string, string>>;
   setAiProviderHeaders(newHeaders: Record<string, string>): void;
 
@@ -1735,7 +1752,7 @@ The source code created in this package is licensed under the **[MIT License](LI
 yarn test:typecheck
 yarn lint
 
-# 2. Run Vitest unit tests (753 tests across 44 suites covering Brain, Speech, Skin, Tools, Memory, UI, Store, Orchestrator — 100% pass rate)
+# 2. Run Vitest unit tests (755 tests across 44 suites covering Brain, Speech, Skin, Tools, Memory, UI, Store, Orchestrator — 100% pass rate)
 yarn test:unit
 
 # 3. Vitest watch mode & UI dashboard
@@ -1836,7 +1853,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Converged multi-argument positional signatures (`updateVoiceStatus`, `updateMicState`, `updateBubble`, `initSkinModeChangeButton`) to pure Options objects, removed the dead `onTapTimer` property, and unified the 2D/3D skin mode toggle across all four layers (`skinModeButtonEl`, `#btn-skin-mode`, `enableSkinModeToggle`, and `ui.skinMode.ariaLabel`).
     - Created `createUiStore` (`createBaseStore<UiEngineState>`), implemented UI-owned 6-second `bubbleTimer` (`DEFAULT_BUBBLE_DISMISS_MS` in `core/constants.ts`) and `uiDom.toast()`, decoupled `events.ts` and `history.ts` from `speechEngine.spokenDisplayText`, and migrated to `playbackRate` and `consecutiveNoSpeechCount`.
     - Added the `@ai-avatar-bot/sdk/ui` subpath export, `CustomEnginesConfig.ui` custom engine replacement, automatic default `#stage` creation in `initUi(container)`, standalone self-driven `isMinimal` / `isHistoryOpen` DOM state synchronization (`[css-is-minimal]` / `[css-is-open]` + `inert` + 13 snake_case CSS custom properties), and shared defensive CSS visibility fallback helpers (`core/ui/utils.ts`).
-  - **Cross-Engine Dual-Track & Brain Encapsulation Convergence (Pending with TODO 1 & TODO 4 📋)**: Wire up subscription to Brain's visual `displayText` track, migrate `isMuted` / `continuousMode`, align `i18nEngine` parameter names and `langButtonEl` label SSOT, add 5 brain status i18n dictionary keys, and replace white-box brain memory access with `brainEngine.clearHistory()`.
+  - **Cross-Engine Dual-Track & Brain Encapsulation Convergence (Pending with TODO 1 & TODO 4 📋)**: Wire up subscription to Brain's visual `displayText` track, align `langButtonEl` label SSOT, add 5 brain status i18n dictionary keys, and replace white-box brain memory access with `brainEngine.clearHistory()` *(migrating `isMuted` / `isContinuousSession`, `voiceLive.isActive`, and `i18nEngine` parameter names completed in TODO-7 Stage 6 ✅)*.
 
 ### 📌 TODO 6: Cross-Engine I18n Dictionary Single Source of Truth (SSOT) & Locale Synchronization Specification (I18n Internal Tier 1 Completed ✅ / Pending Cross-Engine Convergence 📋)
 - **Specification**: Tracked in [Cross-Engine I18n Dictionary SSOT & Locale Sync RFC](./docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md).
@@ -1848,8 +1865,8 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Implemented recursive `deepMergeDictionary` and per-instance `localeLabels` state (supporting `options.localeLabels` and dynamic label registration via `addMessages`), removed the redundant `'ui.lang.buttonText'` key in favor of `LOCALE_LABELS.shortLabel`, widened `AvatarBotOptions.i18nMessages` to `Record<string, TranslationDictionary>`, and renamed `ui.engine.ariaLabel` to `ui.skinMode.ariaLabel` across all 4 locales.
   - **Cross-Engine Dictionary SSOT & Locale Sync Convergence (Pending with TODO 1, TODO 4, TODO 5 📋)**: Wire up the 21 unreferenced dictionary keys, centralize remaining hardcoded Chinese strings across sub-engines (UI brain status hints, STT status messages, rolling summary prompts, Tools interactive & validation messages) into `locales/*.ts`, and eliminate top-level `onLocaleChange` triple-firing *(async `customEngines.i18n` + `validateI18nEngine` integration completed in TODO-7 Stage 4 ✅; `ui.skinMode.ariaLabel` completed in Stage 5 ✅)*.
 
-### 📌 TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (Stages 1–5 Completed ✅ / Stage 6 Scheduled 📋)
-- **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md).
+### ✅ TODO 7: Orchestrator (`core/orchestrator`) & Shared Layer (`core/constants`, `core/types`, `core/plugins`) Step-by-Step Refactoring Checklist (All 6 Stages Completed ✅)
+- **Specification**: Tracked in [Orchestrator & Shared Layer Step-by-Step Audit & Refactoring Master Checklist](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) & [API Naming Conventions](./docs/API_NAMING_CONVENTIONS.md).
 - **Background**: Following the completion of individual sub-engine audits, a comprehensive 6-stage checklist was established to audit and converge the orchestrator and shared foundation layers ahead of `v1.0.0`.
 - **Delivered Milestones & Next Steps**:
   - **Stage 1: Shared Constants & Types Layer Convergence (Completed ✅)**:
@@ -1879,7 +1896,18 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Completed 4-layer naming consistency for the 2D/3D skin mode toggle by renaming `ui.engine.ariaLabel` ➔ `ui.skinMode.ariaLabel` (across all 4 locales) and `#btn-engine` ➔ `#btn-skin-mode`.
     - Built shared defensive CSS visibility helpers in `core/ui/utils.ts` (`isElementHiddenByStyle`, `applyHiddenFallback`, `applyOpacityHiddenFallback`, `applyStageMinimalFallback` — zero inline styles when CSS hides or animates an element, automatic fallback when CSS is omitted, and never setting `display: none` on `#stage` to protect WebGL canvases).
     - Enabled standalone `UiEngine` self-driven `isMinimal` (`[css-is-minimal]` + `inert`) and `isHistoryOpen` (`[css-is-open]` + `inert` + `aria-expanded`, fixing `onSetHistoryOpen` store sync), refactored `widget.showMinimalEl()` / `hiddenMinimalEl()`, unified all remaining `core/` UI visibility elements (`suggestionsEl`, `bubbleEl`, `skinModeButtonEl`, `voiceLiveEl`, `directWarnEl`), and exposed 13 snake_case CSS custom properties in `style/style.scss`.
-  - **Stage 6 (Scheduled for Subsequent Sessions 📋)**: Package-wide cross-engine parameter, option, and state property naming consistency audit ahead of `v1.0.0` GA.
+  - **Stage 6: Package-Wide Cross-Engine Naming Consistency Audit & Bug Fixes (Completed ✅)**:
+    - Formalized package-wide naming rules and deliberate-retention Architecture Decision Records (ADRs) in [`docs/API_NAMING_CONVENTIONS.md`](./docs/API_NAMING_CONVENTIONS.md) — covering the 4-tier boolean boundary, two-tier prefix rule, `<domain>Engine` naming, internal `resolved*` vs `safe*` conventions, `*Options` / `*Config` / `*Params` taxonomy, and event callback tenses.
+    - **Skin (`core/skin`)**: Renamed `SkinEngine.switching` ➔ `isSwitching: boolean`, `Skin3DActionOption` / `Skin3DGestureOption` ➔ `Skin3DActionConfig` / `Skin3DGestureConfig`, `onGesture` ➔ `onGestureStart`, and removed unused `VRMSettings` alias.
+    - **Speech (`core/speech`)**: Standardized `convoOn` / `continuousMode` ➔ `isContinuousSession` (`STTEngineOptions.getContinuousSession`) and `ttsMuted` ➔ `isMuted`, and cleared all 16 legacy `@deprecated` speech aliases.
+    - **Brain (`core/brain`)**: Converged standalone `AiProviderOptions` and `LLMEngineOptions` to pure unprefixed field names (fixing 3 default-shadowing bugs on `model` / `maxTokens` / `isStream` in `initAiProvider` with regression tests), renamed `AiProviderEngine.ready` ➔ `isReady`, `LLMEngine.supported` ➔ `isSupported`, `BrainEngineOptions.llmIsStream` ➔ `webLlmIsStream`, `*FetchSetting*` ➔ `*FetchOptions*`, `onChatHistoryChanged` ➔ `onChatHistoryChange`, `onSummaryUpdated` ➔ `onSummaryUpdate`, and removed the remaining 2 `@deprecated` brain aliases.
+    - **UI & Orchestrator (`core/ui`, `core/orchestrator`)**: Renamed `UiVoiceLiveState.active` ➔ `isActive`, `VoiceStatusOptions.i18n` / `MicStateOptions.i18n` ➔ `i18nEngine`, aligned `NormalizedOptionsResult` (`isMinimal`, `gender`, `neuralVoice`, `avatarMode`) and `SetupSpeechParams.neuralVoice`, exposed top-level `webLlmIsStream`, `aiProviderChatUrl`, `onStreamStart`, `onGestureStart/End/Error`, `onModelChangeError`, and fixed 2 forwarding bugs where `onVrmFileChangeSuccess(vrmUrl)` and `onModelChangeEnd(renderer, newMode)` dropped arguments.
+
+### 📌 Future Feature: Gesture-in-Progress Events & Playback State (`SkinEngine`)
+- **Background**: `onGestureStart` / `onGestureEnd` currently wrap gesture dispatch rather than tracking live playback frames or true animation completion.
+- **Planned Enhancements**:
+  - Add reactive gesture playback state to `SkinEngineState` (e.g., `isPlayingGesture: boolean`, `activeGesture: string | null`).
+  - Introduce gesture-in-progress event support (e.g., `onGestureProgress` / frame progress notifications) and align `onGestureEnd` with true animation completion (`THREE.AnimationMixer` `finished` event for 3D VRM and Live2D motion end callbacks for 2D).
 
 ---
 

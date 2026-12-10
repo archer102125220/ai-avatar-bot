@@ -8,7 +8,7 @@
 繁體中文 | [English](./README.md) | [🎮 線上 Beta 試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app) | [📦 NPM 套件頁](https://www.npmjs.com/package/@ai-avatar-bot/sdk)
 
 > [!IMPORTANT]
-> **🚧 公開預覽版公告 (`Public Beta - v1.0.0-beta.x`)**：`@ai-avatar-bot/sdk` 現已於 npm 發布**公開 Beta 測試版**，並提供[線上互動試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app)。雙外觀渲染（Live2D/VRM）、語音互動（STT/TTS）、長對話記憶壓縮與工具調用管線均已完成完整自動化驗證（44 個測試套件共 753 項單元測試），同時持續推進**大腦引擎領域中立化解耦重構**（詳見 [規格書與藍圖](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)），旨在 `v1.0.0` 正式版前完成認知推論回呼與語音/外觀名詞的純淨解耦。Beta 預覽期間請指定 `@beta` 標籤安裝：`npm install @ai-avatar-bot/sdk@beta`。
+> **🚧 公開預覽版公告 (`Public Beta - v1.0.0-beta.x`)**：`@ai-avatar-bot/sdk` 現已於 npm 發布**公開 Beta 測試版**，並提供[線上互動試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app)。雙外觀渲染（Live2D/VRM）、語音互動（STT/TTS）、長對話記憶壓縮與工具調用管線均已完成完整自動化驗證（44 個測試套件共 755 項單元測試）並建立完整[API 命名與設計規範](./docs/API_NAMING_CONVENTIONS.md)，同時持續推進**大腦引擎領域中立化解耦重構**（詳見 [規格書與藍圖](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)），旨在 `v1.0.0` 正式版前完成認知推論回呼與語音/外觀名詞的純淨解耦。Beta 預覽期間請指定 `@beta` 標籤安裝：`npm install @ai-avatar-bot/sdk@beta`。
 
 > 輕量、嚴格型別約束、模組化且零框架依賴的網頁端 AI 虛擬數位人（2D Live2D / 3D VRM）互動 SDK。
 
@@ -64,7 +64,7 @@
   * 基於現代 TypeScript（ES2022+ / Bundler 模組解析）從頭構建。
   * 完整導出高精準度 `.d.ts` 定義檔與 JSDoc 詳細註釋，在 VS Code、WebStorm、Cursor 中提供最直接的型別提示與介面說明。
 * 🧠 **多層次 AI 大腦 (Brain Engine)**：
-  * 支援雲端 AI 提供者（Ollama、vLLM、OpenAI 相容 API），具備專屬強型別工廠勾子（`AiProviderFetchSettingFactory`, `AiProviderFetchPayloadFactory`）。
+  * 支援雲端 AI 提供者（Ollama、vLLM、OpenAI 相容 API），具備專屬強型別工廠勾子（`AiProviderFetchOptionsFactory`, `AiProviderFetchPayloadFactory`）。
   * 支援瀏覽器端端側推論（基於 WebGPU 的 WebLLM，完全離線、保護隱私）。
   * 內建智慧三層自動降級機制（AI Provider ➔ WebLLM ➔ 關鍵字檢索後備）。
 * 🗣️ **全雙工/連續對話語音系統 (Speech Engine)**：
@@ -540,13 +540,14 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | :--- | :--- | :--- | :--- |
 | `enableAiProvider` | `boolean` | `false` | 是否啟用遠端雲端 AI 服務提供者（Ollama / 自建 API）。 |
 | `aiProviderBaseUrl` | `string` | `''` | 遠端 AI 伺服器 API 基礎端點。 |
+| `aiProviderChatUrl` | `string` | `'/chat/completions'` | 自訂遠端 AI 伺服器對話補全端點路徑或完整網址。 |
 | `aiProviderPingUrl` | `string` | `undefined` | 自訂遠端 AI 伺服器探活健康檢查端點。若未提供則依據 `baseUrl` 自動推導（Ollama 自動使用 `/api/tags`，OpenAI 相容端點自動使用 `/models`）。 |
 | `aiProviderAutoPing` | `AiProviderPingStrategy` (`'eager' \| 'lazy' \| 'manual' \| false`) | `'eager'` | AI Provider 初始化探活策略：`'eager'`（背景非阻塞探活，首頁秒開不卡頓）、`'lazy'`（延遲至發送首個問題時探活）、`'manual'` 或 `false`（完全手動探活）。 |
 | `aiProviderModel` | `string` | `'hermes3:latest'` | 遠端 AI 模型名稱識別碼（預設為具備完整工具調用與推論之旗艦模型）。 |
 | `aiProviderHeaders` | `Record<string, string>` | `undefined` | 隨所有 AI Provider 請求發送之自訂 HTTP 標頭（例如 `Authorization`、`x-api-key`、代理或租戶辨識標頭等）。 |
-| `aiProviderIsStream` | `boolean` | `true` | 是否啟用 AI Provider 串流輸出模式。 |
+| `aiProviderIsStream` | `boolean` | `false` | 是否啟用**遠端 AI Provider** 的 SSE 串流輸出模式（預設 `false` 以相容未開串流之企業代理或純 JSON 後端；與控制本地 WebLLM 的 `webLlmIsStream` 區隔）。 |
 | `aiProviderMaxTokens` | `number` | `2048` | 遠端 AI 單次生成 Token 最大上限。 |
-| `aiProviderCreateFetchSetting` | `AiProviderFetchSettingFactory \| RequestInit` | `undefined` | 自訂 Fetch Header / RequestInit 配置工廠函式。 |
+| `aiProviderCreateFetchOptions` | `AiProviderFetchOptionsFactory \| RequestInit` | `undefined` | 自訂 Fetch Header / RequestInit 選項工廠函式或設定物件。 |
 | `aiProviderCreateFetchPayload` | `AiProviderFetchPayloadFactory \| Record<string, unknown> \| BodyInit` | `undefined` | 自訂 JSON 請求負載生成工廠函式。 |
 | `aiProviderResponseFormat` | `string \| Record<string, unknown>` | `undefined` | 遠端 AI 回應解析格式（`'sse'`, `'json'` 或自訂解析物件）。 |
 | `aiProviderExtractToolCalls` | `AiProviderToolCallExtractor` | `undefined` | 自串流 Chunk 中抽取 Tool Call 的型別化解析勾子。 |
@@ -555,6 +556,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `enableOomFallback` | `boolean` | `true` | 是否啟用 WebGPU 顯存不足時的自動降級機制。 |
 | `reasoning` | `ReasoningOptions` | `{ mode: 'auto', showThinkingInBubble: true }` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程設定（`mode`: `'auto' \| 'always' \| 'never'`, `showThinkingInBubble`: `boolean`, `promptDirective?`: `string \| ((locale: string) => string) \| false`）。推論輸出穩定度目前尚在驗證中。 |
 | `llmMaxTokens` | `number` | `1024` | WebLLM 模型單次回應 Token 最大限制。 |
+| `webLlmIsStream` | `boolean` | `true` | 是否啟用**瀏覽器內建 WebLLM** 串流輸出模式（預設 `true`，於端側生成時即時顯示逐字字幕並逐句播放語音；與控制遠端 AI 伺服器、預設 `false` 的 `aiProviderIsStream` 明確區隔）。 |
 | `preloadWebLLM` | `boolean` | `false` | 是否在初始化時即刻預載 WebLLM 權重。 |
 | `autoFallbackWebLLM` | `boolean` | `true` | 當遠端 AI 失敗時是否自動降級至本地 WebLLM。 |
 | `enableAutoContinue` | `boolean` | `false` | 是否在回答被 Token 截斷時自動接續生成。 |
@@ -608,7 +610,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `enableModelDrop` | `boolean` | `false` | 是否允許拖曳 `.vrm` 檔案換裝（基於安全考量預設關閉）。 |
 | `enableSkinModeToggle` | `boolean` | `true` | 當同時具備 2D 與 3D 模型時是否顯示 2D/3D 外觀模式切換按鈕。 |
 | `gesture` | `SkinUnifiedGestureHandler` | `undefined` | 全域統一動作攔截器 `(engine, gestureName, context) => Promise<void> \| void`，可自訂動作邏輯或委派至 `context.gesture2D` / `context.gesture3D`。 |
-| `tapGestures` | `string[] \| Skin3DActionItem[]` | `['goodbye', 'bow', 'waiting']` (3D) | 點擊虛擬人時隨機播放的動作清單。3D 與 2D 皆可作為點擊動作來源，亦支援物件設定如 `{ action: 'waiting', pointerLook: false }`。 |
+| `tapGestures` | `string[] \| Skin3DActionConfig[]` | `['goodbye', 'bow', 'waiting']` (3D) | 點擊虛擬人時隨機播放的動作清單。3D 與 2D 皆可作為點擊動作來源，亦支援物件設定如 `{ name: 'waiting', pointerLook: false }`。 |
 | `tapMotions` | `string[]` | `undefined` | Live2D 2D 專屬的隨機點擊動作群組名稱陣列。 |
 | `motionMap` | `Record<string, string>` | `{}` | Live2D 2D 自訂動作對照表（例如 `{ wave: 'SpecialWave' }`）。 |
 | `expressionMap` | `Record<string, string>` | `{}` | 2D/3D 通用自訂語意表情對照表（例如 `{ happy: 'MyCustomSmile' }`）。 |
@@ -645,6 +647,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onSpeakStart` | `(text: string) => void` | 單次發言或串流朗讀初次開口（第一句發聲）時觸發 1 次。 |
 | `onSpeaking` | `(text: string) => void` | 每一句語音實際開始播報時觸發（含單句與多句／串流連續朗讀之每一句）。 |
 | `onSpeakEnd` | `() => void` | 整段語音佇列全部播放結束時觸發 1 次。 |
+| `onStreamStart` | `() => void` | 大腦 LLM 串流生成開始時觸發。 |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | 正式回答文字串流增量抵達時觸發（透傳底層原生 Chunk）。 |
 | `onStreamEnd` | `(fullText: string) => void` | 大腦 LLM 串流生成文字完全結束時觸發。 |
 | `onReasoningStart` | `(info: ReasoningStartInfo) => void` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程開始時觸發（靜音軌）。 |
@@ -657,8 +660,10 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onAutoContinueEnd` | `(info: AutoContinueEndInfo) => void` | 接續迴圈完全結束時觸發。 |
 | `onAddChatMessage` | `(item: ChatLogItem) => void` | 新對話訊息加入面板時觸發。 |
 | `onUpdateChatMessage` | `(item: ChatLogItem) => void` | 既有對話訊息更新時觸發。 |
-| `onMicStateChange` | `(isListening: boolean, continuousMode: boolean) => void` | 麥克風錄音狀態切換時觸發。 |
-| `onVoiceStatusChange` | `(continuousMode: boolean, text?: string, state?: string, level?: number) => void` | 即時語音對話狀態切換時觸發。 |
+| `onChatHistoryChange` | `(history: ChatLogItem[]) => void` | 對話歷史紀錄清單發生變更時觸發。 |
+| `onSummaryUpdate` | `(summary: string) => void` | 記憶背景滾動摘要重新產出新內容時觸發（接收摘要字串，與布林狀態 `onSummarizingChange` 區隔）。 |
+| `onMicStateChange` | `(isListening: boolean, isContinuousSession: boolean) => void` | 麥克風錄音狀態切換時觸發。 |
+| `onVoiceStatusChange` | `(isContinuousSession: boolean, text?: string, state?: string, level?: number) => void` | 即時語音對話狀態切換時觸發。 |
 | `onLocaleChange` | `(locale: string, label?: string, shortLabel?: string) => void` | 目前啟用語系變更時觸發。 |
 | `onToolCall` | `(pendingToolData: Record<string, unknown>, widget?: AiAvatarWidget) => void` | 當工具觸發執行且未提供內聯 execute 處理函式時觸發。 |
 | `onToolOffer` | `(info: ToolOfferInfo, widget?: AiAvatarWidget) => void` | 向使用者提出工具執行提議（需確認或直接執行）時觸發。 |
@@ -673,8 +678,16 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onToolError` | `(info: ToolErrorInfo, widget: AiAvatarWidget) => unknown` | 工具執行發生例外時觸發（可回傳自訂錯誤給模型）。 |
 | `onBrainFallback` | `(fromEngine: string, toEngine: string, error: unknown) => void` | 大腦引擎在層級之間降級切換時觸發。 |
 | `onAiProviderConnecting` | `(...args: unknown[]) => void` | AI 伺服器發起連線探活時觸發。 |
-| `onAiProviderConnected` | `(response: unknown, fetchSetting?: unknown, aiProvider?: unknown, ...args: unknown[]) => void` | AI 伺服器探活成功並確認連線時觸發。 |
+| `onAiProviderConnected` | `(response: unknown, fetchOptions?: unknown, aiProvider?: unknown, ...args: unknown[]) => void` | AI 伺服器探活成功並確認連線時觸發。 |
 | `onAiProviderError` | `(error: Error, ...args: unknown[]) => void` | AI 伺服器探活失敗或連線異常時觸發。 |
+| `onGestureStart` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | 虛擬人開始播放肢體動作時觸發。 |
+| `onGestureEnd` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | 虛擬人肢體動作觸發流程完成時觸發。 |
+| `onGestureError` | `(error?: Error, gestureName?: string, skinEngine?: SkinEngine) => void` | 虛擬人動作查無名稱或執行失敗時觸發。 |
+| `onModelChangeStart` | `(newMode: EngineMode) => void` | 2D / 3D 外觀模式切換開始時觸發。 |
+| `onModelChangeEnd` | `(renderer: Renderer2D \| Renderer3D \| null, newMode: EngineMode) => void` | 2D / 3D 外觀模式切換完成時觸發。 |
+| `onModelChangeError` | `(error?: Error) => void` | 2D / 3D 外觀模式切換失敗時觸發。 |
+| `onVrmFileChangeSuccess` | `(vrmUrl?: string) => void` | 拖曳替換 `.vrm` 模型檔案載入成功時觸發。 |
+| `onVrmFileChangeFail` | `(error: Error) => void` | 拖曳替換 `.vrm` 模型檔案載入失敗時觸發。 |
 | `onError` | `(error: Error, widget: AiAvatarWidget) => void` | 發生未預期的運行時錯誤時觸發。 |
 
 ---
@@ -688,7 +701,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 ```typescript
 import { 
   initAvatarBot, 
-  type AiProviderFetchSettingFactory, 
+  type AiProviderFetchOptionsFactory, 
   type AiProviderFetchPayloadFactory,
   type LLMMessage 
 } from '@ai-avatar-bot/sdk';
@@ -707,14 +720,14 @@ const createOllamaPayload: AiProviderFetchPayloadFactory = (
   });
 };
 
-// 2. 強型別的 Fetch 配置工廠
-const createOllamaFetchSetting: AiProviderFetchSettingFactory = (
+// 2. 強型別的 Fetch 選項工廠
+const createOllamaFetchOptions: AiProviderFetchOptionsFactory = (
   messages,
   model,
-  defaultSetting
+  defaultFetchOptions
 ) => {
   return {
-    ...defaultSetting,
+    ...defaultFetchOptions,
     headers: {
       'Content-Type': 'application/json'
     }
@@ -727,10 +740,14 @@ const widget = await initAvatarBot({
   aiProviderBaseUrl: 'http://localhost:11434/api/chat',
   aiProviderModel: 'qwen2.5:latest',
   aiProviderCreateFetchPayload: createOllamaPayload,
-  aiProviderCreateFetchSetting: createOllamaFetchSetting,
+  aiProviderCreateFetchOptions: createOllamaFetchOptions,
   autoFallbackWebLLM: true
 });
 ```
+
+> **💡 雙引擎串流開關比較（`webLlmIsStream` vs `aiProviderIsStream`）**：本 SDK 刻意將本地端側模型與遠端伺服器的串流開關獨立分開，對應不同場景之預設權衡：
+> - **`webLlmIsStream`**（預設 **`true`**）：控制瀏覽器內建 WebGPU WebLLM 的串流輸出。因本地端無跨網代理限制且整段生成較慢，預設開啟以實現即時逐字字幕與逐句語音播放。
+> - **`aiProviderIsStream`**（預設 **`false`**）：控制遠端 AI 伺服器的 SSE 串流輸出。考量企業內部代理或自訂 API 端點常以標準非串流 JSON 回應，預設關閉以保開箱即用；若連線端點支援 OpenAI / Ollama / vLLM SSE 串流，將其設為 `true` 即可啟用即時串流。
 
 #### 1.1 AI 伺服器健康探活與響應式連線狀態管理 (模式 A)
 
@@ -1504,8 +1521,8 @@ widget.speechEngine?.subscribe('isSpeaking', (speaking: boolean) => {
 * **各子引擎介面**：`BrainEngine`, `BrainEngineOptions`, `SpeechEngine`, `SpeechEngineOptions`, `SkinEngine`, `SkinEngineOptions`, `ToolsEngine`, `ToolsEngineOptions`, `I18nEngine`, `I18nEngineOptions`, `I18nEngineState`, `UiDom`, `UiEngineState`, `UiContext`
 * **多國語系與字典 (I18n)**：`SupportedLocale`, `LocaleLabelInfo`, `TranslationDictionary`, `TranslateFunction`, `LocaleChangeListener`, `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `LOCALE_LABELS`, `DEFAULT_I18N_MESSAGES`, `validateI18nEngine`, `resolveLocalized`, `formatParams`
 * **大腦與記憶**：`LLMMessage<TContent>`, `BrainCompressionOptions`, `MemoryData`, `MemoryAdapter`, `KnowledgeEntry`, `ChatLogItem`, `ParsedToolCall`, `ChatHistoryItem`, `MemoryInstance`, `PersonaProfile`, `CustomModeConfig`, `ModeMemoryBucket`, `MemoryClearTarget`, `PromptPlaceholder`, `DataFenceTag`, `PROMPT_PLACEHOLDER_MAP`, `DATA_FENCE_TAG_MAP`, `MEMORY_CLEAR_TARGET_MAP`, `CURRENT_MODE_MEMORY_VERSION`, `DEFAULT_ISOLATE_MODE_HISTORY`
-* **AI Provider**：`AiProviderFetchSettingFactory`, `AiProviderFetchPayloadFactory`, `AiProviderToolCallExtractor`, `AiProviderOptions`, `AiProviderEngine`
-* **外觀與幾何座標**：`Skin2DConfig`, `Skin3DConfig`, `Skin3DCameraConfig`, `Skin3DModelConfig`, `Renderer2D`, `Renderer3D`, `Point2D`, `Vector2Coord`, `Vector2Tuple`, `Vector2Input`, `Vector3Coord`, `Vector3Tuple`, `Vector3Input`, `Vector3Scale`
+* **AI Provider**：`AiProviderFetchOptionsFactory`, `AiProviderFetchPayloadFactory`, `AiProviderToolCallExtractor`, `AiProviderOptions`, `AiProviderEngine`
+* **外觀與幾何座標**：`Skin2DConfig`, `Skin3DConfig`, `Skin3DCameraConfig`, `Skin3DModelConfig`, `Skin3DActionConfig`, `Skin3DGestureConfig`, `Renderer2D`, `Renderer3D`, `Point2D`, `Vector2Coord`, `Vector2Tuple`, `Vector2Input`, `Vector3Coord`, `Vector3Tuple`, `Vector3Input`, `Vector3Scale`
 * **工具管理**：`ToolDefinition`, `ToolRouteCandidate`, `ToolExecutePayload`, `PendingToolState`, `ToolOfferInfo`, `ToolInputRequiredInfo`, `ToolAmbiguousInfo`, `ToolConfirmInfo`, `ToolCancelInfo`, `ToolExecuteInfo`, `ToolResultData`
 * **可擴充字面量聯集**：`AvatarMode`, `Gender`, `FitMode`, `EngineMode`, `AutoContinueMode`, `ChatRole`, `ReasoningMode`, `ToolEventName`
 * **動態解析型別**：`LocalizableOrResolver<T, C>`, `DynamicTextOrResolver<C>`, `AutoContinuePromptResolver`
@@ -1540,7 +1557,7 @@ export interface AiAvatarWidget {
 
   // AI Provider 與自訂標頭
   readonly isAiProviderReady: boolean;
-  pingAiProvider(fetchSetting?: RequestInit | null): Promise<boolean>;
+  pingAiProvider(fetchOptions?: RequestInit | null): Promise<boolean>;
   aiProviderHeaders: Readonly<Record<string, string>>;
   setAiProviderHeaders(newHeaders: Record<string, string>): void;
 
@@ -1737,7 +1754,7 @@ const unsubscribe = i18n.subscribe('locale', (newLocale, prevLocale) => {
 yarn test:typecheck
 yarn lint
 
-# 2. 執行 Vitest 單元測試（44 個測試套件共 753 項測試，涵蓋大腦推論、語音、外觀、工具、記憶、UI、Store、協調器，100% 通過）
+# 2. 執行 Vitest 單元測試（44 個測試套件共 755 項測試，涵蓋大腦推論、語音、外觀、工具、記憶、UI、Store、協調器，100% 通過）
 yarn test:unit
 
 # 3. Vitest 監聽與視覺化 UI 儀表板
@@ -1838,7 +1855,7 @@ yarn test:smoke
     - 將多位置參數之 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 全面收斂為純淨 Options 物件簽名（移除舊多載），刪除 `onTapTimer` 死屬性，並將 2D/3D 外觀切換按鈕四層命名統一收斂為 `skinModeButtonEl`、`#btn-skin-mode`、`enableSkinModeToggle` 與 `ui.skinMode.ariaLabel`。
     - 建立 `createUiStore`（`createBaseStore<UiEngineState>`），實作 UI 自主 6 秒 `bubbleTimer`（`DEFAULT_BUBBLE_DISMISS_MS` 集中於 `core/constants.ts`）與 `uiDom.toast()`，`events.ts` 與 `history.ts` 徹底脫離 `speechEngine.spokenDisplayText`，並遷移至 `playbackRate` 與 `consecutiveNoSpeechCount`。
     - 補齊 `@ai-avatar-bot/sdk/ui` 獨立子路徑匯出、`CustomEnginesConfig.ui` 整顆引擎取代支援、`initUi(container)` 自動建立預設 `#stage`、獨立自驅動 `isMinimal` / `isHistoryOpen` DOM 狀態同步（`[css-is-minimal]` / `[css-is-open]` ＋ `inert` ＋ 13 個底線 `_` CSS 變數），以及共用防呆樣式偵測／保底函式（`core/ui/utils.ts`）。
-  - **跨引擎雙軌與大腦封裝收網（待與 TODO 1 & TODO 4 一併執行 📋）**：接上大腦視覺軌 `displayText` 訂閱、遷移 `isMuted` / `continuousMode`、對齊 `i18nEngine` 參數名與 `langButtonEl` 顯示文字單一來源、補齊 5 處大腦狀態 i18n 字典，並改由大腦公開方法 `clearHistory()` 與狀態門面取代白箱存取。
+  - **跨引擎雙軌與大腦封裝收網（待與 TODO 1 & TODO 4 一併執行 📋）**：接上大腦視覺軌 `displayText` 訂閱、對齊 `langButtonEl` 顯示文字單一來源、補齊 5 處大腦狀態 i18n 字典，並改由大腦公開方法 `clearHistory()` 與狀態門面取代白箱存取 *(註：`isMuted` / `isContinuousSession`、`voiceLive.isActive` 與 `i18nEngine` 參數名對齊已於 TODO-7 階段六完成 ✅)*。
 
 ### 📌 TODO 6：跨引擎國際化字典單一事實來源（SSOT）與語系同步收網規格書（I18n 本體 Tier 1 已完成 ✅ / 待跨引擎收網 📋）
 - **規格書追蹤**：詳見 [跨引擎國際化字典 SSOT 與語系同步規格書 (RFC)](./docs/TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)。
@@ -1850,8 +1867,8 @@ yarn test:smoke
     - 實作 `deepMergeDictionary` 深層字典合併與實例獨立 `localeLabels` 狀態（支援 `options.localeLabels` 與 `addMessages` 動態擴充標籤），移除與 `LOCALE_LABELS.shortLabel` 重複的 `'ui.lang.buttonText'`，將 `AvatarBotOptions.i18nMessages` 型別擴展為 `Record<string, TranslationDictionary>`，並將四語系 `ui.engine.ariaLabel` 正名為 `ui.skinMode.ariaLabel`。
   - **跨引擎字典 SSOT 與語系同步收網（待與 TODO 1、TODO 4、TODO 5 一併執行 📋）**：接通 21 個未引用死鍵、將各引擎剩餘硬編碼繁中字串（UI 大腦提示、STT 狀態、滾動摘要 Prompt、Tools 互動與驗證訊息）全面納管至 `locales/*.ts`，並消除頂層 `onLocaleChange` 三重觸發 *(註：`customEngines.i18n` 非同步工廠與 `validateI18nEngine` 驗證已於 TODO-7 階段四完成 ✅；`ui.skinMode.ariaLabel` 已於階段五完成 ✅)*。
 
-### 📌 TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（階段一～五已完成 ✅ / 階段六待後續推進 📋）
-- **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)。
+### ✅ TODO 7：協調器 (`core/orchestrator`) 與共用層 (`core/constants`, `core/types`, `core/plugins`) 逐步重構追蹤清單（全六階段已完成 ✅）
+- **規格書追蹤**：詳見 [協調器與共用層逐步檢視與重構追蹤清單](./docs/TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與 [API 命名與設計規範](./docs/API_NAMING_CONVENTIONS.md)。
 - **背景**：各子引擎本體重構完畢後，針對協調器與引擎外共用層進行全面盤點，分為六個階段逐步討論與收斂。
 - **階段成果與規劃**：
   - **階段一：共用常數與型別層收斂（已完成 ✅）**：
@@ -1881,7 +1898,18 @@ yarn test:smoke
     - 將 2D/3D 外觀切換按鈕無障礙鍵與 DOM ID 正名為 `ui.skinMode.ariaLabel`（四語系同步）與 `#btn-skin-mode`，達成與 `skinModeButtonEl`、`enableSkinModeToggle` 四層一致。
     - 於 `core/ui/utils.ts` 建立共用防呆樣式偵測與保底函式（`isElementHiddenByStyle`、`applyHiddenFallback`、`applyOpacityHiddenFallback`、`applyStageMinimalFallback`）：有 CSS 隱藏或進行中轉場動畫時零 inline style 侵入，無 CSS 時自動保底，且 `#stage` 專屬避開 `display: none` 保護 WebGL 畫布。
     - 落實獨立 `UiEngine` 自驅動 `isMinimal`（`[css-is-minimal]` ＋ `inert`）與 `isHistoryOpen`（`[css-is-open]` ＋ `inert` ＋ `aria-expanded`，修復 `onSetHistoryOpen` Store 失步），重構 `widget.showMinimalEl()` / `hiddenMinimalEl()`，統一收斂全 `core/` 顯隱元素（`suggestionsEl`、`bubbleEl`、`skinModeButtonEl`、`voiceLiveEl`、`directWarnEl`），並於 `style/style.scss` 開放 13 個底線 `_` 命名 CSS 變數。
-  - **階段六（待後續 Session 推進 📋）**：於 `v1.0.0` 正式版前執行全套件跨引擎參數、設定與狀態屬性命名一致性總體檢。
+  - **階段六：全套件跨引擎參數、狀態與介面屬性命名一致性總體檢與 Bug 修復（已完成 ✅）**：
+    - 新增持久化規範文件 [`docs/API_NAMING_CONVENTIONS.md`](./docs/API_NAMING_CONVENTIONS.md)，明定布林四層邊界、頂層／子模組雙層前綴規則、`<domain>Engine` 零例外命名、內部變數 `resolved*` vs `safe*` 慣例、`*Options` / `*Config` / `*Params` 後綴分工以及 5 組刻意保留之事件命名（ADR）。
+    - **外觀引擎 (`core/skin`)**：`SkinEngine.switching` ➔ `isSwitching: boolean`、`Skin3DActionOption` / `Skin3DGestureOption` ➔ `Skin3DActionConfig` / `Skin3DGestureConfig`、`onGesture` ➔ `onGestureStart`，並移除 0 引用別名 `VRMSettings`。
+    - **語音引擎 (`core/speech`)**：全面正名為 `isContinuousSession`（搭配 `STTEngineOptions.getContinuousSession`）與 `isMuted`，並清倉全部 16 處 `@deprecated` 舊別名。
+    - **大腦引擎 (`core/brain`)**：將獨立 `AiProviderOptions` 與 `LLMEngineOptions` 全面收斂為純淨無前綴欄位（同步修復 `initAiProvider` 中 `model` / `maxTokens` / `isStream` 被預設值覆蓋之 3 個 Bug 並補齊回歸測試）；正名 `AiProviderEngine.isReady`、`LLMEngine.isSupported`、`BrainEngineOptions.webLlmIsStream`、`*FetchOptions*`、`onChatHistoryChange`、`onSummaryUpdate`，並移除最後 2 處 `@deprecated` 舊別名。
+    - **UI 與協調器 (`core/ui`, `core/orchestrator`)**：正名 `UiVoiceLiveState.isActive`、`VoiceStatusOptions.i18nEngine` / `MicStateOptions.i18nEngine`，對齊 `NormalizedOptionsResult`（`isMinimal` / `gender` / `neuralVoice` / `avatarMode`）與 `SetupSpeechParams.neuralVoice`；頂層補齊透傳 `webLlmIsStream`、`aiProviderChatUrl`、`onStreamStart`、`onGestureStart/End/Error`、`onModelChangeError`，並修復 `onVrmFileChangeSuccess(vrmUrl)` 與 `onModelChangeEnd(renderer, newMode)` 參數漏傳 Bug。
+
+### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
+- **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。
+- **後續規劃**：
+  - 於 `SkinEngineState` 補齊動作播放中狀態（如 `isPlayingGesture: boolean`、`activeGesture: string | null`）。
+  - 擴充正在動作中的進度事件（如 `onGestureProgress`），並將 `onGestureEnd` 精準對齊至 3D Three.js `AnimationMixer` `finished` 事件與 2D Live2D 動作實際播完事件。
 
 ---
 

@@ -218,7 +218,7 @@ yarn build
   - AI 思維鏈推論過程 (Reasoning / Thinking) 與 `createStreamParser` 雙軌架構
   - 兩階段 WebGPU OOM 自適應平滑降級機制
   - 內建靜態資產同步 CLI (`sync`) 與 6+ 主流前端/全端框架整合外掛 (Vite, Next, Nuxt, Webpack...)
-  - 跨平台自動化測試（Vitest 44 個測試套件共 753 項單元測試、TypeScript 編譯檢查、Playwright E2E 冒煙測試，100% 通過）
+  - 跨平台自動化測試（Vitest 44 個測試套件共 755 項單元測試、TypeScript 編譯檢查、Playwright E2E 冒煙測試，100% 通過）
 - [ ] **階段三：Vue 3 & React 官方封裝元件庫 (`/vue`, `/react`)**
   - 開發 `<AiAvatarBot />` 元件與響應式 Hooks / Composables
 - [ ] **階段四：npm 公開發布與多套件生態維護**
