@@ -27,7 +27,9 @@ describe('Skin Cascade & Fallback Resolver', () => {
 
       expect(resolveCascadeValue(cascade, 'female', 'wave')).toBe('cute_wave');
       expect(resolveCascadeValue(cascade, 'male', 'wave')).toBe('cool_wave');
-      expect(resolveCascadeValue(cascade, undefined, 'wave')).toBe('common_wave');
+      expect(resolveCascadeValue(cascade, undefined, 'wave')).toBe(
+        'common_wave'
+      );
     });
 
     it('should fall back to base dictionary if gender override does not contain the key', () => {
@@ -46,8 +48,12 @@ describe('Skin Cascade & Fallback Resolver', () => {
         female: { specialPose: 'girl_pose' }
       };
 
-      expect(resolveCascadeValue(cascade, 'female', 'SPECIALPOSE')).toBe('girl_pose');
-      expect(resolveCascadeValue(cascade, 'male', 'GREETINGMOTION')).toBe('base_greeting');
+      expect(resolveCascadeValue(cascade, 'female', 'SPECIALPOSE')).toBe(
+        'girl_pose'
+      );
+      expect(resolveCascadeValue(cascade, 'male', 'GREETINGMOTION')).toBe(
+        'base_greeting'
+      );
     });
   });
 
@@ -110,14 +116,22 @@ describe('Skin Cascade & Fallback Resolver', () => {
         male: { smile: 'cool_smile' }
       };
 
-      expect(resolve2DExpression(expressionMap, 'female', 'smile')).toBe('cute_smile');
-      expect(resolve2DExpression(expressionMap, 'male', 'smile')).toBe('cool_smile');
-      expect(resolve2DExpression(expressionMap, undefined, 'smile')).toBe('base_smile');
+      expect(resolve2DExpression(expressionMap, 'female', 'smile')).toBe(
+        'cute_smile'
+      );
+      expect(resolve2DExpression(expressionMap, 'male', 'smile')).toBe(
+        'cool_smile'
+      );
+      expect(resolve2DExpression(expressionMap, undefined, 'smile')).toBe(
+        'base_smile'
+      );
     });
 
     it('should return undefined when expression is not found or empty', () => {
       expect(resolve2DExpression({}, 'female', 'angry')).toBeUndefined();
-      expect(resolve2DExpression({ empty: '' }, 'female', 'empty')).toBeUndefined();
+      expect(
+        resolve2DExpression({ empty: '' }, 'female', 'empty')
+      ).toBeUndefined();
     });
   });
 
@@ -167,7 +181,9 @@ describe('Skin Cascade & Fallback Resolver', () => {
       const action = resolve3DAction('idle-1', {
         vrmaRootPath: 'https://assets.my-avatar.com/vrma/'
       });
-      expect(action.url).toBe('https://assets.my-avatar.com/vrma/common/idle-1.vrma');
+      expect(action.url).toBe(
+        'https://assets.my-avatar.com/vrma/common/idle-1.vrma'
+      );
     });
 
     it('should allow user custom gestures cascade override', () => {
@@ -296,7 +312,10 @@ describe('Skin Cascade & Fallback Resolver', () => {
 
     it('should seamlessly incorporate partial user overrides', () => {
       const config = {
-        talkingPool: ['talking-1', { name: 'talking-2' as const, pointerLook: false }],
+        talkingPool: [
+          'talking-1',
+          { name: 'talking-2' as const, pointerLook: false }
+        ],
         greetings: {
           female: { name: 'standing-greeting' as const, pointerLook: false }
         }

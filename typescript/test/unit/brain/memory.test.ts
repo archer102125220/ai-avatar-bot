@@ -540,12 +540,18 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
 
         // Check assistant mode history
         const assistantHistory = memory.getHistory('assistant');
-        expect(assistantHistory.map((h) => h.content)).toContain('Assistant message');
-        expect(assistantHistory.map((h) => h.content)).not.toContain('Companion message');
+        expect(assistantHistory.map((h) => h.content)).toContain(
+          'Assistant message'
+        );
+        expect(assistantHistory.map((h) => h.content)).not.toContain(
+          'Companion message'
+        );
 
         // Check companion mode history
         const companionHistory = memory.getHistory('companion');
-        expect(companionHistory.map((h) => h.content)).toContain('Companion message');
+        expect(companionHistory.map((h) => h.content)).toContain(
+          'Companion message'
+        );
 
         // Check active mode getter
         expect(memory.getHistory()).toEqual(companionHistory);
@@ -693,7 +699,9 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
         expect(bucket.summary).toBe('支援模式對話摘要');
         expect(bucket.lastSummarizedTurnIndex).toBe(4);
         expect(fakeBrainEngine.memory.data.summary).toBe(''); // Global summary remains untouched!
-        expect(fakeBrainEngine.onSummaryUpdate).toHaveBeenCalledWith('支援模式對話摘要');
+        expect(fakeBrainEngine.onSummaryUpdate).toHaveBeenCalledWith(
+          '支援模式對話摘要'
+        );
 
         vi.useRealTimers();
       });

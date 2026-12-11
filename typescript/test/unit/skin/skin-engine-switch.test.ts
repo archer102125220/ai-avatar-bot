@@ -3,10 +3,7 @@ import { initSkinEngine, loadVRMFile } from '@/core/skin';
 import * as renderer3d from '@/core/skin/renderer-3d';
 import * as renderer2d from '@/core/skin/renderer-2d';
 import { ENGINE_MODE_MAP } from '@/core/constants';
-import type {
-  SkinEngine,
-  Renderer2D
-} from '@/core/skin/types';
+import type { SkinEngine, Renderer2D } from '@/core/skin/types';
 
 describe('Unit Test: core/skin/skin-engine-switch.js (2D/3D Mode Switching & VRM Drop)', () => {
   let stageEl: HTMLElement;

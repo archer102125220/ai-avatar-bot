@@ -398,9 +398,7 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
       );
       expect(summaryEl?.textContent).toBe('🤔 思考中…');
 
-      const contentEl = row.querySelector(
-        'div.history-item__thought-content'
-      );
+      const contentEl = row.querySelector('div.history-item__thought-content');
       expect(contentEl?.textContent).toBe('…');
     });
 
@@ -423,7 +421,9 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
 
       const historyListEl =
         uiDom.historyPanelEl.querySelector('#history-list')!;
-      expect(historyListEl.querySelectorAll('details.history-item__thought').length).toBe(0);
+      expect(
+        historyListEl.querySelectorAll('details.history-item__thought').length
+      ).toBe(0);
     });
 
     it('should support english localization for thought process and seconds unit', () => {

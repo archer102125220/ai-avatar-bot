@@ -125,7 +125,9 @@ describe('Unit Test: core/brain/web-llm.js', () => {
 
     it('should gracefully perform two-tier OOM adaptive fallback when primary model OOMs', async () => {
       vi.mocked(WebLLMModule.CreateMLCEngine)
-        .mockRejectedValueOnce(new Error('WebGPU out of memory allocation failure'))
+        .mockRejectedValueOnce(
+          new Error('WebGPU out of memory allocation failure')
+        )
         .mockResolvedValueOnce({
           chat: {
             completions: {
@@ -200,7 +202,9 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         onLoadError
       });
 
-      await expect(llm.load()).rejects.toThrow('WebGPU buffer allocation exceeds memory limits');
+      await expect(llm.load()).rejects.toThrow(
+        'WebGPU buffer allocation exceeds memory limits'
+      );
       expect(llm.state).toBe(STATE_MAP.ERROR);
       expect(onOomFallback).not.toHaveBeenCalled();
       expect(onLoadError).toHaveBeenCalledTimes(1);
@@ -1027,12 +1031,21 @@ describe('Unit Test: core/brain/web-llm.js', () => {
                 if (opt.stream === true) {
                   return (async function* () {
                     yield { choices: [{ delta: { content: '<think>步驟' } }] };
-                    yield { choices: [{ delta: { content: '一：分析問題\n' } }] };
-                    yield { choices: [{ delta: { content: '步驟二：得出結論</think>' } }] };
+                    yield {
+                      choices: [{ delta: { content: '一：分析問題\n' } }]
+                    };
+                    yield {
+                      choices: [
+                        { delta: { content: '步驟二：得出結論</think>' } }
+                      ]
+                    };
                     yield { choices: [{ delta: { content: '您好，' } }] };
                     yield {
                       choices: [
-                        { delta: { content: '這是解答！' }, finish_reason: 'stop' }
+                        {
+                          delta: { content: '這是解答！' },
+                          finish_reason: 'stop'
+                        }
                       ]
                     };
                   })();

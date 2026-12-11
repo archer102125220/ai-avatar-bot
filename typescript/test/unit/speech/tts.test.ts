@@ -557,9 +557,7 @@ describe('Unit Test: core/speech/tts.js', () => {
         ok: false,
         status: 503
       });
-      await expect(tts.preloadAudio('伺服器錯誤')).rejects.toThrow(
-        'http 503'
-      );
+      await expect(tts.preloadAudio('伺服器錯誤')).rejects.toThrow('http 503');
     });
 
     it('should fallback to browser speech synthesis when ttsEndpoint is empty', async () => {

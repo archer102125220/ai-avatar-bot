@@ -208,9 +208,7 @@ describe('Unit Test: core/skin/skin-engine-init.js (Init & DOM Setup)', () => {
       }) as SkinEngine;
       expect(engineWithoutCallbacks.onMounted?.()).toBeUndefined();
       expect(engineWithoutCallbacks.on2DError?.()).toBeUndefined();
-      expect(
-        engineWithoutCallbacks.on3DError?.()
-      ).toBeUndefined();
+      expect(engineWithoutCallbacks.on3DError?.()).toBeUndefined();
     });
 
     it('should reject when playing an empty gesture name', async () => {

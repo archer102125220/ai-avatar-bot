@@ -91,9 +91,7 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
 
     parser.feed('<thought>Considering algorithmic complexity...</thought>');
     expect(parser.getState()).toBe(STREAM_PARSER_STATE.ANSWERING);
-    expect(parser.getReasoning()).toBe(
-      'Considering algorithmic complexity...'
-    );
+    expect(parser.getReasoning()).toBe('Considering algorithmic complexity...');
 
     parser.feed('The algorithm runs in O(n log n).');
     const result = parser.finish();
@@ -236,9 +234,7 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     parser.feed('</th');
     expect(parser.getState()).toBe(STREAM_PARSER_STATE.THINKING);
     // '</th' should NOT be emitted into reasoning
-    expect(parser.getReasoning()).toBe(
-      'Thinking line 1. Thinking line 2.'
-    );
+    expect(parser.getReasoning()).toBe('Thinking line 1. Thinking line 2.');
 
     // Complete the end tag
     parser.feed('ink>Final answer.');
@@ -316,9 +312,7 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
 
     const result = parser.finish();
     expect(result.reasoning).toBe('');
-    expect(result.answer).toBe(
-      'Direct response without actual thoughts.'
-    );
+    expect(result.answer).toBe('Direct response without actual thoughts.');
     expect(result.hasReasoning).toBe(false);
   });
 
@@ -343,9 +337,7 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     expect(onReasoningEnd).toHaveBeenCalledTimes(2);
 
     const result = parser.finish();
-    expect(result.reasoning).toBe(
-      'Step 1 analysisStep 2 verification'
-    );
+    expect(result.reasoning).toBe('Step 1 analysisStep 2 verification');
     expect(result.answer).toBe('Action 1.Action 2.');
   });
 
@@ -458,9 +450,17 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     parser.feed('+1=2');
 
     // onAnswerChunk must NEVER be invoked with pure leading newlines
-    expect(onAnswerChunk).not.toHaveBeenCalledWith('\n\n', expect.anything(), expect.anything());
+    expect(onAnswerChunk).not.toHaveBeenCalledWith(
+      '\n\n',
+      expect.anything(),
+      expect.anything()
+    );
     expect(onAnswerChunk).toHaveBeenCalledWith('1', '1', expect.anything());
-    expect(onAnswerChunk).toHaveBeenCalledWith('+1=2', '1+1=2', expect.anything());
+    expect(onAnswerChunk).toHaveBeenCalledWith(
+      '+1=2',
+      '1+1=2',
+      expect.anything()
+    );
 
     const result = parser.finish();
     expect(result.reasoning).toBe('calculating result');
@@ -472,10 +472,18 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     const parser = createStreamParser({ onAnswerChunk });
 
     // Emulate WebLLM / vLLM emitting reasoning_content, then content starting with </think>\n\n
-    parser.feed({ choices: [{ delta: { reasoning_content: 'step 1, step 2' } }] });
-    parser.feed({ choices: [{ delta: { content: '</think>\n\nFinal answer is 42.' } }] });
+    parser.feed({
+      choices: [{ delta: { reasoning_content: 'step 1, step 2' } }]
+    });
+    parser.feed({
+      choices: [{ delta: { content: '</think>\n\nFinal answer is 42.' } }]
+    });
 
-    expect(onAnswerChunk).toHaveBeenCalledWith('Final answer is 42.', 'Final answer is 42.', expect.anything());
+    expect(onAnswerChunk).toHaveBeenCalledWith(
+      'Final answer is 42.',
+      'Final answer is 42.',
+      expect.anything()
+    );
 
     const result = parser.finish();
     expect(result.reasoning).toBe('step 1, step 2');
@@ -486,9 +494,15 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     const onAnswerChunk = vi.fn();
     const parser = createStreamParser({ onAnswerChunk });
 
-    parser.feed('<think>brainstorm</think></think>\n\nParagraph 1.\n\nParagraph 2.');
+    parser.feed(
+      '<think>brainstorm</think></think>\n\nParagraph 1.\n\nParagraph 2.'
+    );
 
-    expect(onAnswerChunk).toHaveBeenCalledWith('Paragraph 1.\n\nParagraph 2.', 'Paragraph 1.\n\nParagraph 2.', expect.anything());
+    expect(onAnswerChunk).toHaveBeenCalledWith(
+      'Paragraph 1.\n\nParagraph 2.',
+      'Paragraph 1.\n\nParagraph 2.',
+      expect.anything()
+    );
 
     const result = parser.finish();
     expect(result.reasoning).toBe('brainstorm');
@@ -514,13 +528,15 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     expect(sResult.cleanText).toBe(s1);
 
     // 4. 2-sentence cycle repetition: A B A B
-    const cycle = '第一句重點說明。第二句補充細節。第一句重點說明。第二句補充細節。';
+    const cycle =
+      '第一句重點說明。第二句補充細節。第一句重點說明。第二句補充細節。';
     const cycleResult = detectRepetitionLoop(cycle);
     expect(cycleResult.hasLoop).toBe(true);
     expect(cycleResult.cleanText).toBe('第一句重點說明。第二句補充細節。');
 
     // 5. Clean text without repetition
-    const clean = '這是段落一。\n\n這是段落二，內容完全不同。\n\n這是段落三，結論也是獨立的。';
+    const clean =
+      '這是段落一。\n\n這是段落二，內容完全不同。\n\n這是段落三，結論也是獨立的。';
     expect(detectRepetitionLoop(clean).hasLoop).toBe(false);
   });
 
@@ -575,4 +591,3 @@ describe('Unit Test: StreamParser Subsystem (Deep Coverage & Edge Cases)', () =>
     expect(res3.answer).toBe('answer');
   });
 });
-

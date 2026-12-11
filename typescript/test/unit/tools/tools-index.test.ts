@@ -824,13 +824,7 @@ describe('Unit Test: core/tools/index.js (Tools Engine) (TypeScript)', () => {
         requiresConfirmation: false,
         execute: vi.fn(async () => 'Done auto')
       };
-      engine.offerTool(
-        autoTool,
-        '查詢',
-        {},
-        { q: 1 },
-        { source: 'custom' }
-      );
+      engine.offerTool(autoTool, '查詢', {}, { q: 1 }, { source: 'custom' });
       expect(onAddChatMessage).toHaveBeenCalledWith(
         'assistant',
         expect.stringContaining('正在執行「自動工具」'),

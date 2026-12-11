@@ -206,9 +206,9 @@ describe('UI Utilities (updateUIStrings, copyText, initSkinModeChangeButton)', (
       document.body.appendChild(el);
       try {
         expect(isElementHiddenByStyle(el)).toBe(false);
-        expect(
-          isElementHiddenByStyle(null as unknown as HTMLElement)
-        ).toBe(false);
+        expect(isElementHiddenByStyle(null as unknown as HTMLElement)).toBe(
+          false
+        );
       } finally {
         el.remove();
       }

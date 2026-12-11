@@ -727,7 +727,10 @@ describe('Orchestrator Store & i18n Subscribers', () => {
           }) as unknown as ReturnType<typeof getEngines>
       });
 
-      const nextReasoning = { mode: 'always' as const, showThinkingInBubble: false };
+      const nextReasoning = {
+        mode: 'always' as const,
+        showThinkingInBubble: false
+      };
       localStore.setState({ reasoning: nextReasoning });
       expect(localBrain.reasoning).toEqual(nextReasoning);
     });

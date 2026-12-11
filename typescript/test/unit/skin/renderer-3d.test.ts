@@ -415,10 +415,7 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
       } as unknown as SkinEngine;
 
       await bootVRM(skinEngine);
-      expect(on3DError).toHaveBeenCalledWith(
-        expect.any(Error),
-        skinEngine
-      );
+      expect(on3DError).toHaveBeenCalledWith(expect.any(Error), skinEngine);
     });
 
     it('should initialize VRM, setup cameras, gestures, subscribers and animation loop', async () => {
@@ -494,7 +491,12 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
           applied: ''
         }
       } as unknown as SkinEngine & {
-        emotionBlend: { target: number; weight: number; name: string; applied: string };
+        emotionBlend: {
+          target: number;
+          weight: number;
+          name: string;
+          applied: string;
+        };
         computeMouth: unknown;
       };
 
@@ -651,7 +653,12 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
           applied: 'happy'
         }
       } as unknown as SkinEngine & {
-        emotionBlend: { target: number; weight: number; name: string; applied: string };
+        emotionBlend: {
+          target: number;
+          weight: number;
+          name: string;
+          applied: string;
+        };
         computeMouth: unknown;
       };
 
@@ -722,7 +729,12 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
           applied: ''
         }
       } as unknown as SkinEngine & {
-        emotionBlend: { target: number; weight: number; name: string; applied: string };
+        emotionBlend: {
+          target: number;
+          weight: number;
+          name: string;
+          applied: string;
+        };
       };
 
       // Mock getBoundingClientRect on stageEl
@@ -1037,7 +1049,9 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
       // 3. Finished event when isSpeaking is true -> should cycle to next talking action
       const currentActionRecord =
         mockMixerState.actions[mockMixerState.actions.length - 1];
-      mixerInstance.listeners['finished']({ action: currentActionRecord.action });
+      mixerInstance.listeners['finished']({
+        action: currentActionRecord.action
+      });
 
       // 4. End speaking: trigger isSpeaking = false
       if (typeof callbackHolder.fn === 'function') {
@@ -1120,7 +1134,9 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
         (item) => item.clip.name === 'standing-greeting'
       );
       if (standingGreetingRecord !== undefined) {
-        const trackNames = standingGreetingRecord.clip.tracks.map((t) => t.name);
+        const trackNames = standingGreetingRecord.clip.tracks.map(
+          (t) => t.name
+        );
         expect(trackNames).toContain('head.quaternion');
         expect(trackNames).toContain('neck.quaternion');
       }
@@ -1401,4 +1417,3 @@ describe('Unit Test: core/skin/renderer-3d.js', () => {
     });
   });
 });
-

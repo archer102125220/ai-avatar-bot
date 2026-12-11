@@ -265,14 +265,14 @@ describe('Unit Test: core/brain/knowledge.js', () => {
 
     it('should maintain backward compatibility when only knowledge is provided', () => {
       const legacyEngine = {
-        knowledge: [
-          { q: '共用說明', kw: '說明', a: '這是單一舊式知識庫' }
-        ]
+        knowledge: [{ q: '共用說明', kw: '說明', a: '這是單一舊式知識庫' }]
       };
 
       // Assistant mode
       const assistantTop = getTopKnowledge(
-        { ...legacyEngine, avatarMode: 'assistant' } as unknown as Parameters<typeof getTopKnowledge>[0],
+        { ...legacyEngine, avatarMode: 'assistant' } as unknown as Parameters<
+          typeof getTopKnowledge
+        >[0],
         '說明',
         1
       );
@@ -282,7 +282,9 @@ describe('Unit Test: core/brain/knowledge.js', () => {
 
       // Companion mode
       const companionTop = getTopKnowledge(
-        { ...legacyEngine, avatarMode: 'companion' } as unknown as Parameters<typeof getTopKnowledge>[0],
+        { ...legacyEngine, avatarMode: 'companion' } as unknown as Parameters<
+          typeof getTopKnowledge
+        >[0],
         '說明',
         1
       );
@@ -292,7 +294,11 @@ describe('Unit Test: core/brain/knowledge.js', () => {
 
       // Custom mode without custom knowledge
       const customTop = getTopKnowledge(
-        { ...legacyEngine, avatarMode: 'customRole', modes: { customRole: {} } } as unknown as Parameters<typeof getTopKnowledge>[0],
+        {
+          ...legacyEngine,
+          avatarMode: 'customRole',
+          modes: { customRole: {} }
+        } as unknown as Parameters<typeof getTopKnowledge>[0],
         '說明',
         1
       );
