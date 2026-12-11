@@ -601,6 +601,49 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockBubbleEl.getAttribute('css-is-thinking')).toBeNull();
     });
 
+    it('should dynamically read showThinkingInBubble from widget.store.getState().reasoning', () => {
+      const mockBubbleEl = document.createElement('p');
+      const mockUiDom = {
+        bubbleEl: mockBubbleEl,
+        updateBubble: vi.fn()
+      };
+      const dynamicStore = createBaseStore({
+        reasoning: { mode: 'always', showThinkingInBubble: true }
+      });
+
+      const customWidget = {
+        name: 'CustomWidget',
+        store: dynamicStore,
+        uiDom: mockUiDom,
+        i18nEngine
+      } as unknown as AiAvatarWidget;
+
+      const streamPipeline = createStreamPipeline({
+        getWidget: () => customWidget,
+        options: {
+          reasoning: {
+            mode: 'always',
+            showThinkingInBubble: true
+          }
+        },
+        getEngines,
+        autoContinueState,
+        streamSpeechState
+      });
+
+      // Initially enabled -> updates bubble
+      streamPipeline.onReasoningStart({ model: 'Hermes-3-8B' });
+      expect(mockUiDom.updateBubble).toHaveBeenCalledTimes(1);
+
+      // Dynamically disable via rootStore -> skips bubble update
+      dynamicStore.setState({
+        reasoning: { mode: 'always', showThinkingInBubble: false }
+      });
+      mockUiDom.updateBubble.mockClear();
+      streamPipeline.onReasoningStart({ model: 'Hermes-3-8B' });
+      expect(mockUiDom.updateBubble).not.toHaveBeenCalled();
+    });
+
     it('should update bubble and spokenDisplayText with complete fullText on onStreamEnd', () => {
       const mockBubbleEl = document.createElement('p');
       const mockUiDom = {

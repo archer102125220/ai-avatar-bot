@@ -161,6 +161,7 @@ export async function initAiProvider(
     reasoning
   } = options;
 
+  let _reasoning = reasoning;
   const resolvedBaseUrl = typeof baseUrl === 'string' ? baseUrl : '';
   const rawPingUrl = typeof pingUrl === 'string' ? pingUrl : '';
   const resolvedPingUrl = resolveAiProviderPingUrl(resolvedBaseUrl, rawPingUrl);
@@ -292,7 +293,16 @@ export async function initAiProvider(
       };
     },
     get reasoning() {
-      return reasoning;
+      const brainReasoning = (brain as Partial<BrainEngine>)?.reasoning;
+      return typeof brainReasoning === 'object' && brainReasoning !== null
+        ? brainReasoning
+        : _reasoning;
+    },
+    set reasoning(value) {
+      _reasoning = value;
+      if (typeof brain === 'object' && brain !== null) {
+        (brain as Partial<BrainEngine>).reasoning = value;
+      }
     },
 
     model: resolvedModel,

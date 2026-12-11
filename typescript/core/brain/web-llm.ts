@@ -116,6 +116,7 @@ export function initWebLLM(
     temperature
   } = options;
 
+  let _reasoning = reasoning;
   const resolvedModel =
     typeof model === 'string' && model !== '' ? model : DEFAULT_LLM_MODEL;
 
@@ -260,7 +261,16 @@ export function initWebLLM(
       };
     },
     get reasoning() {
-      return reasoning;
+      const brainReasoning = (brain as Partial<BrainEngine>)?.reasoning;
+      return typeof brainReasoning === 'object' && brainReasoning !== null
+        ? brainReasoning
+        : _reasoning;
+    },
+    set reasoning(value) {
+      _reasoning = value;
+      if (typeof brain === 'object' && brain !== null) {
+        (brain as Partial<BrainEngine>).reasoning = value;
+      }
     },
     async load(): Promise<unknown> {
       if (typeof engine === 'object' && engine !== null) {

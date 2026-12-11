@@ -53,6 +53,70 @@ export function callOptionEvent<T = unknown>(
   return undefined;
 }
 
+/**
+ * Normalizes and validates AI reasoning configuration options.
+ * When `baseReasoning` is provided, omitted fields inherit from `baseReasoning` before falling back to defaults.
+ */
+export function normalizeReasoningOptions(
+  rawReasoning?: ReasoningOptions | null,
+  baseReasoning?: ReasoningOptions | null
+): ReasoningOptions & {
+  mode: ReasoningMode;
+  showThinkingInBubble: boolean;
+} {
+  const rawObj =
+    typeof rawReasoning === 'object' && rawReasoning !== null
+      ? rawReasoning
+      : undefined;
+  const baseObj =
+    typeof baseReasoning === 'object' && baseReasoning !== null
+      ? baseReasoning
+      : undefined;
+
+  const isValidMode = (mode: unknown): mode is ReasoningMode =>
+    mode === REASONING_MODE_MAP.always ||
+    mode === REASONING_MODE_MAP.never ||
+    mode === REASONING_MODE_MAP.auto;
+
+  const resolvedMode: ReasoningMode = isValidMode(rawObj?.mode)
+    ? rawObj.mode
+    : isValidMode(baseObj?.mode)
+      ? baseObj.mode
+      : DEFAULT_REASONING_OPTIONS.mode;
+
+  const resolvedShowThinkingInBubble: boolean =
+    typeof rawObj?.showThinkingInBubble === 'boolean'
+      ? rawObj.showThinkingInBubble
+      : typeof baseObj?.showThinkingInBubble === 'boolean'
+        ? baseObj.showThinkingInBubble
+        : DEFAULT_REASONING_OPTIONS.showThinkingInBubble;
+
+  const isValidPromptDirective = (
+    directive: unknown
+  ): directive is ReasoningOptions['promptDirective'] =>
+    typeof directive === 'string' ||
+    typeof directive === 'function' ||
+    directive === false;
+
+  let promptDirectivePatch: Pick<ReasoningOptions, 'promptDirective'> = {};
+  if (rawObj !== undefined && 'promptDirective' in rawObj) {
+    if (isValidPromptDirective(rawObj.promptDirective)) {
+      promptDirectivePatch = { promptDirective: rawObj.promptDirective };
+    }
+  } else if (
+    baseObj !== undefined &&
+    isValidPromptDirective(baseObj.promptDirective)
+  ) {
+    promptDirectivePatch = { promptDirective: baseObj.promptDirective };
+  }
+
+  return {
+    mode: resolvedMode,
+    showThinkingInBubble: resolvedShowThinkingInBubble,
+    ...promptDirectivePatch
+  };
+}
+
 export interface NormalizedOptionsResult {
   rawOptions: AvatarBotOptions;
   container: HTMLElement;
@@ -196,26 +260,7 @@ export function normalizeOptions(
       ? rawEnableSkinModeToggle
       : DEFAULT_ENABLE_SKIN_MODE_TOGGLE;
 
-  const safeReasoning: ReasoningOptions & {
-    mode: ReasoningMode;
-    showThinkingInBubble: boolean;
-  } = {
-    mode:
-      rawOptions.reasoning?.mode === REASONING_MODE_MAP.always ||
-      rawOptions.reasoning?.mode === REASONING_MODE_MAP.never ||
-      rawOptions.reasoning?.mode === REASONING_MODE_MAP.auto
-        ? rawOptions.reasoning.mode
-        : DEFAULT_REASONING_OPTIONS.mode,
-    showThinkingInBubble:
-      typeof rawOptions.reasoning?.showThinkingInBubble === 'boolean'
-        ? rawOptions.reasoning.showThinkingInBubble
-        : DEFAULT_REASONING_OPTIONS.showThinkingInBubble,
-    ...(typeof rawOptions.reasoning?.promptDirective === 'string' ||
-    typeof rawOptions.reasoning?.promptDirective === 'function' ||
-    rawOptions.reasoning?.promptDirective === false
-      ? { promptDirective: rawOptions.reasoning.promptDirective }
-      : {})
-  };
+  const safeReasoning = normalizeReasoningOptions(rawOptions.reasoning);
 
   const rootStore: AvatarBotStore = createBaseStore<AvatarBotStoreState>({
     gender: resolvedGender,

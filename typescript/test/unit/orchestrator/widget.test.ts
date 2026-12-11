@@ -1298,6 +1298,62 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(memorySetSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('should support reactive widget.reasoning partial updates, store sync, and drift recovery', () => {
+    const widget = createAvatarWidget({
+      options: {},
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines,
+      handleUser: mockHandleUser
+    });
+
+    setupStoreSubscribers({
+      widget,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines
+    });
+
+    widget.reasoning = { mode: 'always', showThinkingInBubble: false };
+    expect(rootStore.getState().reasoning).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(mockEngines.brainEngine.reasoning).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+
+    // Partial update merges with existing store state
+    widget.reasoning = { mode: 'never' };
+    expect(rootStore.getState().reasoning).toEqual({
+      mode: 'never',
+      showThinkingInBubble: false
+    });
+    expect(mockEngines.brainEngine.reasoning).toEqual({
+      mode: 'never',
+      showThinkingInBubble: false
+    });
+
+    // Simulate external drift on brainEngine.reasoning and recover
+    mockEngines.brainEngine.reasoning = {
+      mode: 'auto',
+      showThinkingInBubble: true
+    };
+    widget.reasoning = { mode: 'never' };
+    expect(mockEngines.brainEngine.reasoning).toEqual({
+      mode: 'never',
+      showThinkingInBubble: false
+    });
+    expect(widget.reasoning).toEqual({
+      mode: 'never',
+      showThinkingInBubble: false
+    });
+  });
+
   it('should sync widget.isMinimal and uiDom.isMinimal during initAvatarBot and runtime toggles', async () => {
     const onMinimalTrigger = vi.fn();
     const botWidget = await initAvatarBot({

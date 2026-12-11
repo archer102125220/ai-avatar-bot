@@ -124,8 +124,10 @@ export function createStreamPipeline({
           skinEngine.setEmotion('thinking');
         }
       }
-      if (options.reasoning?.showThinkingInBubble !== false) {
-        const widgetInstance = resolveWidget();
+      const widgetInstance = resolveWidget();
+      const activeReasoning =
+        widgetInstance?.store?.getState?.().reasoning ?? options.reasoning;
+      if (activeReasoning?.showThinkingInBubble !== false) {
         const i18n = widgetInstance?.i18nEngine;
         const thinkingText =
           typeof i18n?.t === 'function'

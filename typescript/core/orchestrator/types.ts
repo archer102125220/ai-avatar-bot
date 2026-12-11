@@ -697,6 +697,13 @@ export interface AiAvatarWidget {
   maxAutoContinuations: number;
   autoContinueMode: AutoContinueMode;
   autoContinuePrompt: AutoContinuePromptResolver | null;
+  /**
+   * Configuration options for AI reasoning/thinking capture and display (`ReasoningOptions`).
+   * Supports partial updates (merged with current configuration) and drives `rootStore` -> `brainEngine`.
+   * Distinct from read-only reasoning output text delivered via `onReasoningStart/Chunk/End` and `ChatLogItem.reasoning`.
+   * @experimental AI reasoning output is currently an experimental feature.
+   */
+  reasoning: ReasoningOptions;
   /** Whether rolling summary is currently running in the background. */
   readonly isSummarizing: boolean;
   /** Resets companion fallback phrase counter to 0. */

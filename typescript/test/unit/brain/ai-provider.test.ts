@@ -1205,5 +1205,48 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         })
       );
     });
+
+    it('should dynamically read brain.reasoning and support standalone reasoning setter', async () => {
+      const mockBrain: {
+        reasoning: {
+          mode: 'auto' | 'always' | 'never';
+          showThinkingInBubble: boolean;
+        };
+      } = {
+        reasoning: { mode: 'auto', showThinkingInBubble: true }
+      };
+      const provider = await initAiProvider(
+        {
+          baseUrl: 'https://api.example.com',
+          autoPing: false,
+          reasoning: mockBrain.reasoning
+        },
+        mockBrain as unknown as Parameters<typeof initAiProvider>[1]
+      );
+
+      expect(provider.reasoning?.mode).toBe('auto');
+
+      // Updating brain.reasoning dynamically propagates to provider.reasoning
+      mockBrain.reasoning = {
+        mode: 'always' as const,
+        showThinkingInBubble: false
+      };
+      expect(provider.reasoning).toEqual({
+        mode: 'always',
+        showThinkingInBubble: false
+      });
+
+      // Standalone provider without brain supports direct setter
+      const standalone = await initAiProvider({
+        baseUrl: 'https://api.example.com',
+        autoPing: false,
+        reasoning: { mode: 'auto' }
+      });
+      standalone.reasoning = { mode: 'never', showThinkingInBubble: false };
+      expect(standalone.reasoning).toEqual({
+        mode: 'never',
+        showThinkingInBubble: false
+      });
+    });
   });
 });

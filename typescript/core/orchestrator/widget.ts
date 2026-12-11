@@ -9,6 +9,7 @@ import {
   DEFAULT_AUTO_CONTINUE_MODE,
   DEFAULT_ENABLE_MODEL_DROP,
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
+  DEFAULT_REASONING_OPTIONS,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
 import {
@@ -22,12 +23,14 @@ import type { BrainEngine, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
 import type { SkinEngine, Skin2DConfig, Skin3DConfig } from '@/core/skin';
 import type { ToolsEngine } from '@/core/tools';
+import { normalizeReasoningOptions } from './options';
 import type {
   AiAvatarWidget,
   AvatarBotOptions,
   AvatarBotStore,
   AutoContinueMode,
-  GetEnginesFn
+  GetEnginesFn,
+  ReasoningOptions
 } from './types';
 import type {
   AutoContinuePromptResolver,
@@ -567,6 +570,43 @@ export function createAvatarWidget({
             brain.autoContinuePrompt !== newPrompt
           ) {
             brain.autoContinuePrompt = newPrompt;
+          }
+        }
+      }
+    },
+
+    get reasoning(): ReasoningOptions {
+      const brain = getEngines().brainEngine;
+      return (
+        brain?.reasoning ??
+        rootStore.getState().reasoning ??
+        DEFAULT_REASONING_OPTIONS
+      );
+    },
+    set reasoning(newReasoning: ReasoningOptions) {
+      if (typeof newReasoning === 'object' && newReasoning !== null) {
+        const prevValue = rootStore.getState().reasoning;
+        const normalized = normalizeReasoningOptions(newReasoning, prevValue);
+        const isSameValue =
+          typeof prevValue === 'object' &&
+          prevValue !== null &&
+          prevValue.mode === normalized.mode &&
+          prevValue.showThinkingInBubble === normalized.showThinkingInBubble &&
+          prevValue.promptDirective === normalized.promptDirective;
+
+        if (isSameValue === false) {
+          rootStore.setState({ reasoning: normalized });
+        } else {
+          const brain = getEngines().brainEngine;
+          if (
+            brain !== null &&
+            typeof brain === 'object' &&
+            (brain.reasoning?.mode !== normalized.mode ||
+              brain.reasoning?.showThinkingInBubble !==
+                normalized.showThinkingInBubble ||
+              brain.reasoning?.promptDirective !== normalized.promptDirective)
+          ) {
+            brain.reasoning = normalized;
           }
         }
       }

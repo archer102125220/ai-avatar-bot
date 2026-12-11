@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { normalizeOptions, callOptionEvent } from '@/core/orchestrator/options';
+import {
+  normalizeOptions,
+  normalizeReasoningOptions,
+  callOptionEvent
+} from '@/core/orchestrator/options';
 import {
   DEFAULT_AVATAR_MODE,
   GENDER_MAP,
@@ -417,6 +421,38 @@ describe('Orchestrator Options & Configuration', () => {
       });
       expect(normIframe.isMinimal).toBe(false);
       expect(normIframe.rootStore.getState().isMinimal).toBe(false);
+    });
+
+    it('should merge and sanitize partial updates in normalizeReasoningOptions', () => {
+      const base = normalizeReasoningOptions({
+        mode: 'always',
+        showThinkingInBubble: false,
+        promptDirective: 'Think step by step'
+      });
+      expect(base).toEqual({
+        mode: 'always',
+        showThinkingInBubble: false,
+        promptDirective: 'Think step by step'
+      });
+
+      // Partial mode update preserves showThinkingInBubble and promptDirective
+      const merged = normalizeReasoningOptions({ mode: 'never' }, base);
+      expect(merged).toEqual({
+        mode: 'never',
+        showThinkingInBubble: false,
+        promptDirective: 'Think step by step'
+      });
+
+      // Explicit promptDirective: undefined clears directive while keeping mode
+      const cleared = normalizeReasoningOptions(
+        { promptDirective: undefined },
+        merged
+      );
+      expect(cleared).toEqual({
+        mode: 'never',
+        showThinkingInBubble: false
+      });
+      expect('promptDirective' in cleared).toBe(false);
     });
   });
 });

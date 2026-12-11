@@ -705,5 +705,31 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       expect(onMinimalTrigger).toHaveBeenCalledTimes(2);
       expect(onMinimalTrigger).toHaveBeenLastCalledWith(false, localWidget);
     });
+
+    it('should sync rootStore.reasoning updates to brainEngine.reasoning', () => {
+      const localStore = createTestRootStore({
+        reasoning: { mode: 'auto', showThinkingInBubble: true }
+      });
+      const localBrain = {
+        ...mockEngines.brainEngine,
+        reasoning: { mode: 'auto', showThinkingInBubble: true }
+      };
+
+      setupStoreSubscribers({
+        widget: mockWidget,
+        rootStore: localStore,
+        i18nEngine,
+        getUiDom,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            brainEngine: localBrain
+          }) as unknown as ReturnType<typeof getEngines>
+      });
+
+      const nextReasoning = { mode: 'always' as const, showThinkingInBubble: false };
+      localStore.setState({ reasoning: nextReasoning });
+      expect(localBrain.reasoning).toEqual(nextReasoning);
+    });
   });
 });

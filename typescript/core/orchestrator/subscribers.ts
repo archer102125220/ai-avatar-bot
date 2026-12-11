@@ -202,6 +202,19 @@ export function setupStoreSubscribers({
     }
   });
 
+  rootStore.subscribe('reasoning', (newReasoning) => {
+    const { brainEngine } = getEngines();
+    if (
+      typeof brainEngine === 'object' &&
+      brainEngine !== null &&
+      typeof newReasoning === 'object' &&
+      newReasoning !== null &&
+      brainEngine.reasoning !== newReasoning
+    ) {
+      brainEngine.reasoning = newReasoning;
+    }
+  });
+
   rootStore.subscribe('gender', (newGender) => {
     if (typeof newGender !== 'string') {
       return;

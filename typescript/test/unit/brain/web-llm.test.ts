@@ -1182,5 +1182,38 @@ describe('Unit Test: core/brain/web-llm.js', () => {
       expect(mockBrain.onReasoningChunk).not.toHaveBeenCalled();
       expect(mockBrain.onReasoningEnd).not.toHaveBeenCalled();
     });
+
+    it('should dynamically read brain.reasoning and support standalone reasoning setter', () => {
+      const mockBrain: {
+        reasoning: {
+          mode: 'auto' | 'always' | 'never';
+          showThinkingInBubble: boolean;
+        };
+      } = {
+        reasoning: { mode: 'auto', showThinkingInBubble: true }
+      };
+      const llm = initWebLLM(
+        { reasoning: mockBrain.reasoning },
+        mockBrain as unknown as Parameters<typeof initWebLLM>[1]
+      );
+
+      expect(llm.reasoning?.mode).toBe('auto');
+
+      mockBrain.reasoning = {
+        mode: 'always' as const,
+        showThinkingInBubble: false
+      };
+      expect(llm.reasoning).toEqual({
+        mode: 'always',
+        showThinkingInBubble: false
+      });
+
+      const standalone = initWebLLM({ reasoning: { mode: 'auto' } });
+      standalone.reasoning = { mode: 'never', showThinkingInBubble: false };
+      expect(standalone.reasoning).toEqual({
+        mode: 'never',
+        showThinkingInBubble: false
+      });
+    });
   });
 });
