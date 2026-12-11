@@ -36,7 +36,12 @@ import type {
   ChatLogItem,
   UpdateChatMessageOptions
 } from '@/core/brain';
-import type { SpeechEngine, SpeechEngineOptions } from '@/core/speech';
+import type {
+  SpeechEngine,
+  SpeechEngineOptions,
+  STTEngineOptions,
+  TTSEngineOptions
+} from '@/core/speech';
 import type {
   SkinEngine,
   SkinEngineOptions,
@@ -60,6 +65,7 @@ import type {
   AiAvatarWidget,
   AvatarBotOptions,
   AvatarBotStore,
+  CustomI18nContext,
   GetEnginesFn
 } from './types';
 import type { StreamPipeline } from './pipeline-stream';
@@ -90,6 +96,7 @@ function notifyWidgetError(
 
 export interface SetupI18nParams {
   options: AvatarBotOptions;
+  getWidget?: () => AiAvatarWidget | null;
 }
 
 /**
@@ -97,13 +104,17 @@ export interface SetupI18nParams {
  * Supports synchronous/asynchronous custom engines via `customEngines.i18n` with interface validation and automatic fallback.
  */
 export async function setupI18nEngine({
-  options
+  options,
+  getWidget
 }: SetupI18nParams): Promise<I18nEngine> {
   const { locale = 'zh-TW', customEngines = {} } = options;
   const i18nOptions: I18nEngineOptions = {
     locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
     messages: options.i18nMessages,
     localeLabels: options.localeLabels
+  };
+  const i18nContext: CustomI18nContext = {
+    getWidget: typeof getWidget === 'function' ? getWidget : () => null
   };
 
   if (
@@ -113,7 +124,7 @@ export async function setupI18nEngine({
     try {
       const customInstance =
         typeof customEngines.i18n === 'function'
-          ? await customEngines.i18n(i18nOptions)
+          ? await customEngines.i18n(i18nOptions, i18nContext)
           : customEngines.i18n;
       const validation = validateI18nEngine(customInstance);
       if (validation.isValid === true) {
@@ -139,6 +150,7 @@ export interface SetupUiParams {
   container: HTMLElement;
   stageEl: HTMLElement;
   i18nEngine: I18nEngine;
+  widget?: AiAvatarWidget;
 }
 
 /**
@@ -149,7 +161,8 @@ export async function setupUiEngine({
   options,
   container,
   stageEl,
-  i18nEngine
+  i18nEngine,
+  widget
 }: SetupUiParams): Promise<UiDom> {
   const customUi = options.customEngines?.ui;
 
@@ -160,7 +173,12 @@ export async function setupUiEngine({
     try {
       const customInstance =
         typeof customUi === 'function'
-          ? await customUi(container, stageEl, i18nEngine)
+          ? await customUi(
+              container,
+              stageEl,
+              i18nEngine,
+              widget as AiAvatarWidget
+            )
           : customUi;
       if (typeof customInstance === 'object' && customInstance !== null) {
         return customInstance;
@@ -912,10 +930,19 @@ export async function setupSpeechEngine({
 }: SetupSpeechParams): Promise<SpeechEngine> {
   const { customEngines = {}, ttsEndpoint = DEFAULT_TTS_ENDPOINT } = options;
 
+  const customTts = customEngines.tts;
+  const customStt = customEngines.stt;
+
   const speechOptions: SpeechEngineOptions = {
     customEngines: {
-      tts: customEngines.tts || undefined,
-      stt: customEngines.stt || undefined
+      tts:
+        typeof customTts === 'function'
+          ? (ttsOptions: TTSEngineOptions) => customTts(ttsOptions, widget)
+          : customTts || undefined,
+      stt:
+        typeof customStt === 'function'
+          ? (sttOptions: STTEngineOptions) => customStt(sttOptions, widget)
+          : customStt || undefined
     },
     ttsEndpoint:
       typeof ttsEndpoint === 'string' && ttsEndpoint !== ''

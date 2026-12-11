@@ -21,7 +21,7 @@ import {
 } from './engine-factory';
 import type { SpeechEngine } from '@/core/speech';
 import type { ToolsEngine } from '@/core/tools';
-import type { AiAvatarWidget, AvatarBotOptions } from './types';
+import type { AiAvatarWidget, AvatarBotOptions, UiDom } from './types';
 import type { BrainEngine } from '@/core/brain';
 import type { SkinEngine } from '@/core/skin';
 
@@ -48,7 +48,14 @@ export async function initAvatarBot(
     throw new Error('container must be an HTMLElement');
   }
 
-  const prebuiltI18nEngine = await setupI18nEngine({ options: rawOptions });
+  let aiAvatarWidget: AiAvatarWidget | null = null;
+  const getWidget = (): AiAvatarWidget => aiAvatarWidget as AiAvatarWidget;
+  const getWidgetOrNull = (): AiAvatarWidget | null => aiAvatarWidget;
+
+  const prebuiltI18nEngine = await setupI18nEngine({
+    options: rawOptions,
+    getWidget: getWidgetOrNull
+  });
 
   const {
     rawOptions: options,
@@ -64,12 +71,7 @@ export async function initAvatarBot(
 
   const stageEl = document.createElement('div');
   stageEl.setAttribute('id', 'stage');
-  const uiDom = await setupUiEngine({
-    options,
-    container,
-    stageEl,
-    i18nEngine
-  });
+  let uiDom: UiDom | null = null;
 
   let brainEngine: BrainEngine | null = null;
   let speechEngine: SpeechEngine | null = null;
@@ -82,7 +84,7 @@ export async function initAvatarBot(
     skinEngine,
     toolsEngine
   });
-  const getUiDom = () => uiDom;
+  const getUiDom = (): UiDom => uiDom as UiDom;
 
   const streamSpeechState = { sentenceBuffer: '' };
   const autoContinueState = {
@@ -91,8 +93,6 @@ export async function initAvatarBot(
     maxContinuations: 0,
     accumulatedText: ''
   };
-
-  const getWidget = () => aiAvatarWidget;
 
   const streamPipeline = createStreamPipeline({
     getWidget,
@@ -123,7 +123,7 @@ export async function initAvatarBot(
     getSkinEngine: () => skinEngine
   });
 
-  const aiAvatarWidget = createAvatarWidget({
+  aiAvatarWidget = createAvatarWidget({
     options,
     container,
     rootStore,
@@ -131,6 +131,14 @@ export async function initAvatarBot(
     getUiDom,
     getEngines,
     handleUser
+  });
+
+  uiDom = await setupUiEngine({
+    options,
+    container,
+    stageEl,
+    i18nEngine,
+    widget: aiAvatarWidget
   });
 
   setupStoreSubscribers({

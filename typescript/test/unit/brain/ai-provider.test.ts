@@ -983,15 +983,11 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         '推論紀錄',
         88
       );
-      expect(updateChatMessage).toHaveBeenCalledWith(
-        'msg_ai_1',
-        'AI回覆',
-        {
-          streaming: false,
-          reasoning: '推論紀錄',
-          reasoningTimeMs: 88
-        }
-      );
+      expect(updateChatMessage).toHaveBeenCalledWith('msg_ai_1', 'AI回覆', {
+        streaming: false,
+        reasoning: '推論紀錄',
+        reasoningTimeMs: 88
+      });
     });
 
     it('should not invoke onSpokenAudioPlayNow when isStream is true in chatWithAiProvider', async () => {

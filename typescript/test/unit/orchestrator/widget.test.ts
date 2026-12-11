@@ -1128,7 +1128,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       widgetWithNullBrain.aiProviderHeaders = { Authorization: 'Bearer test' };
     }).not.toThrow();
     expect(() => {
-      widgetWithNullBrain.setAiProviderHeaders({ Authorization: 'Bearer test' });
+      widgetWithNullBrain.setAiProviderHeaders({
+        Authorization: 'Bearer test'
+      });
     }).not.toThrow();
     expect(widgetWithNullBrain.aiProviderHeaders).toEqual({});
   });
@@ -1197,11 +1199,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
   });
 
   it('should support replacing the UI engine via customEngines.ui (instance or factory)', async () => {
-    const customUiInstance = uiModule.initUi(
-      container,
-      stageEl,
-      i18nEngine
-    )!;
+    const customUiInstance = uiModule.initUi(container, stageEl, i18nEngine)!;
     const customFactorySpy = vi.fn().mockReturnValue(customUiInstance);
 
     const botWidget = await initAvatarBot({
@@ -1215,7 +1213,8 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(customFactorySpy).toHaveBeenCalledWith(
       container,
       expect.any(HTMLElement),
-      expect.any(Object)
+      expect.any(Object),
+      botWidget
     );
     expect(botWidget?.uiDom).toBe(customUiInstance);
   });

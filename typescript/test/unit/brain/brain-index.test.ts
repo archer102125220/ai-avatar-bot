@@ -340,14 +340,15 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const fallbackSharedEngine = {
         locale: 'zh-TW',
         avatarMode: 'assistant',
-        assistantKnowledge: [
-          { q: '完全無關的問題', a: '完全無關的答案' }
-        ],
+        assistantKnowledge: [{ q: '完全無關的問題', a: '完全無關的答案' }],
         sharedKnowledge: [
           { q: '退款政策', kw: '退款', a: '購買後 7 天內可全額退款。' }
         ]
       };
-      const refundAnswer = getRetrievalAnswer(fallbackSharedEngine, '請問有退款政策嗎？');
+      const refundAnswer = getRetrievalAnswer(
+        fallbackSharedEngine,
+        '請問有退款政策嗎？'
+      );
       expect(refundAnswer).toBe('購買後 7 天內可全額退款。');
     });
 
@@ -401,7 +402,9 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
   describe('addChatMessage & updateChatMessage', () => {
     it('should record messages into chatLog and notify listeners with unified ChatLogItem', () => {
       const onAddChatMessage = vi.fn((_item: unknown, _extra?: unknown) => {});
-      const onUpdateChatMessage = vi.fn((_item: unknown, _extra?: unknown) => {});
+      const onUpdateChatMessage = vi.fn(
+        (_item: unknown, _extra?: unknown) => {}
+      );
       const onChatHistoryChange = vi.fn();
 
       interface ChatLogItem {
@@ -904,10 +907,10 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(normalizedTool?.name).toBe('add_numbers');
       expect(normalizedTool?.label).toBe('add_numbers');
 
-      const resultByName = await standaloneBrain.executeTool?.(
-        'add_numbers',
-        { a: 5, b: 7 }
-      );
+      const resultByName = await standaloneBrain.executeTool?.('add_numbers', {
+        a: 5,
+        b: 7
+      });
       expect(executeMock).toHaveBeenCalledWith(
         expect.objectContaining({
           args: { a: 5, b: 7 },
@@ -917,10 +920,10 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       );
       expect(resultByName).toEqual({ sum: 12, hasBrain: true });
 
-      const resultByObj = await standaloneBrain.executeTool?.(
-        normalizedTool!,
-        { a: 20, b: 30 }
-      );
+      const resultByObj = await standaloneBrain.executeTool?.(normalizedTool!, {
+        a: 20,
+        b: 30
+      });
       expect(resultByObj).toEqual({ sum: 50, hasBrain: true });
 
       const missingResult = await standaloneBrain.executeTool?.(

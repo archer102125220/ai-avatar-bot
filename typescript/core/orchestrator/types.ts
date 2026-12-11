@@ -100,12 +100,25 @@ export interface OrchestratorEngines {
 export type GetEnginesFn = () => OrchestratorEngines;
 
 /**
+ * Lazy context passed as the optional second argument to `customEngines.i18n` factories.
+ */
+export interface CustomI18nContext {
+  /**
+   * Lazily retrieves the integrated `AiAvatarWidget` controller.
+   * Returns `null` during early boot (before `createAvatarWidget()` completes),
+   * and returns the live widget instance once initialization finishes.
+   */
+  getWidget: () => AiAvatarWidget | null;
+}
+
+/**
  * Custom sub-engines injection configuration.
  *
  * @remarks
- * Core engine factories (`brain`, `speech`, `tools`, `skin`) receive two parameters:
- * 1. `options`: The standard standalone `*EngineOptions` (pure contract; factories that do not need orchestrator context can accept only the first parameter).
- * 2. `widget`: The integrated `AiAvatarWidget` controller (gives access to `widget.store` and cross-engine methods; engines initialized later in the boot sequence should be read lazily inside event callbacks via `widget.xxxEngine`).
+ * All 8 sub-engine factory slots can access the integrated `AiAvatarWidget` controller:
+ * - Core engines (`brain`, `speech`, `tools`, `skin`) and nested speech engines (`tts`, `stt`) receive `(options, widget)`.
+ * - UI engine (`ui`) receives `(container, stageEl, i18nEngine, widget)` (backward-compatible with 3-arg factories; `widget.uiDom` and downstream engines are populated after `ui` returns).
+ * - I18n engine (`i18n`, earliest in boot sequence) receives `(options, context)` where `context.getWidget()` lazily returns `AiAvatarWidget | null`.
  */
 export interface CustomEnginesConfig {
   skin?:
@@ -138,22 +151,32 @@ export interface CustomEnginesConfig {
     | null;
   stt?:
     | STTEngine
-    | ((options: STTEngineOptions) => Promise<STTEngine> | STTEngine)
+    | ((
+        options: STTEngineOptions,
+        widget: AiAvatarWidget
+      ) => Promise<STTEngine> | STTEngine)
     | null;
   tts?:
     | TTSEngine
-    | ((options: TTSEngineOptions) => Promise<TTSEngine> | TTSEngine)
+    | ((
+        options: TTSEngineOptions,
+        widget: AiAvatarWidget
+      ) => Promise<TTSEngine> | TTSEngine)
     | null;
   i18n?:
     | I18nEngine
-    | ((options: I18nEngineOptions) => Promise<I18nEngine> | I18nEngine)
+    | ((
+        options: I18nEngineOptions,
+        context?: CustomI18nContext
+      ) => Promise<I18nEngine> | I18nEngine)
     | null;
   ui?:
     | UiDom
     | ((
         container: HTMLElement,
         stageEl: HTMLElement,
-        i18nEngine: I18nEngine
+        i18nEngine: I18nEngine,
+        widget: AiAvatarWidget
       ) => Promise<UiDom> | UiDom)
     | null;
 }

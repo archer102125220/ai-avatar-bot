@@ -30,6 +30,7 @@ import type {
   AvatarBotOptions,
   AvatarBotStore,
   AvatarBotStoreState,
+  CustomI18nContext,
   I18nEngine,
   ReasoningOptions
 } from './types';
@@ -206,20 +207,26 @@ export function normalizeOptions(
     (typeof customEngines?.i18n === 'object' && customEngines?.i18n !== null)
   ) {
     const i18nFactory = customEngines.i18n as
-      | ((params: {
-          locale: string;
-          messages?: Record<string, TranslationDictionary>;
-          localeLabels?: Record<string, Partial<LocaleLabelInfo>>;
-        }) => I18nEngine)
+      | ((
+          params: {
+            locale: string;
+            messages?: Record<string, TranslationDictionary>;
+            localeLabels?: Record<string, Partial<LocaleLabelInfo>>;
+          },
+          context?: CustomI18nContext
+        ) => I18nEngine)
       | I18nEngine;
     i18nEngine =
       typeof i18nFactory === 'function'
-        ? i18nFactory({
-            locale:
-              typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
-            messages: rawOptions.i18nMessages,
-            localeLabels: rawOptions.localeLabels
-          })
+        ? i18nFactory(
+            {
+              locale:
+                typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
+              messages: rawOptions.i18nMessages,
+              localeLabels: rawOptions.localeLabels
+            },
+            { getWidget: () => null }
+          )
         : i18nFactory;
   } else {
     i18nEngine = initI18nEngine({

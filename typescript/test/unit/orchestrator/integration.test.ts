@@ -8,6 +8,10 @@ import {
   ENGINE_MODE_MAP,
   type EngineMode
 } from '@/core/constants';
+import { initI18nEngine } from '@/core/i18n';
+import { initUi } from '@/core/ui';
+import type { AiAvatarWidget, CustomI18nContext } from '@/core/orchestrator';
+import type { STTEngine, TTSEngine } from '@/core/speech';
 import type { ChatLogItem } from '@/core/brain';
 import type {
   Skin2DConfig,
@@ -912,5 +916,117 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
     widget?.speechEngine?.speak('解除覆寫恢復全域女聲');
     await waitForCondition(() => ttsFetchUrls.length === 3);
     expect(ttsFetchUrls[2]).toContain('voice=zh-TW-HsiaoChenNeural');
+  });
+
+  it('Chain 6: injects widget into all TODO-8 customEngines slots (i18n/ui/tts/stt), applies startup mode voice override & restore, and drives widget.reasoning reactively', async () => {
+    let i18nContextCaptured: CustomI18nContext | undefined;
+    let i18nWidgetDuringBoot: AiAvatarWidget | null | undefined;
+    let uiWidgetCaptured: AiAvatarWidget | null = null;
+    let ttsWidgetCaptured: AiAvatarWidget | null = null;
+    let sttWidgetCaptured: AiAvatarWidget | null = null;
+    const uiReasoningUpdates: unknown[] = [];
+
+    const customTts: TTSEngine = {
+      isSpeaking: false,
+      isMuted: false,
+      locale: 'zh-TW',
+      playbackRate: 1,
+      speak: vi.fn(),
+      stop: vi.fn(),
+      computeMouth: vi.fn(() => 0),
+      setGender: vi.fn(),
+      setLocale: vi.fn(),
+      preloadAudio: vi.fn(async () => null),
+      subscribe: vi.fn(() => () => {}),
+      getState: vi.fn(() => ({}) as ReturnType<TTSEngine['getState']>),
+      setState: vi.fn()
+    };
+    const customStt: STTEngine = {
+      isListening: false,
+      locale: 'zh-TW',
+      consecutiveNoSpeechCount: 0,
+      startListening: vi.fn(async () => {}),
+      stopListening: vi.fn(),
+      setLocale: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      getState: vi.fn(() => ({}) as ReturnType<STTEngine['getState']>),
+      setState: vi.fn()
+    };
+
+    const botWidget = await initAvatarBot({
+      container,
+      locale: 'zh-TW',
+      neuralVoice: 'zh-TW-HsiaoYuNeural',
+      avatarMode: 'guide',
+      modes: {
+        guide: {
+          voice: 'ja-JP-NanamiNeural'
+        }
+      },
+      reasoning: { mode: 'auto', showThinkingInBubble: true },
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: false,
+      customEngines: {
+        i18n: (i18nOpts, ctx) => {
+          i18nContextCaptured = ctx;
+          i18nWidgetDuringBoot = ctx?.getWidget();
+          return initI18nEngine(i18nOpts);
+        },
+        ui: (uiContainer, stageEl, i18nEng, widget) => {
+          uiWidgetCaptured = widget;
+          widget.store.subscribe('reasoning', (nextVal) => {
+            uiReasoningUpdates.push(nextVal);
+          });
+          return initUi(uiContainer, stageEl, i18nEng)!;
+        },
+        tts: (_ttsOpts, widget) => {
+          ttsWidgetCaptured = widget;
+          return customTts;
+        },
+        stt: (_sttOpts, widget) => {
+          sttWidgetCaptured = widget;
+          return customStt;
+        },
+        skin: (skinOpts) =>
+          createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+      }
+    });
+
+    expect(botWidget).toBeDefined();
+
+    // 1. Verify TODO-8 all 4 slots received widget access cleanly
+    expect(i18nWidgetDuringBoot).toBeNull();
+    expect(i18nContextCaptured?.getWidget()).toBe(botWidget);
+    expect(uiWidgetCaptured).toBe(botWidget);
+    expect(ttsWidgetCaptured).toBe(botWidget);
+    expect(sttWidgetCaptured).toBe(botWidget);
+
+    // 2. Verify startup mode voice override & restore on switching back to assistant
+    expect(botWidget?.speechEngine?.neuralVoice).toBe('ja-JP-NanamiNeural');
+    botWidget!.avatarMode = 'assistant';
+    expect(botWidget?.speechEngine?.neuralVoice).toBe('zh-TW-HsiaoYuNeural');
+
+    // 3. Verify reactive widget.reasoning updates propagate across rootStore -> UI subscriber -> brain -> aiProvider -> llm
+    botWidget!.reasoning = { mode: 'always', showThinkingInBubble: false };
+    expect(botWidget?.reasoning).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(botWidget?.brainEngine?.reasoning).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(botWidget?.brainEngine?.aiProvider?.reasoning).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(botWidget?.brainEngine?.llm?.reasoning).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(uiReasoningUpdates).toEqual([
+      { mode: 'always', showThinkingInBubble: false }
+    ]);
   });
 });

@@ -244,13 +244,16 @@ describe('Orchestrator Options & Configuration', () => {
         }
       });
 
-      expect(customI18nFactory).toHaveBeenCalledWith({
-        locale: 'en-US',
-        messages: undefined,
-        localeLabels: {
-          'fr-FR': { label: 'Français', shortLabel: 'FR' }
-        }
-      });
+      expect(customI18nFactory).toHaveBeenCalledWith(
+        {
+          locale: 'en-US',
+          messages: undefined,
+          localeLabels: {
+            'fr-FR': { label: 'Français', shortLabel: 'FR' }
+          }
+        },
+        expect.objectContaining({ getWidget: expect.any(Function) })
+      );
       expect(normWithFactory.i18nEngine.locale).toBe('en-US');
       expect(normWithFactory.i18nEngine.t('hello')).toBe('custom:hello');
 
@@ -478,6 +481,33 @@ describe('Orchestrator Options & Configuration', () => {
         avatarMode: 'assistant'
       });
       expect(normNoModeVoice.neuralVoice).toBe(normNoModeVoice.baseNeuralVoice);
+    });
+
+    it('should pass lazy { getWidget } context to customEngines.i18n when normalizeOptions runs directly', () => {
+      const container = document.createElement('div');
+      const customI18nFactory = vi.fn(
+        (opts: { locale?: string }, ctx?: { getWidget: () => unknown }) => ({
+          locale: opts.locale || 'en-US',
+          labels: { label: 'English', shortLabel: 'EN' },
+          t: (k: string) => k,
+          setLocale: vi.fn(),
+          subscribe: vi.fn(() => () => {}),
+          _ctx: ctx
+        })
+      );
+
+      normalizeOptions({
+        container,
+        locale: 'en-US',
+        customEngines: {
+          i18n: customI18nFactory as unknown as CustomEnginesConfig['i18n']
+        }
+      });
+
+      expect(customI18nFactory).toHaveBeenCalledTimes(1);
+      const passedCtx = customI18nFactory.mock.calls[0][1];
+      expect(typeof passedCtx?.getWidget).toBe('function');
+      expect(passedCtx?.getWidget()).toBeNull();
     });
   });
 });

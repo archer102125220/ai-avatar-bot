@@ -1989,7 +1989,9 @@ describe('Orchestrator Engine Factory', () => {
       expect(VRMFileChangeFail).toHaveBeenCalled();
 
       // 3. onVrmFileChangeSuccess forwards vrmUrl (regression)
-      capturedSkinOptions!.onVrmFileChangeSuccess?.('blob:https://example.com/avatar.vrm');
+      capturedSkinOptions!.onVrmFileChangeSuccess?.(
+        'blob:https://example.com/avatar.vrm'
+      );
       expect(mockEngines.speechEngine?.spokenDisplayText).toBe(
         '換上你的角色了！🎭'
       );
@@ -2150,21 +2152,30 @@ describe('Orchestrator Engine Factory', () => {
 
       const customI18n = initI18nEngine({ locale: 'ja-JP' });
       const asyncFactory = vi.fn(async () => customI18n);
+      const getWidget = vi.fn(() => mockWidget);
       const fromFactory = await setupI18nEngine({
         options: {
           locale: 'ja-JP',
           i18nMessages: { 'ja-JP': { customKey: 'カスタム' } },
           localeLabels: { 'ja-JP': { label: '日本語', shortLabel: 'JP' } },
           customEngines: { i18n: asyncFactory }
-        }
+        },
+        getWidget
       });
 
       expect(fromFactory).toBe(customI18n);
-      expect(asyncFactory).toHaveBeenCalledWith({
-        locale: 'ja-JP',
-        messages: { 'ja-JP': { customKey: 'カスタム' } },
-        localeLabels: { 'ja-JP': { label: '日本語', shortLabel: 'JP' } }
-      });
+      expect(asyncFactory).toHaveBeenCalledWith(
+        {
+          locale: 'ja-JP',
+          messages: { 'ja-JP': { customKey: 'カスタム' } },
+          localeLabels: { 'ja-JP': { label: '日本語', shortLabel: 'JP' } }
+        },
+        expect.objectContaining({ getWidget })
+      );
+      const receivedCtx = (asyncFactory.mock.calls[0] as unknown[])[1] as {
+        getWidget: () => AiAvatarWidget | null;
+      };
+      expect(receivedCtx.getWidget()).toBe(mockWidget);
     });
 
     it('should fallback to default i18n engine when custom i18n fails validation or throws', async () => {
@@ -2219,13 +2230,15 @@ describe('Orchestrator Engine Factory', () => {
         options: { customEngines: { ui: asyncUiFactory } },
         container,
         stageEl,
-        i18nEngine
+        i18nEngine,
+        widget: mockWidget
       });
       expect(fromFactory).toBe(headlessUi);
       expect(asyncUiFactory).toHaveBeenCalledWith(
         container,
         stageEl,
-        i18nEngine
+        i18nEngine,
+        mockWidget
       );
 
       const fallbackInvalid = await setupUiEngine({
@@ -2273,10 +2286,7 @@ describe('Orchestrator Engine Factory', () => {
         onError: widgetOnError
       } as unknown as AiAvatarWidget;
 
-      let observedThis: unknown = null;
-      const onBrainFallback = vi.fn(function (this: unknown) {
-        observedThis = this;
-      });
+      const onBrainFallback = vi.fn();
       const onLlmLoadError = vi.fn();
       const onAiProviderError = vi.fn();
       const onGestureError = vi.fn();
@@ -2318,7 +2328,7 @@ describe('Orchestrator Engine Factory', () => {
         new Error('Fallback boom')
       );
       expect(onBrainFallback).toHaveBeenCalledTimes(1);
-      expect(observedThis).toBe(localWidget);
+      expect(onBrainFallback.mock.contexts[0]).toBe(localWidget);
 
       // 2. onLlmLoadError & onAiProviderError notify widget.onError
       const llmErr = new Error('WebLLM load failed');
@@ -2431,12 +2441,10 @@ describe('Orchestrator Engine Factory', () => {
       });
 
       const gestureErr = new Error('Missing gesture clip');
-      (
-        capturedSkinOptions.onGestureError as (
-          e: Error,
-          g: string
-        ) => void
-      )(gestureErr, 'dance');
+      (capturedSkinOptions.onGestureError as (e: Error, g: string) => void)(
+        gestureErr,
+        'dance'
+      );
       expect(onGestureError).toHaveBeenCalledWith(
         gestureErr,
         'dance',
@@ -2458,6 +2466,72 @@ describe('Orchestrator Engine Factory', () => {
         ) => void
       )('3d', 'extra-arg');
       expect(onModelChangeStart).toHaveBeenCalledWith('3d', 'extra-arg');
+    });
+
+    it('should forward widget to customEngines.tts and customEngines.stt factories via thin adapters in setupSpeechEngine', async () => {
+      const customTtsInstance = {
+        isSpeaking: false,
+        isMuted: false,
+        locale: 'zh-TW',
+        playbackRate: 1,
+        speak: vi.fn(),
+        stop: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        setGender: vi.fn(),
+        setLocale: vi.fn(),
+        preloadAudio: vi.fn(async () => null),
+        subscribe: vi.fn(() => () => {}),
+        getState: vi.fn(() => ({})),
+        setState: vi.fn()
+      };
+      const customSttInstance = {
+        isListening: false,
+        locale: 'zh-TW',
+        consecutiveNoSpeechCount: 0,
+        startListening: vi.fn(async () => {}),
+        stopListening: vi.fn(),
+        setLocale: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+        getState: vi.fn(() => ({})),
+        setState: vi.fn()
+      };
+      const ttsFactory = vi.fn(
+        async (_opts: unknown, _widget: AiAvatarWidget) => customTtsInstance
+      );
+      const sttFactory = vi.fn(
+        async (_opts: unknown, _widget: AiAvatarWidget) => customSttInstance
+      );
+
+      await setupSpeechEngine({
+        options: {
+          customEngines: {
+            tts: ttsFactory as unknown as NonNullable<
+              Parameters<
+                typeof setupSpeechEngine
+              >[0]['options']['customEngines']
+            >['tts'],
+            stt: sttFactory as unknown as NonNullable<
+              Parameters<
+                typeof setupSpeechEngine
+              >[0]['options']['customEngines']
+            >['stt']
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
+      });
+
+      expect(ttsFactory).toHaveBeenCalledTimes(1);
+      expect(ttsFactory.mock.calls[0][1]).toBe(mockWidget);
+      expect(sttFactory).toHaveBeenCalledTimes(1);
+      expect(sttFactory.mock.calls[0][1]).toBe(mockWidget);
     });
   });
 });
