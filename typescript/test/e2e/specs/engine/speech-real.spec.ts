@@ -39,7 +39,8 @@ test.describe('Real Engine Track B: Speech Web Audio API Smoke Specifications', 
         window as unknown as {
           aiAvatarWidget?: {
             speechEngine?: {
-              isSpeaking?: boolean;
+              readonly isSpeaking?: boolean;
+              setState: (patch: { isSpeaking: boolean }) => void;
               computeMouth: () => number;
             };
           };
@@ -47,20 +48,24 @@ test.describe('Real Engine Track B: Speech Web Audio API Smoke Specifications', 
       ).aiAvatarWidget;
       if (!widget?.speechEngine) return null;
 
-      // 模擬語音正在說話狀態
-      widget.speechEngine.isSpeaking = true;
+      // 透過 Store API 驅動語音正在說話狀態（isSpeaking 為 readonly getter）
+      widget.speechEngine.setState({ isSpeaking: true });
+      const speakingFlagOn = widget.speechEngine.isSpeaking;
 
       // 呼叫口型運算
       const val1 = widget.speechEngine.computeMouth();
       const val2 = widget.speechEngine.computeMouth();
 
-      widget.speechEngine.isSpeaking = false;
+      widget.speechEngine.setState({ isSpeaking: false });
+      const speakingFlagOff = widget.speechEngine.isSpeaking;
       const val3 = widget.speechEngine.computeMouth();
 
-      return { val1, val2, val3 };
+      return { val1, val2, val3, speakingFlagOn, speakingFlagOff };
     });
 
     expect(mouthValue).not.toBeNull();
+    expect(mouthValue?.speakingFlagOn).toBe(true);
+    expect(mouthValue?.speakingFlagOff).toBe(false);
     expect(typeof mouthValue?.val1).toBe('number');
     expect(typeof mouthValue?.val2).toBe('number');
     expect(typeof mouthValue?.val3).toBe('number');

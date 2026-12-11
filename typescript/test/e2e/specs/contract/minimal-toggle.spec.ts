@@ -66,4 +66,37 @@ test.describe('Contract Track A: Minimal Toggle & Collapsing Specifications', ()
     );
     expect(triggers).toEqual([true, false]);
   });
+
+  test('should support programmatic showMinimalEl and hideMinimalEl API methods', async ({
+    page
+  }) => {
+    const minimalBtn = page.locator('.aw-minimal');
+
+    await page.evaluate(() => {
+      const widget = (
+        window as unknown as {
+          aiAvatarWidget?: {
+            showMinimalEl: () => void;
+            hideMinimalEl: () => void;
+          };
+        }
+      ).aiAvatarWidget;
+      widget?.showMinimalEl();
+    });
+    await expect(minimalBtn).toHaveAttribute('css-is-minimal', 'true');
+    await expect(minimalBtn).toHaveCSS('display', 'flex');
+
+    await page.evaluate(() => {
+      const widget = (
+        window as unknown as {
+          aiAvatarWidget?: {
+            hideMinimalEl: () => void;
+          };
+        }
+      ).aiAvatarWidget;
+      widget?.hideMinimalEl();
+    });
+    await expect(minimalBtn).toHaveAttribute('css-is-minimal', 'false');
+    await expect(minimalBtn).toHaveCSS('display', 'none');
+  });
 });

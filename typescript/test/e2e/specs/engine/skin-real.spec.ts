@@ -48,7 +48,7 @@ test.describe('Real Engine Track B: Skin WebGL & Canvas Smoke Specifications', (
         }
       ).aiAvatarWidget;
       if (widget?.skinEngine) {
-        widget.skinEngine.engineMode = '3D';
+        widget.skinEngine.engineMode = '3d';
       }
     });
 

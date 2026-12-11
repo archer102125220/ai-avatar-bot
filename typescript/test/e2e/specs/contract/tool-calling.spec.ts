@@ -74,15 +74,12 @@ test.describe('Contract Track A: Tool Calling & Confirmation Flow Specifications
   test('should execute tool and handle result when user clicks confirm button', async ({
     page
   }) => {
-    // 註冊工具並監聽 onToolCall
-    await page.evaluate(() => {
+    // 透過標準初始化選項傳入 onToolCall（不直接變異唯讀 widget.options）
+    await page.evaluate(async () => {
       interface PendingCall {
         callId: string;
       }
       interface HarnessWidget {
-        options: {
-          onToolCall?: (pendingCall: PendingCall) => void;
-        };
         toolsEngine: {
           tools: Array<{
             name: string;
@@ -100,21 +97,22 @@ test.describe('Contract Track A: Tool Calling & Confirmation Flow Specifications
         };
       }
       const win = window as unknown as {
-        aiAvatarWidget: HarnessWidget;
+        initHarness: (opts?: Record<string, unknown>) => Promise<HarnessWidget>;
         __executedCallId: string | null;
       };
-      const widget = win.aiAvatarWidget;
       win.__executedCallId = null;
 
-      widget.options.onToolCall = (pendingCall: PendingCall) => {
-        win.__executedCallId = pendingCall.callId;
-        // 回傳執行成功
-        widget.toolsEngine.handleToolResult({
-          callId: pendingCall.callId,
-          ok: true,
-          message: '工具執行成功！'
-        });
-      };
+      const widget = await win.initHarness({
+        onToolCall: (pendingCall: PendingCall, activeWidget: HarnessWidget) => {
+          win.__executedCallId = pendingCall.callId;
+          // 回傳執行成功
+          activeWidget.toolsEngine.handleToolResult({
+            callId: pendingCall.callId,
+            ok: true,
+            message: '工具執行成功！'
+          });
+        }
+      });
 
       const tool = {
         name: 'trigger_smile',

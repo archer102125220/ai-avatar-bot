@@ -92,4 +92,88 @@ test.describe('Real Engine Track B: Brain Pipeline & SSE Stream Smoke Specificat
     await expect(bubble).toBeVisible();
     await expect(bubble).not.toBeEmpty();
   });
+
+  test('should reactively propagate widget.reasoning updates across store, brainEngine, and aiProvider', async ({
+    page
+  }) => {
+    await page.goto('/test/e2e/harness/engine.html');
+
+    const snapshot = await page.evaluate(() => {
+      const widget = (
+        window as unknown as {
+          aiAvatarWidget?: {
+            reasoning: {
+              mode?: string;
+              showThinkingInBubble?: boolean;
+            };
+            store: {
+              getState: () => {
+                reasoning?: {
+                  mode?: string;
+                  showThinkingInBubble?: boolean;
+                };
+              };
+            };
+            brainEngine?: {
+              reasoning?: {
+                mode?: string;
+                showThinkingInBubble?: boolean;
+              };
+              aiProvider?: {
+                reasoning?: {
+                  mode?: string;
+                  showThinkingInBubble?: boolean;
+                };
+              };
+            };
+          };
+        }
+      ).aiAvatarWidget;
+
+      if (!widget) return null;
+
+      widget.reasoning = { mode: 'always', showThinkingInBubble: false };
+      const afterFirst = {
+        widget: widget.reasoning,
+        store: widget.store.getState().reasoning,
+        brain: widget.brainEngine?.reasoning,
+        provider: widget.brainEngine?.aiProvider?.reasoning
+      };
+
+      // 部分欄位更新應保留既有 showThinkingInBubble
+      widget.reasoning = { mode: 'never' };
+      const afterPartial = {
+        widget: widget.reasoning,
+        provider: widget.brainEngine?.aiProvider?.reasoning
+      };
+
+      return { afterFirst, afterPartial };
+    });
+
+    expect(snapshot).not.toBeNull();
+    expect(snapshot?.afterFirst.widget).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(snapshot?.afterFirst.store).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(snapshot?.afterFirst.brain).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(snapshot?.afterFirst.provider).toEqual({
+      mode: 'always',
+      showThinkingInBubble: false
+    });
+    expect(snapshot?.afterPartial.widget).toEqual({
+      mode: 'never',
+      showThinkingInBubble: false
+    });
+    expect(snapshot?.afterPartial.provider).toEqual({
+      mode: 'never',
+      showThinkingInBubble: false
+    });
+  });
 });
