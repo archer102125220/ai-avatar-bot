@@ -740,9 +740,14 @@ describe('Orchestrator Pipelines & Interactions', () => {
       } as unknown as typeof mockEngines.skinEngine;
       pipeline.onAutoContinueStart({
         continuationIndex: 1,
-        maxContinuations: 3
+        maxContinuations: 3,
+        accumulatedText: ''
       });
-      pipeline.onAutoContinueWait({ continuationIndex: 1 });
+      pipeline.onAutoContinueWait({
+        continuationIndex: 1,
+        maxContinuations: 3,
+        accumulatedText: ''
+      });
       expect(mockEngines.skinEngine.gestureName).toBe('thinking');
 
       pipeline.onSpeechWait(10);
@@ -774,7 +779,11 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(autoContinueState.continuationIndex).toBe(1);
       expect(options.onAutoContinueStart).toHaveBeenCalled();
 
-      streamPipeline.onAutoContinueWait({ continuationIndex: 1 });
+      streamPipeline.onAutoContinueWait({
+        continuationIndex: 1,
+        maxContinuations: 3,
+        accumulatedText: 'Part 1'
+      });
       expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith(
         'thinking'
       );
@@ -788,12 +797,18 @@ describe('Orchestrator Pipelines & Interactions', () => {
       streamPipeline.onAutoContinueResume({
         continuationIndex: 2,
         maxContinuations: 3,
-        accumulatedText: 'Part 1 Part 2'
+        accumulatedText: 'Part 1 Part 2',
+        chunk: ' Part 2'
       });
       expect(autoContinueState.continuationIndex).toBe(2);
       expect(options.onAutoContinueResume).toHaveBeenCalled();
 
-      streamPipeline.onAutoContinueEnd({ continuationIndex: 2 });
+      streamPipeline.onAutoContinueEnd({
+        totalContinuations: 2,
+        maxContinuations: 3,
+        accumulatedText: 'Part 1 Part 2',
+        reason: 'stop'
+      });
       expect(autoContinueState.isActive).toBe(false);
       expect(options.onAutoContinueEnd).toHaveBeenCalled();
 
@@ -953,7 +968,11 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(speechEngine.endSpeech).not.toHaveBeenCalled();
 
       // onAutoContinueWait with gestureName
-      streamPipeline.onAutoContinueWait({});
+      streamPipeline.onAutoContinueWait({
+        continuationIndex: 1,
+        maxContinuations: 3,
+        accumulatedText: ''
+      });
       expect(skinEngine.gestureName).toBe('thinking');
 
       // onSpeechWait with isActive true
@@ -1196,6 +1215,64 @@ describe('Orchestrator Pipelines & Interactions', () => {
         autoContinueState
       });
       expect(() => handleUserNullEngines('隨意文字')).not.toThrow();
+    });
+
+    it('should forward answerQuestion failures to widget.onError and guard onInterrupt abort warnings by NODE_ENV', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const widgetOnError = vi.fn();
+      const localWidget = {
+        ...mockWidget,
+        onError: widgetOnError
+      } as unknown as AiAvatarWidget;
+
+      const asyncErr = new Error('Async answer failure');
+      mockEngines.brainEngine.answerQuestion = vi
+        .fn()
+        .mockRejectedValueOnce(asyncErr);
+
+      const handleUser = createUserPipeline({
+        getWidget: () => localWidget,
+        getEngines: () => mockEngines as unknown as OrchestratorEngines,
+        rootStore,
+        i18nEngine,
+        autoContinueState
+      });
+
+      handleUser('測試異常');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(widgetOnError).toHaveBeenCalledWith(asyncErr, localWidget);
+
+      // onInterrupt abort warning: prints in non-production, silent in production
+      mockEngines.brainEngine.llm.controller.abort = vi.fn(() => {
+        throw new Error('Abort controller error');
+      });
+      const streamPipeline = createStreamPipeline({
+        getWidget: () => localWidget,
+        options: {},
+        getEngines: () => mockEngines as unknown as OrchestratorEngines,
+        autoContinueState,
+        streamSpeechState
+      });
+
+      const originalNodeEnv = process.env.NODE_ENV;
+      try {
+        process.env.NODE_ENV = 'development';
+        streamPipeline.onInterrupt();
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[AvatarBot] Failed to abort LLM controller:',
+          expect.any(Error)
+        );
+
+        warnSpy.mockClear();
+        process.env.NODE_ENV = 'production';
+        streamPipeline.onInterrupt();
+        expect(warnSpy).not.toHaveBeenCalled();
+      } finally {
+        process.env.NODE_ENV = originalNodeEnv;
+        warnSpy.mockRestore();
+        errorSpy.mockRestore();
+      }
     });
   });
 });

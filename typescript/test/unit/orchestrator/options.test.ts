@@ -454,5 +454,30 @@ describe('Orchestrator Options & Configuration', () => {
       });
       expect('promptDirective' in cleared).toBe(false);
     });
+
+    it('should prioritize modes[avatarMode].voice over top-level neuralVoice at startup and expose baseNeuralVoice', () => {
+      const container = document.createElement('div');
+      const norm = normalizeOptions({
+        container,
+        locale: 'zh-TW',
+        neuralVoice: 'zh-TW-HsiaoYuNeural',
+        avatarMode: 'sales',
+        modes: {
+          sales: {
+            voice: 'ja-JP-NanamiNeural'
+          }
+        }
+      });
+
+      expect(norm.neuralVoice).toBe('ja-JP-NanamiNeural');
+      expect(norm.baseNeuralVoice).toBe('zh-TW-HsiaoYuNeural');
+
+      const normNoModeVoice = normalizeOptions({
+        container,
+        locale: 'zh-TW',
+        avatarMode: 'assistant'
+      });
+      expect(normNoModeVoice.neuralVoice).toBe(normNoModeVoice.baseNeuralVoice);
+    });
   });
 });

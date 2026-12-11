@@ -58,7 +58,8 @@ export async function initAvatarBot(
     isMinimal,
     enableModelDrop,
     enableSkinModeToggle,
-    neuralVoice
+    neuralVoice,
+    baseNeuralVoice
   } = normalizeOptions(rawOptions, prebuiltI18nEngine);
 
   const stageEl = document.createElement('div');
@@ -138,7 +139,9 @@ export async function initAvatarBot(
     i18nEngine,
     getUiDom,
     getEngines,
-    updateModelDropListeners
+    updateModelDropListeners,
+    voiceBeforeModeOverride:
+      neuralVoice !== baseNeuralVoice ? baseNeuralVoice : null
   });
 
   setupI18nSubscribers({

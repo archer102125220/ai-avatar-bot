@@ -2262,4 +2262,202 @@ describe('Orchestrator Engine Factory', () => {
       errorSpy.mockRestore();
     });
   });
+
+  describe('Step 3 Global Error Routing & Callback Binding', () => {
+    it('should bind this to widget in onBrainFallback and route brain/tool/skin errors to widget.onError', async () => {
+      let capturedBrainOptions: Record<string, unknown> = {};
+      let capturedSkinOptions: Record<string, unknown> = {};
+      const widgetOnError = vi.fn();
+      const localWidget = {
+        ...mockWidget,
+        onError: widgetOnError
+      } as unknown as AiAvatarWidget;
+
+      let observedThis: unknown = null;
+      const onBrainFallback = vi.fn(function (this: unknown) {
+        observedThis = this;
+      });
+      const onLlmLoadError = vi.fn();
+      const onAiProviderError = vi.fn();
+      const onGestureError = vi.fn();
+      const onModelChangeStart = vi.fn();
+      const onModelChangeError = vi.fn();
+
+      await setupBrainEngine({
+        options: {
+          onBrainFallback,
+          onLlmLoadError,
+          onAiProviderError,
+          customEngines: {
+            brain: (opts) => {
+              capturedBrainOptions = opts as Record<string, unknown>;
+              return {
+                answerQuestion: vi.fn(),
+                addChatMessage: vi.fn(),
+                updateChatMessage: vi.fn(),
+                getWelcomeText: vi.fn(),
+                setLocale: vi.fn(),
+                setGender: vi.fn(),
+                chatLog: []
+              } as unknown as BrainEngine;
+            }
+          }
+        },
+        widget: localWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+      });
+
+      // 1. onBrainFallback binds `this` to widget
+      (capturedBrainOptions.onBrainFallback as (...a: unknown[]) => void)(
+        'aiProvider',
+        'webLLM',
+        new Error('Fallback boom')
+      );
+      expect(onBrainFallback).toHaveBeenCalledTimes(1);
+      expect(observedThis).toBe(localWidget);
+
+      // 2. onLlmLoadError & onAiProviderError notify widget.onError
+      const llmErr = new Error('WebLLM load failed');
+      (capturedBrainOptions.onLlmLoadError as (e: unknown) => void)(llmErr);
+      expect(onLlmLoadError).toHaveBeenCalledWith(llmErr);
+      expect(widgetOnError).toHaveBeenCalledWith(llmErr, localWidget);
+
+      const providerErr = new Error('Provider offline');
+      (capturedBrainOptions.onAiProviderError as (e: unknown) => void)(
+        providerErr
+      );
+      expect(onAiProviderError).toHaveBeenCalledWith(providerErr);
+      expect(widgetOnError).toHaveBeenCalledWith(providerErr, localWidget);
+
+      // 3. onToolError Scheme B: without options.onToolError -> notifies widget.onError
+      const toolErr = new Error('Weather API timeout');
+      (capturedBrainOptions.onToolError as (info: unknown) => unknown)({
+        toolName: 'get_weather',
+        error: toolErr
+      });
+      expect(widgetOnError).toHaveBeenCalledWith(toolErr, localWidget);
+
+      // 4. onToolError Scheme B: with options.onToolError -> does NOT duplicate to widget.onError
+      widgetOnError.mockClear();
+      const customOnToolError = vi.fn(() => ({ ok: false, recovered: true }));
+      let capturedBrainOptionsWithToolHook: Record<string, unknown> = {};
+      await setupBrainEngine({
+        options: {
+          onToolError: customOnToolError,
+          customEngines: {
+            brain: (opts) => {
+              capturedBrainOptionsWithToolHook = opts as Record<
+                string,
+                unknown
+              >;
+              return {
+                answerQuestion: vi.fn(),
+                addChatMessage: vi.fn(),
+                updateChatMessage: vi.fn(),
+                getWelcomeText: vi.fn(),
+                setLocale: vi.fn(),
+                setGender: vi.fn(),
+                chatLog: []
+              } as unknown as BrainEngine;
+            }
+          }
+        },
+        widget: localWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+      });
+      const hookResult = (
+        capturedBrainOptionsWithToolHook.onToolError as (
+          info: unknown
+        ) => unknown
+      )({
+        toolName: 'get_weather',
+        error: toolErr
+      });
+      expect(customOnToolError).toHaveBeenCalledTimes(1);
+      expect(hookResult).toEqual({ ok: false, recovered: true });
+      expect(widgetOnError).not.toHaveBeenCalled();
+
+      // 5. Skin onGestureError, onModelChangeError, and onModelChangeStart extra args
+      await setupSkinEngine({
+        options: {
+          onGestureError,
+          onModelChangeStart,
+          onModelChangeError,
+          customEngines: {
+            skin: (opts) => {
+              capturedSkinOptions = opts as unknown as Record<string, unknown>;
+              return {
+                stageEl: document.createElement('div'),
+                has2D: true,
+                has3D: true,
+                engineMode: '2d',
+                renderer: null,
+                setGender: vi.fn(),
+                loadVRMFile: vi.fn(),
+                setEmotion: vi.fn(),
+                setIsSpeaking: vi.fn(),
+                setFitMode: vi.fn(),
+                setSkin2d: vi.fn(),
+                setSkin3d: vi.fn(),
+                skin2d: {},
+                skin3d: {},
+                gender: 'female',
+                live2dUrl: '',
+                vrmUrl: '',
+                gestureName: 'neutral',
+                startMode: '2d',
+                fitMode: 'half',
+                isSwitching: false,
+                subscribe: vi.fn(),
+                getState: vi.fn(),
+                setState: vi.fn()
+              } as unknown as SkinEngine;
+            }
+          }
+        },
+        widget: localWidget,
+        rootStore,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        stageEl: document.createElement('div')
+      });
+
+      const gestureErr = new Error('Missing gesture clip');
+      (
+        capturedSkinOptions.onGestureError as (
+          e: Error,
+          g: string
+        ) => void
+      )(gestureErr, 'dance');
+      expect(onGestureError).toHaveBeenCalledWith(
+        gestureErr,
+        'dance',
+        undefined
+      );
+      expect(widgetOnError).toHaveBeenCalledWith(gestureErr, localWidget);
+
+      const modelChangeErr = new Error('WebGL context lost');
+      (capturedSkinOptions.onModelChangeError as (e: Error) => void)(
+        modelChangeErr
+      );
+      expect(onModelChangeError).toHaveBeenCalledWith(modelChangeErr);
+      expect(widgetOnError).toHaveBeenCalledWith(modelChangeErr, localWidget);
+
+      (
+        capturedSkinOptions.onModelChangeStart as (
+          mode: string,
+          extra: string
+        ) => void
+      )('3d', 'extra-arg');
+      expect(onModelChangeStart).toHaveBeenCalledWith('3d', 'extra-arg');
+    });
+  });
 });

@@ -21,11 +21,7 @@ import {
   ENGINE_MODE_MAP,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
-import type {
-  AvatarMode,
-  EngineMode,
-  LlmOomFallbackInfo
-} from '@/core/types';
+import type { AvatarMode, EngineMode, LlmOomFallbackInfo } from '@/core/types';
 import {
   initUi,
   renderHistory,
@@ -67,6 +63,30 @@ import type {
   GetEnginesFn
 } from './types';
 import type { StreamPipeline } from './pipeline-stream';
+
+/**
+ * Normalizes an arbitrary error value into an `Error` instance and forwards it to `widget.onError`.
+ */
+function notifyWidgetError(
+  widget: AiAvatarWidget,
+  error: unknown,
+  fallbackMessage = ''
+): void {
+  if (typeof widget?.onError === 'function') {
+    const errObj =
+      error instanceof Error
+        ? error
+        : new Error(
+            typeof error === 'object' &&
+              error !== null &&
+              'message' in error &&
+              typeof (error as { message?: unknown }).message === 'string'
+              ? (error as { message: string }).message
+              : String(error || fallbackMessage)
+          );
+    widget.onError(errObj, widget);
+  }
+}
 
 export interface SetupI18nParams {
   options: AvatarBotOptions;
@@ -233,9 +253,6 @@ export async function setupBrainEngine({
       ? webLlmModel
       : DEFAULT_LLM_MODEL;
 
-  const resolvedWebLlmFallbackModel =
-    webLlmFallbackModel !== undefined ? webLlmFallbackModel : undefined;
-
   const resolvedLlmMaxTokens =
     typeof llmMaxTokens === 'number' &&
     Number.isFinite(llmMaxTokens) === true &&
@@ -245,7 +262,7 @@ export async function setupBrainEngine({
 
   const brainOptions: BrainEngineOptions = {
     webLlmModel: resolvedWebLlmModel,
-    webLlmFallbackModel: resolvedWebLlmFallbackModel,
+    webLlmFallbackModel,
     enableOomFallback:
       typeof enableOomFallback === 'boolean' ? enableOomFallback : true,
     reasoning: options.reasoning,
@@ -270,24 +287,22 @@ export async function setupBrainEngine({
     enableMemory: rootStore.getState().enableMemory,
     isolateModeHistory: rootStore.getState().isolateModeHistory,
     enableAiProvider: rootStore.getState().enableAiProvider,
-    onBrainFallback:
-      options.onBrainFallback ||
-      ((
-        fromEngine: string,
-        toEngine: string,
-        error?: unknown,
-        ...args: unknown[]
-      ) => {
-        return callOptionEvent(
-          options,
-          widget,
-          'onBrainFallback',
-          fromEngine,
-          toEngine,
-          error,
-          ...args
-        );
-      }),
+    onBrainFallback(
+      fromEngine: string,
+      toEngine: string,
+      error?: unknown,
+      ...args: unknown[]
+    ) {
+      return callOptionEvent(
+        options,
+        widget,
+        'onBrainFallback',
+        fromEngine,
+        toEngine,
+        error,
+        ...args
+      );
+    },
     maxHistoryTurns,
     memoryKey,
     memoryAdapter,
@@ -544,6 +559,7 @@ export async function setupBrainEngine({
               })
             : 'AI 大腦載入失敗：' + errorMsg;
       }
+      notifyWidgetError(widget, error, errorMsg || 'WebLLM load error');
       return callOptionEvent(options, widget, 'onLlmLoadError', error, ...args);
     },
     onAiProviderConnecting(...args: unknown[]) {
@@ -676,6 +692,7 @@ export async function setupBrainEngine({
             ? i18nEngine.t('brain.aiProvider.error')
             : 'AI 伺服器連不上（檢查 AI 伺服器是否在跑 / CORS）';
       }
+      notifyWidgetError(widget, error, errorMsg);
       return callOptionEvent(
         options,
         widget,
@@ -808,14 +825,22 @@ export async function setupBrainEngine({
       );
     },
     onToolError(info?: unknown, ...args: unknown[]) {
-      return callOptionEvent(
-        options,
-        widget,
-        'onToolError',
-        info,
-        widget,
-        ...args
-      );
+      if (typeof options.onToolError === 'function') {
+        return callOptionEvent(
+          options,
+          widget,
+          'onToolError',
+          info,
+          widget,
+          ...args
+        );
+      }
+      const toolError =
+        typeof info === 'object' && info !== null && 'error' in info
+          ? (info as { error?: unknown }).error
+          : info;
+      notifyWidgetError(widget, toolError, 'Tool execution error');
+      return undefined;
     }
   };
 
@@ -885,11 +910,7 @@ export async function setupSpeechEngine({
   streamPipeline,
   neuralVoice
 }: SetupSpeechParams): Promise<SpeechEngine> {
-  const {
-    customEngines = {},
-    ttsEndpoint = DEFAULT_TTS_ENDPOINT,
-    avatarMode
-  } = options;
+  const { customEngines = {}, ttsEndpoint = DEFAULT_TTS_ENDPOINT } = options;
 
   const speechOptions: SpeechEngineOptions = {
     customEngines: {
@@ -929,7 +950,7 @@ export async function setupSpeechEngine({
     onMicStateChange(isListening: boolean, isContinuousSession: boolean) {
       const uiDom = getUiDom();
       if (typeof uiDom?.updateMicState === 'function') {
-        const currentAvatarMode = rootStore.getState().avatarMode || avatarMode;
+        const currentAvatarMode = rootStore.getState().avatarMode;
         uiDom.updateMicState({
           isListening,
           isContinuousSession,
@@ -1450,11 +1471,7 @@ export async function setupSkinEngine({
       }
     },
     on3DError(error?: unknown, ...args: unknown[]) {
-      if (typeof widget.onError === 'function') {
-        const errObj =
-          error instanceof Error ? error : new Error(String(error || ''));
-        widget.onError(errObj, widget);
-      }
+      notifyWidgetError(widget, error, '3D rendering error');
       return callOptionEvent(options, widget, 'on3DError', error, ...args);
     },
     on2DError(error?: unknown, ...args: unknown[]) {
@@ -1483,10 +1500,7 @@ export async function setupSkinEngine({
           directWarnEl.style.display = 'flex';
         }
       }
-      if (typeof widget.onError === 'function') {
-        const errObj = error instanceof Error ? error : new Error(errorMsg);
-        widget.onError(errObj, widget);
-      }
+      notifyWidgetError(widget, error, errorMsg);
       return callOptionEvent(options, widget, 'on2DError', error, ...args);
     },
     onVrmFileChangeFail(error?: unknown, ...args: unknown[]) {
@@ -1502,10 +1516,7 @@ export async function setupSkinEngine({
       if (speechEngine !== null && typeof speechEngine === 'object') {
         speechEngine.spokenDisplayText = errorMsg;
       }
-      if (typeof widget.onError === 'function') {
-        const errObj = error instanceof Error ? error : new Error(errorMsg);
-        widget.onError(errObj, widget);
-      }
+      notifyWidgetError(widget, error, errorMsg);
       return callOptionEvent(
         options,
         widget,
@@ -1574,6 +1585,13 @@ export async function setupSkinEngine({
       skinEngineInstance?: SkinEngine,
       ...args: unknown[]
     ) {
+      notifyWidgetError(
+        widget,
+        error,
+        typeof gestureName === 'string' && gestureName !== ''
+          ? `Gesture "${gestureName}" failed`
+          : 'Gesture playback error'
+      );
       callOptionEvent(
         options,
         widget,
@@ -1584,7 +1602,7 @@ export async function setupSkinEngine({
         ...args
       );
     },
-    onModelChangeStart(newEngineMode: string) {
+    onModelChangeStart(newEngineMode: EngineMode, ...args: unknown[]) {
       const uiDom = getUiDom();
       if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
         if (newEngineMode === ENGINE_MODE_MAP.threeDimensional) {
@@ -1593,7 +1611,13 @@ export async function setupSkinEngine({
           uiDom.skinModeButtonEl.textContent = '2D';
         }
       }
-      callOptionEvent(options, widget, 'onModelChangeStart', newEngineMode);
+      callOptionEvent(
+        options,
+        widget,
+        'onModelChangeStart',
+        newEngineMode,
+        ...args
+      );
     },
     onModelChangeEnd(
       renderer?: Renderer2D | Renderer3D | null,
@@ -1641,6 +1665,7 @@ export async function setupSkinEngine({
       );
     },
     onModelChangeError(error?: Error, ...args: unknown[]) {
+      notifyWidgetError(widget, error, 'Model change error');
       callOptionEvent(options, widget, 'onModelChangeError', error, ...args);
     }
   };

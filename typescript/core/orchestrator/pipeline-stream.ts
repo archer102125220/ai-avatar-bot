@@ -2,10 +2,27 @@ import { drainSentences } from '@/core/speech';
 import { callOptionEvent } from './options';
 import type { AiAvatarWidget, AvatarBotOptions, GetEnginesFn } from './types';
 import type {
+  AutoContinueStartInfo,
+  AutoContinueResumeInfo,
+  AutoContinueEndInfo,
   ReasoningStartInfo,
   ReasoningChunkInfo,
   ReasoningEndInfo
 } from '@/core/types';
+
+/**
+ * Detects whether the code is running in a non-production environment.
+ * Preserves the literal `process.env.NODE_ENV` expression so downstream bundlers
+ * (Vite / Nuxt / Next / Webpack) can statically replace and tree-shake it, while
+ * safely falling back to `false` in bundler-less browser ESM CDN runtimes.
+ */
+function isNonProductionEnv(): boolean {
+  try {
+    return process.env.NODE_ENV !== 'production';
+  } catch {
+    return false;
+  }
+}
 
 export interface AutoContinueState {
   isActive: boolean;
@@ -37,12 +54,12 @@ export interface StreamPipeline {
   onReasoningStart: (info?: ReasoningStartInfo) => void;
   onReasoningChunk: (info?: ReasoningChunkInfo) => void;
   onReasoningEnd: (info?: ReasoningEndInfo) => void;
-  onAutoContinueStart: (info: unknown) => void;
-  onAutoContinueWait: (info: unknown) => void;
-  onAutoContinueResume: (info: unknown) => void;
-  onAutoContinueEnd: (info: unknown) => void;
+  onAutoContinueStart: (info: AutoContinueStartInfo) => void;
+  onAutoContinueWait: (info: AutoContinueStartInfo) => void;
+  onAutoContinueResume: (info: AutoContinueResumeInfo) => void;
+  onAutoContinueEnd: (info: AutoContinueEndInfo) => void;
   onInterrupt: () => void;
-  onSpeechWait: (speechSequenceId: unknown) => void;
+  onSpeechWait: (speechSequenceId?: number | string) => void;
 }
 
 /**
@@ -321,10 +338,10 @@ export function createStreamPipeline({
       callOptionEvent(options, resolveWidget(), 'onStreamEnd', fullText);
     },
 
-    onAutoContinueStart(info: unknown) {
+    onAutoContinueStart(info: AutoContinueStartInfo) {
       const infoObj =
         typeof info === 'object' && info !== null
-          ? (info as Record<string, unknown>)
+          ? (info as unknown as Record<string, unknown>)
           : null;
       autoContinueState.isActive = true;
       autoContinueState.continuationIndex =
@@ -342,7 +359,7 @@ export function createStreamPipeline({
       callOptionEvent(options, resolveWidget(), 'onAutoContinueStart', info);
     },
 
-    onAutoContinueWait(info: unknown) {
+    onAutoContinueWait(info: AutoContinueStartInfo) {
       const { skinEngine } = getEngines();
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (typeof skinEngine.setEmotion === 'function') {
@@ -354,10 +371,10 @@ export function createStreamPipeline({
       callOptionEvent(options, resolveWidget(), 'onAutoContinueWait', info);
     },
 
-    onAutoContinueResume(info: unknown) {
+    onAutoContinueResume(info: AutoContinueResumeInfo) {
       const infoObj =
         typeof info === 'object' && info !== null
-          ? (info as Record<string, unknown>)
+          ? (info as unknown as Record<string, unknown>)
           : null;
       autoContinueState.continuationIndex =
         typeof infoObj?.continuationIndex === 'number'
@@ -374,7 +391,7 @@ export function createStreamPipeline({
       callOptionEvent(options, resolveWidget(), 'onAutoContinueResume', info);
     },
 
-    onAutoContinueEnd(info: unknown) {
+    onAutoContinueEnd(info: AutoContinueEndInfo) {
       autoContinueState.isActive = false;
       callOptionEvent(options, resolveWidget(), 'onAutoContinueEnd', info);
     },
@@ -411,11 +428,15 @@ export function createStreamPipeline({
       if (typeof controller?.abort === 'function') {
         try {
           controller.abort();
-        } catch (_error) {}
+        } catch (error: unknown) {
+          if (isNonProductionEnv() === true) {
+            console.warn('[AvatarBot] Failed to abort LLM controller:', error);
+          }
+        }
       }
     },
 
-    onSpeechWait(speechSequenceId?: unknown) {
+    onSpeechWait(speechSequenceId?: number | string) {
       const { skinEngine } = getEngines();
       if (autoContinueState.isActive === true) {
         if (typeof skinEngine === 'object' && skinEngine !== null) {

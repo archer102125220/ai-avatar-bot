@@ -127,6 +127,7 @@ export interface NormalizedOptionsResult {
   enableSkinModeToggle: boolean;
   gender: Gender;
   neuralVoice: string;
+  baseNeuralVoice: string;
   avatarMode: AvatarMode;
 }
 
@@ -242,13 +243,26 @@ export function normalizeOptions(
       ? speechGender
       : null;
 
-  let resolvedNeuralVoice = neuralVoice;
+  let baseNeuralVoice = neuralVoice;
   if (typeof neuralVoice !== 'string' || neuralVoice === '') {
-    resolvedNeuralVoice = localeVoice(
+    baseNeuralVoice = localeVoice(
       resolvedLocale,
       safeSpeechGender || resolvedGender
     );
   }
+
+  const initialModeConfig =
+    typeof modes === 'object' && modes !== null
+      ? modes[resolvedAvatarMode]
+      : undefined;
+  const initialModeVoice =
+    typeof initialModeConfig === 'object' &&
+    initialModeConfig !== null &&
+    typeof initialModeConfig.voice === 'string'
+      ? initialModeConfig.voice.trim()
+      : '';
+  const resolvedNeuralVoice =
+    initialModeVoice !== '' ? initialModeVoice : baseNeuralVoice;
 
   const enableModelDrop =
     typeof rawEnableModelDrop === 'boolean'
@@ -360,6 +374,7 @@ export function normalizeOptions(
     enableSkinModeToggle,
     gender: resolvedGender,
     neuralVoice: resolvedNeuralVoice,
+    baseNeuralVoice,
     avatarMode: resolvedAvatarMode
   };
 }

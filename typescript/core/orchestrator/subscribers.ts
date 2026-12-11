@@ -21,6 +21,7 @@ export interface SetupStoreSubscribersParams {
   getUiDom: () => UiDom | null;
   getEngines: GetEnginesFn;
   updateModelDropListeners?: (enabled: boolean) => void;
+  voiceBeforeModeOverride?: string | null;
 }
 
 /**
@@ -32,9 +33,13 @@ export function setupStoreSubscribers({
   i18nEngine,
   getUiDom,
   getEngines,
-  updateModelDropListeners
+  updateModelDropListeners,
+  voiceBeforeModeOverride: initialVoiceOverride
 }: SetupStoreSubscribersParams): void {
-  let voiceBeforeModeOverride: string | null = null;
+  let voiceBeforeModeOverride: string | null =
+    typeof initialVoiceOverride === 'string' && initialVoiceOverride !== ''
+      ? initialVoiceOverride
+      : null;
 
   rootStore.subscribe('avatarMode', (newAvatarMode) => {
     const { brainEngine, speechEngine } = getEngines();

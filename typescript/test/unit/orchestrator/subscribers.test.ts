@@ -731,5 +731,42 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       localStore.setState({ reasoning: nextReasoning });
       expect(localBrain.reasoning).toEqual(nextReasoning);
     });
+
+    it('should restore voiceBeforeModeOverride when switching away from an initial mode with custom voice', () => {
+      const localStore = createTestRootStore({
+        avatarMode: 'sales',
+        modes: {
+          sales: { voice: 'ja-JP-NanamiNeural' }
+        }
+      });
+      const localBrain = {
+        ...mockEngines.brainEngine,
+        avatarMode: 'sales',
+        modes: {
+          sales: { voice: 'ja-JP-NanamiNeural' }
+        }
+      };
+      const localSpeech = {
+        ...mockEngines.speechEngine,
+        neuralVoice: 'ja-JP-NanamiNeural'
+      };
+
+      setupStoreSubscribers({
+        widget: mockWidget,
+        rootStore: localStore,
+        i18nEngine,
+        getUiDom,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            brainEngine: localBrain,
+            speechEngine: localSpeech
+          }) as unknown as ReturnType<typeof getEngines>,
+        voiceBeforeModeOverride: 'zh-TW-HsiaoChenNeural'
+      });
+
+      localStore.setState({ avatarMode: 'assistant' });
+      expect(localSpeech.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
+    });
   });
 });
