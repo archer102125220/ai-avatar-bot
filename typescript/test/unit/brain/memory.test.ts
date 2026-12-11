@@ -598,7 +598,7 @@ describe('Brain Memory Subsystem (Deep Branch Coverage)', () => {
       });
 
       it('should clear only active mode when target is current', () => {
-        let currentMode = 'mode_x';
+        const currentMode = 'mode_x';
         const memory = initMemory({
           enableMemory: true,
           isolateModeHistory: true,
