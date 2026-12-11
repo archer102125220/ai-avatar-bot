@@ -662,7 +662,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       const uiStore = createBaseStore({ isMinimal: false });
       const localRootStore = createTestRootStore({ isMinimal: false });
       const showMinimalEl = vi.fn();
-      const hiddenMinimalEl = vi.fn();
+      const hideMinimalEl = vi.fn();
       const onMinimalTrigger = vi.fn();
 
       const reactiveUiDom = {
@@ -679,7 +679,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       const localWidget = {
         ...mockWidget,
         showMinimalEl,
-        hiddenMinimalEl,
+        hideMinimalEl,
         onMinimalTrigger
       } as unknown as AiAvatarWidget;
 
@@ -701,7 +701,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       // Direction 2: custom UI / uiDom -> rootStore + DOM + onMinimalTrigger
       reactiveUiDom.isMinimal = false;
       expect(localRootStore.getState().isMinimal).toBe(false);
-      expect(hiddenMinimalEl).toHaveBeenCalledTimes(1);
+      expect(hideMinimalEl).toHaveBeenCalledTimes(1);
       expect(onMinimalTrigger).toHaveBeenCalledTimes(2);
       expect(onMinimalTrigger).toHaveBeenLastCalledWith(false, localWidget);
     });

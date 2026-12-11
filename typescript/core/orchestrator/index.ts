@@ -263,7 +263,7 @@ export async function initAvatarBot(
         aiAvatarWidget
       );
     }
-    aiAvatarWidget.hiddenMinimalEl();
+    aiAvatarWidget.hideMinimalEl();
   } else {
     if (uiDom.isMinimal !== isMinimal) {
       uiDom.isMinimal = isMinimal;
@@ -271,7 +271,7 @@ export async function initAvatarBot(
     if (isMinimal === true) {
       aiAvatarWidget.showMinimalEl();
     } else {
-      aiAvatarWidget.hiddenMinimalEl();
+      aiAvatarWidget.hideMinimalEl();
     }
     if (typeof aiAvatarWidget.onMinimalTrigger === 'function') {
       aiAvatarWidget.onMinimalTrigger(isMinimal, aiAvatarWidget);

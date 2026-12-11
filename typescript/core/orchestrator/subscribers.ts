@@ -325,7 +325,7 @@ export function setupStoreSubscribers({
     if (newIsMinimal === true) {
       widget.showMinimalEl();
     } else {
-      widget.hiddenMinimalEl();
+      widget.hideMinimalEl();
     }
     if (typeof widget.onMinimalTrigger === 'function') {
       widget.onMinimalTrigger(newIsMinimal, widget);

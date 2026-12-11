@@ -176,6 +176,8 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
       mockEngines.speechEngine.onTapTimer = false;
       onTap();
       expect(mockEngines.speechEngine.spokenAudioText).toContain('민수님~');
+      expect(mockEngines.speechEngine.spokenAudioText).toContain('시작해요');
+      expect(mockEngines.speechEngine.spokenAudioText).not.toContain('開始');
 
       mockEngines.brainEngine.memory.data.name = '';
       mockEngines.speechEngine.onTapTimer = false;
@@ -226,6 +228,8 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
       mockEngines.speechEngine.onTapTimer = false;
       onTap();
       expect(mockEngines.speechEngine.spokenAudioText).toContain('안녕하세요~');
+      expect(mockEngines.speechEngine.spokenAudioText).toContain('도구 기능');
+      expect(mockEngines.speechEngine.spokenAudioText).not.toContain('機能');
 
       // zh-TW
       i18nEngine.setLocale('zh-TW');

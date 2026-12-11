@@ -186,8 +186,9 @@ export interface AvatarBotOptions {
     | ((...args: unknown[]) => Record<string, unknown> | BodyInit)
     | Record<string, unknown>
     | BodyInit;
-  /** Custom response format ('sse', 'json', or parsing object). */
-  aiProviderResponseFormat?: string | Record<string, unknown>;
+  /** Custom response format ('sse', 'json', parser callback, or parsing config object). */
+  aiProviderResponseFormat?:
+    ((...args: unknown[]) => unknown) | string | Record<string, unknown> | null;
   /** Maximum token limit for AI Provider responses. */
   aiProviderMaxTokens?: number;
   /** Whether AI Provider should use streaming response. */
@@ -326,8 +327,9 @@ export interface AvatarBotOptions {
   speechGender?: Gender | null;
   /** Skin appearance gender override. */
   skinGender?: Gender | null;
-  /** Fallback responses list for companion mode. */
-  companionFallback?: Array<string | Record<string, unknown>>;
+  /** Fallback responses list or resolver function for companion mode. */
+  companionFallback?:
+    Array<string | Record<string, unknown>> | ((context: unknown) => string);
   /** Custom sub-engines injection configuration. */
   customEngines?: CustomEnginesConfig;
   /** Context compression settings. */
@@ -365,18 +367,27 @@ export interface AvatarBotOptions {
   buildLLMMessages?: (
     ...args: unknown[]
   ) => LLMMessage[] | Promise<LLMMessage[]>;
-  /** Welcome message text. */
-  welcomeText?: string;
-  /** Welcome message text for companion mode. */
-  companionWelcomeText?: string;
-  /** Welcome message text for assistant mode. */
-  assistantWelcomeText?: string;
-  /** Spoken audio greeting text. */
-  greeting?: string;
-  /** Spoken audio greeting text for companion mode. */
-  companionGreeting?: string;
-  /** Spoken audio greeting text for assistant mode. */
-  assistantGreeting?: string;
+  /** Welcome message text, localized mapping, or dynamic resolver. */
+  welcomeText?:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  /** Welcome message text, localized mapping, or dynamic resolver for companion mode. */
+  companionWelcomeText?:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  /** Welcome message text, localized mapping, or dynamic resolver for assistant mode. */
+  assistantWelcomeText?:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  /** Spoken audio greeting text, localized mapping, or dynamic resolver. */
+  greeting?: LocalizableOrResolver<string> | null;
+  /** Spoken audio greeting text, localized mapping, or dynamic resolver for companion mode. */
+  companionGreeting?: LocalizableOrResolver<string> | null;
+  /** Spoken audio greeting text, localized mapping, or dynamic resolver for assistant mode. */
+  assistantGreeting?: LocalizableOrResolver<string> | null;
   /** Suggested questions prompt list. */
   suggestedQuestions?: LocalizableOrResolver<string[]>;
   /** Suggested questions for companion mode. */
@@ -399,10 +410,14 @@ export interface AvatarBotOptions {
    */
   onMinimalTrigger?: (
     isMinimal: boolean,
-    widget: unknown,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
-  /** Global error callback. */
+  /**
+   * Global error callback aggregating errors across sub-engines (2D/3D rendering, VRM file load,
+   * WebLLM load, AI Provider connection, gesture playback, 2D/3D model switch, answer pipeline failures,
+   * and unhandled tool execution errors when `onToolError` is not provided).
+   */
   onError?: (error: Error, widget: AiAvatarWidget, ...args: unknown[]) => void;
   /** Callback fired when the user taps/clicks on the avatar. */
   onTapAvatar?: (widget: AiAvatarWidget, ...args: unknown[]) => void;
@@ -709,7 +724,7 @@ export interface AiAvatarWidget {
   /** Applies emotion to skin from input text. */
   applyEmotionFromText?: (text: string) => void;
   /** Plays a 3D or 2D avatar gesture/animation by name (e.g. 'appearing', 'liked', 'waiting', 'goodbye', 'bow'). */
-  playGesture?: (gestureName: string) => void;
+  playGesture?: (gestureName: string) => Promise<void>;
   /** Triggers avatar tap interaction, playing the tap gesture and speech greeting. */
   tap?: () => void;
   /** Sends a question to the brain engine and streams / returns response. */
@@ -736,7 +751,7 @@ export interface AiAvatarWidget {
   ) => void;
   renderSuggestions: () => void;
   showMinimalEl: () => void;
-  hiddenMinimalEl: () => void;
+  hideMinimalEl: () => void;
   /** AI Brain engine instance. */
   readonly brainEngine: BrainEngine | null;
   /** Speech synthesis and recognition engine instance. */
@@ -785,7 +800,11 @@ export interface AvatarBotStoreState {
   isMinimal: boolean;
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
-  /** @experimental AI reasoning output is currently an experimental feature. */
+  /**
+   * Configuration options for AI reasoning/thinking capture and display (`ReasoningOptions`).
+   * Distinct from read-only reasoning output text delivered via `onReasoningStart/Chunk/End` and `ChatLogItem.reasoning`.
+   * @experimental AI reasoning output is currently an experimental feature.
+   */
   reasoning?: ReasoningOptions;
   suggestedQuestions?: LocalizableOrResolver<string[]>;
   companionSuggestedQuestions?: LocalizableOrResolver<string[]>;

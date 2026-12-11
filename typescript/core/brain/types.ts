@@ -375,7 +375,7 @@ export interface LLMEngine {
   error?: string;
   readonly temperature?: number;
   /** @experimental AI reasoning output is currently an experimental feature. */
-  readonly reasoning?: ReasoningOptions;
+  reasoning?: ReasoningOptions;
   readonly maxTokens: number;
   readonly isStream: boolean;
   readonly onLoading: (...args: unknown[]) => unknown;
@@ -539,7 +539,7 @@ export interface AiProviderEngine {
   pingUrl: string;
   chatUrl: string;
   /** @experimental AI reasoning output is currently an experimental feature. */
-  readonly reasoning?: ReasoningOptions;
+  reasoning?: ReasoningOptions;
   readonly createFetchOptions:
     AiProviderFetchOptionsFactory | RequestInit | null | unknown;
   readonly createFetchPayload:
@@ -680,6 +680,8 @@ export interface CustomModeConfig {
    * 模式專屬語音角色識別碼（可選，切換此模式時自動套用該音色）。
    */
   voice?: string;
+  /** Mode-specific spoken tap greeting text, localized mapping, or dynamic resolver. */
+  greeting?: LocalizableOrResolver<string>;
   /** Mode-specific suggested questions list, locale map, or dynamic resolver. */
   suggestedQuestions?: LocalizableOrResolver<string[]>;
   /** Mode-specific suggested questions title string, locale map, or dynamic resolver. */
@@ -773,9 +775,18 @@ export interface BrainEngineOptions {
    * Optional custom HTTP headers sent with AI Provider requests (e.g. Authorization, x-api-key).
    */
   aiProviderHeaders?: Record<string, string>;
-  welcomeText?: string | ((context: unknown) => string) | null;
-  companionWelcomeText?: string | ((context: unknown) => string) | null;
-  assistantWelcomeText?: string | ((context: unknown) => string) | null;
+  welcomeText?:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  companionWelcomeText?:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  assistantWelcomeText?:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
   llmMaxTokens?: number;
   /**
    * Whether the in-browser WebLLM engine uses streaming output (default `true`).
@@ -810,10 +821,7 @@ export interface BrainEngineOptions {
   onAiProviderStreamChatting?: (chunk?: unknown, ...args: unknown[]) => void;
   onAddChatMessage?: (item: ChatLogItem, ...args: unknown[]) => unknown;
   onUpdateChatMessage?: (item: ChatLogItem, ...args: unknown[]) => unknown;
-  onChatHistoryChange?: (
-    history: ChatLogItem[],
-    ...args: unknown[]
-  ) => unknown;
+  onChatHistoryChange?: (history: ChatLogItem[], ...args: unknown[]) => unknown;
   /**
    * 推論結果文字播放通知。
    *
@@ -864,7 +872,8 @@ export interface BrainEngineOptions {
     | Record<string, unknown>
     | BodyInit
     | null;
-  aiProviderResponseFormat?: string | Record<string, unknown> | null;
+  aiProviderResponseFormat?:
+    ((...args: unknown[]) => unknown) | string | Record<string, unknown> | null;
   aiProviderPingUrl?: string;
   aiProviderAutoPing?: AiProviderPingStrategy;
   aiProviderChatUrl?: string;
@@ -1059,9 +1068,18 @@ export interface BrainEngine {
   chatLog: ChatLogItem[];
   /** Monotonically increasing message sequence ID counter. */
   readonly chatSeq: number;
-  welcomeText: string | ((context: unknown) => string) | null;
-  companionWelcomeText: string | ((context: unknown) => string) | null;
-  assistantWelcomeText: string | ((context: unknown) => string) | null;
+  welcomeText:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  companionWelcomeText:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
+  assistantWelcomeText:
+    | LocalizableOrResolver<string>
+    | ((context: unknown) => Promise<string> | string)
+    | null;
   buildLLMMessages: (
     question: string,
     engineType: string,

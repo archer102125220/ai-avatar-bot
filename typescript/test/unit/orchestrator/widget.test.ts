@@ -204,10 +204,22 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     widget.answerQuestion?.('問題');
     expect(mockEngines.brainEngine.answerQuestion).toHaveBeenCalledWith('問題');
 
-    // Test playGesture
-    const playGestureMock = vi.fn().mockResolvedValue(undefined);
+    // Test playGesture returns an awaitable Promise<void>
+    let gestureResolved = false;
+    const playGestureMock = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          setTimeout(() => {
+            gestureResolved = true;
+            resolve();
+          }, 10);
+        })
+    );
     mockEngines.skinEngine.playGesture = playGestureMock;
-    await widget.playGesture?.('appearing');
+    const gesturePromise = widget.playGesture?.('appearing');
+    expect(gesturePromise).toBeInstanceOf(Promise);
+    await gesturePromise;
+    expect(gestureResolved).toBe(true);
     expect(playGestureMock).toHaveBeenCalledWith('appearing');
 
     // Test skinEngine.playGesture error catching
@@ -482,7 +494,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(stageEl.style.display).toBe('');
     expect(stageEl.style.left).toBe('100vw');
 
-    widget.hiddenMinimalEl();
+    widget.hideMinimalEl();
     expect(container.getAttribute('css-is-minimal')).toBe('false');
     expect(mockUiDom.minimalEl.getAttribute('css-is-minimal')).toBe('false');
     expect(mockUiDom.minimalEl.inert).toBe(true);
@@ -726,9 +738,9 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     widget.autoContinuePrompt = 'Custom prompt';
     expect(widget.autoContinuePrompt).toBe('Custom prompt');
 
-    // showMinimalEl and hiddenMinimalEl when skinEngine / uiDom are null
+    // showMinimalEl and hideMinimalEl when skinEngine / uiDom are null
     expect(() => widget.showMinimalEl()).not.toThrow();
-    expect(() => widget.hiddenMinimalEl()).not.toThrow();
+    expect(() => widget.hideMinimalEl()).not.toThrow();
   });
 
   it('should fallback to buildDefaultLLMMessages when buildLLMMessages is not defined on brain', () => {

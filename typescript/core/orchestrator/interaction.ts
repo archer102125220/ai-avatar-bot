@@ -137,7 +137,7 @@ export function createTapAvatarHandler({
       } else if (/ko/i.test(currentLocale) === true) {
         defaultCompanionGreeting =
           (userName !== '' ? userName + '님~ ' : '안녕하세요~ ') +
-          '무엇이든 이야기해요! 💬를 누르면開始해요.';
+          '무엇이든 이야기해요! 💬를 누르면 시작해요.';
       } else {
         defaultCompanionGreeting =
           (userName !== '' ? userName + '～' : '你好～') +
@@ -165,7 +165,7 @@ export function createTapAvatarHandler({
           'こんにちは〜！@ai-avatar-bot/sdk アバターです。導入方法や3D切り替え、ツール機能について何でも聞いてください！';
       } else if (/ko/i.test(currentLocale) === true) {
         defaultAssistantGreeting =
-          '안녕하세요~ @ai-avatar-bot/sdk 아바타입니다. 설치 방법, 3D 전환, 도구機能 등을 편하게 물어보세요!';
+          '안녕하세요~ @ai-avatar-bot/sdk 아바타입니다. 설치 방법, 3D 전환, 도구 기능 등을 편하게 물어보세요!';
       }
 
       const resolved = resolveLocalized(

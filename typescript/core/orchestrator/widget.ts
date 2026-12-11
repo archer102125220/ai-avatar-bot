@@ -29,7 +29,12 @@ import type {
   AutoContinueMode,
   GetEnginesFn
 } from './types';
-import type { AutoContinuePromptResolver } from '@/core/types';
+import type {
+  AutoContinuePromptResolver,
+  AvatarMode,
+  FitMode,
+  Gender
+} from '@/core/types';
 
 export interface CreateAvatarWidgetParams {
   options: AvatarBotOptions;
@@ -179,18 +184,17 @@ export function createAvatarWidget({
       return getEngines().brainEngine?.applyEmotionFromText;
     },
 
-    playGesture(gestureName: string): void {
+    async playGesture(gestureName: string): Promise<void> {
       if (typeof gestureName !== 'string' || gestureName === '') {
         return;
       }
       const skinEngine = getEngines().skinEngine;
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (typeof skinEngine.playGesture === 'function') {
-          const gestureResult = skinEngine.playGesture(gestureName);
-          if (gestureResult instanceof Promise) {
-            gestureResult.catch((error: unknown) => {
-              console.warn('[AvatarBot] widget.playGesture failed:', error);
-            });
+          try {
+            await skinEngine.playGesture(gestureName);
+          } catch (error: unknown) {
+            console.warn('[AvatarBot] widget.playGesture failed:', error);
           }
         } else {
           skinEngine.gestureName = gestureName;
@@ -229,14 +233,14 @@ export function createAvatarWidget({
     showMinimalEl(): void {
       syncMinimalElements(true);
     },
-    hiddenMinimalEl(): void {
+    hideMinimalEl(): void {
       syncMinimalElements(false);
     },
 
-    get gender(): string {
+    get gender(): Gender {
       return rootStore.getState().gender;
     },
-    set gender(newGender: string) {
+    set gender(newGender: Gender) {
       if (
         typeof newGender === 'string' &&
         newGender !== '' &&
@@ -246,10 +250,10 @@ export function createAvatarWidget({
       }
     },
 
-    get brainGender(): string | null {
+    get brainGender(): Gender | null {
       return rootStore.getState().brainGender;
     },
-    set brainGender(newBrainGender: string | null) {
+    set brainGender(newBrainGender: Gender | null) {
       if (
         newBrainGender === null ||
         (typeof newBrainGender === 'string' &&
@@ -260,10 +264,10 @@ export function createAvatarWidget({
       }
     },
 
-    get speechGender(): string | null {
+    get speechGender(): Gender | null {
       return rootStore.getState().speechGender;
     },
-    set speechGender(newSpeechGender: string | null) {
+    set speechGender(newSpeechGender: Gender | null) {
       if (
         newSpeechGender === null ||
         (typeof newSpeechGender === 'string' &&
@@ -274,10 +278,10 @@ export function createAvatarWidget({
       }
     },
 
-    get skinGender(): string | null {
+    get skinGender(): Gender | null {
       return rootStore.getState().skinGender;
     },
-    set skinGender(newSkinGender: string | null) {
+    set skinGender(newSkinGender: Gender | null) {
       if (
         newSkinGender === null ||
         (typeof newSkinGender === 'string' &&
@@ -317,10 +321,10 @@ export function createAvatarWidget({
       );
     },
 
-    get avatarMode(): string {
+    get avatarMode(): AvatarMode {
       return rootStore.getState().avatarMode;
     },
-    set avatarMode(targetAvatarMode: string) {
+    set avatarMode(targetAvatarMode: AvatarMode) {
       if (typeof targetAvatarMode === 'string' && targetAvatarMode !== '') {
         const currentAvailableModes = this.availableModes;
         if (currentAvailableModes.includes(targetAvatarMode) === false) {
@@ -589,8 +593,8 @@ export function createAvatarWidget({
       }
     },
 
-    get brainEngine(): BrainEngine {
-      return getEngines().brainEngine as BrainEngine;
+    get brainEngine(): BrainEngine | null {
+      return getEngines().brainEngine;
     },
     get isSummarizing(): boolean {
       return getEngines().brainEngine?.isSummarizing ?? false;
@@ -598,11 +602,11 @@ export function createAvatarWidget({
     resetCompanionFallback(): void {
       getEngines().brainEngine?.resetCompanionFallback?.();
     },
-    get speechEngine(): SpeechEngine {
-      return getEngines().speechEngine as SpeechEngine;
+    get speechEngine(): SpeechEngine | null {
+      return getEngines().speechEngine;
     },
-    get skinEngine(): SkinEngine {
-      return getEngines().skinEngine as SkinEngine;
+    get skinEngine(): SkinEngine | null {
+      return getEngines().skinEngine;
     },
 
     get suggestedQuestions() {
@@ -671,7 +675,7 @@ export function createAvatarWidget({
       }
     },
 
-    setFitMode(fitMode: string): void {
+    setFitMode(fitMode: FitMode): void {
       const skin = getEngines().skinEngine;
       if (typeof skin?.setFitMode === 'function') {
         skin.setFitMode(fitMode);
