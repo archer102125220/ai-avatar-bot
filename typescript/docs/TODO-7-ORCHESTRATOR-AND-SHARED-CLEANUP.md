@@ -179,3 +179,15 @@
   - **6.4-A / 6.4-B**：`onChatHistoryChanged` ➔ **`onChatHistoryChange`**、`onSummaryUpdated` ➔ **`onSummaryUpdate`**（與 `onSummarizingChange` 區隔）。
   - **6.4-C**：`SkinEngineOptions.onGesture` ➔ **`onGestureStart`**（旁補未來「正在動作中」事件與狀態 TODO 註解並列入 README Roadmap）。
   - **6.4-D / 6.4-E**：刻意保留 `onVrmFileChangeSuccess` / `onVrmFileChangeFail`、WebLLM 與 AI Provider 狀態機事件、`onMounted` 與語音模式 A 三段式事件，均已補齊程式碼 JSDoc 註記並收錄至 [`API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md)。
+
+---
+
+## 🔍 附錄：協調器二次複檢收斂與 `TODO-8` 落地紀錄（2026-12-11 ✅ 已完成）
+
+在六階段收官後進行的最終安全網複檢中，分 5 步驟補完以下收斂並同步結案 [`TODO-8`](./TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md)：
+
+- [x] **Step 1（型別契約收斂與方法正名）**：`AiAvatarWidget.hiddenMinimalEl()` 正名為 **`hideMinimalEl()`**；`widget.playGesture` 回傳型別改為 **`Promise<void>`**（內部捕獲錯誤記 `console.warn` 不拋未處理 rejection）；收緊 `AvatarBotOptions.onMinimalTrigger` 第二參數為 `AiAvatarWidget`、補齊 `welcomeText*` / `greeting*` / `companionFallback` / `aiProviderResponseFormat` 與 `CustomModeConfig.greeting` 型別；移除 `widget.ts` 多餘 `as` 斷言；修正 `interaction.ts` L140 / L168 兩處韓文漢字錯字。
+- [x] **Step 2（`reasoning` 全鏈路響應式資料驅動）**：抽出共用 `normalizeReasoningOptions()`；於 `AiAvatarWidget` 提供可讀寫 **`widget.reasoning`**（支援部分欄位合併更新＋防卡死守衛）；`subscribers.ts` 補齊 `rootStore.subscribe('reasoning')`；`pipeline-stream.ts` 改動態讀取 `store.getState().reasoning?.showThinkingInBubble`；`ai-provider.ts` 與 `web-llm.ts` 改動態讀取 `brain.reasoning`（含 `set reasoning`），並於 `API_NAMING_CONVENTIONS.md` 明確區隔設定 (`ReasoningOptions`) vs 唯讀推論輸出 (`onReasoning*` / `ChatLogItem.reasoning`)。
+- [x] **Step 3（實質 Bug 修復、全域 `onError` 匯流與管線強化）**：修復 `onBrainFallback` 反轉包裝（確保 `this === widget`）；啟動時 `modes[avatarMode].voice` 優先於頂層 `neuralVoice` 並透過 `baseNeuralVoice` / `voiceBeforeModeOverride` 支援切回基準音色還原；統一透過 `notifyWidgetError()` 將 `onLlmLoadError`、`onAiProviderError`、`onGestureError`、`onModelChangeError`、`pipeline-user.ts` `answerQuestion` 例外與 `onToolError`（方案 B：未提供 `options.onToolError` 時 fallback）匯流至 `widget.onError`；`StreamPipeline` 補齊 `AutoContinue*Info` 強型別；`pipeline-stream.ts` `controller.abort()` 空 `catch` 改以跨打包器安全 `isNonProductionEnv()` 於非生產環境輸出 `console.warn`（搭配 `vite.iife.config.ts` 顯式 `define` 靜態替換）。
+- [x] **Step 4（`TODO-8` 全 8 插槽整合實例注入落地）**：`setupSpeechEngine` 以薄轉接器傳入 `(options, widget)` 給 `customEngines.tts` / `stt`；調整 `initAvatarBot` 時序先 `createAvatarWidget` 再 `setupUiEngine` 使 `customEngines.ui` 第 4 參數收到完整 `widget`（選項 B）；新增 `CustomI18nContext` 讓 `customEngines.i18n` 透過選填第二參數 `{ getWidget }` 延遲取得 `widget`；新增跨引擎整合測試 Chain 6 驗證。
+- [x] **Step 5（ADR 補錄、規格書／README 同步與 `dist/` 三格式實測）**：於 `API_NAMING_CONVENTIONS.md` §5 補錄知識庫 3 組雙別名 ADR；校正 `TODO-1 / 4 / 5 / 6` 行號與附註；結案 `TODO-8`；同步 `README.md` / `README_ZH.md` 並完成全量建構與 ESM / CJS / IIFE 產物實測驗證。

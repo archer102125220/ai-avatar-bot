@@ -35,7 +35,7 @@
 | :--- | :--- | :--- | :--- |
 | **語音 (`speech.*`)**<br>*(8 鍵)* | `speech.unsupported`<br>`speech.micError`<br>`speech.startFailed`<br>`speech.listening`<br>`speech.permissionDenied`<br>`speech.noSpeech`<br>`speech.bgStop`<br>`speech.noSpeechAbort` | [`core/speech/stt.ts#L48-L139`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/stt.ts#L48-L139) (`DEFAULT_STT_MESSAGES` & `getSttMessage`) | 廢除 `stt.ts` 內重複的 `DEFAULT_STT_MESSAGES`，改由 `i18nEngine.t('speech.*')` 或 `DEFAULT_I18N_MESSAGES[locale]['speech.*']` 單一來源提供（對齊 TODO 4 耦合項 02）。 |
 | **大腦提示詞 (`prompt.*`)**<br>*(8 鍵)* | `prompt.system.assistant`<br>`prompt.system.companion`<br>`prompt.rag`<br>`prompt.languageRule`<br>`prompt.gender.female`<br>`prompt.gender.male`<br>`prompt.fallback.assistant`<br>`prompt.fallback.companion` | [`core/brain/messages.ts#L731-L963`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/messages.ts#L731-L963)<br>[`core/brain/index.ts#L914-L1139`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts#L914-L1139) | 將 `locales/*.ts` 的 `prompt.system.assistant` 與 `prompt.rag` 更新對齊 `messages.ts` 最新安全圍欄文案，並改由 `getBrainMessage(engine, 'prompt.*')` 讀取，消除 `if (/en/i.test(locale))` 硬編碼（對齊 TODO 1 耦合點 06）。 |
-| **問候語 (`greeting.*`)**<br>*(3 鍵)* | `greeting.default`<br>`greeting.companion`<br>`greeting.assistant` | [`core/orchestrator/interaction.ts#L74-L181`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L74-L181) | 將 `interaction.ts` 點擊化身預設問候語改為透過 `i18nEngine.t('greeting.*')` 解析（對齊 TODO 4 耦合項 02）。 |
+| **問候語 (`greeting.*`)**<br>*(3 鍵)* | `greeting.default`<br>`greeting.companion`<br>`greeting.assistant` | [`core/orchestrator/interaction.ts#L74-L181`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L74-L181) *(註：L140/L168 韓文漢字錯字已於 2026-12-11 二次複檢先行修正 ✅)* | 將 `interaction.ts` 點擊化身預設問候語改為透過 `i18nEngine.t('greeting.*')` 解析（對齊 TODO 4 耦合項 02）。 |
 | **歡迎詞 (`welcome.*`)**<br>*(2 鍵)* | `welcome.assistant`<br>`welcome.companion` | [`core/brain/messages.ts#L148-L223`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/messages.ts#L148-L223) | 將 `locales/*.ts` 的 `welcome.assistant`、`welcome.companion`（及新增 `welcome.companionReturn` 多次造訪歡迎詞）與 `getWelcomeText()` 接通（對齊 TODO 1 耦合點 06）。 |
 
 ---
@@ -54,9 +54,10 @@
    - `speech.requestPermission`：`'正在取得麥克風權限…'`
    - `speech.interrupted`：`'已停止回答，請繼續說…'`
    - `speech.recognizing`：`'正在辨識：{text}'`（另 L822 `'你：' + text + '…'` 直接復用既有 `'brain.userPrefix'`）
-3. **協調層外觀載入提示（[`core/orchestrator/engine-factory.ts#L1461-L1519`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1461-L1519) — 共 2 處）**：
-   - `skin.error.2dInit`：`'2D 啟動失敗：{error}'`
-   - `skin.vrmChanged`：`'換上你的角色了！🎭'`
+3. **協調層外觀載入提示與啟動 Fallback（[`core/orchestrator/engine-factory.ts#L1518-L1570`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1518-L1570) & [`core/orchestrator/index.ts#L229-L258`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L229-L258)）**：
+   - `skin.error.2dInit`：`'2D 啟動失敗：{error}'`（`engine-factory.ts` L1518）
+   - `skin.vrmChanged`：`'換上你的角色了！🎭'`（`engine-factory.ts` L1570）
+   - 註：`orchestrator/index.ts` L229（`'即時語音待命'`）與 L258（`'繁中'`）為 `i18nEngine` 未提供時的啟動安全 Fallback，收網時可一併對齊預設分片。
 4. **大腦背景滾動摘要提示詞與清除記憶指令（[`core/brain/compression.ts#L418-L460`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/compression.ts#L418-L460) & [`core/orchestrator/pipeline-user.ts#L92`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L92)，對齊 TODO 1）**：
    - 依 `locale` 分流 `generateRollingSummary` 的預設 System/User 摘要提示詞與 `'問'`/`'答'` 標籤。
    - 擴充 `pipeline-user.ts` 清除記憶匹配規則以涵蓋英/日/韓語系（或支援由 `i18nEngine` 讀取觸發詞）。

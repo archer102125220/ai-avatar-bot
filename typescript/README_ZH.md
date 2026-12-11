@@ -588,7 +588,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | 陪伴模式系統提示詞範本或動態解析器。 |
 | `ragTemplate` | `DynamicTextOrResolver` | `undefined` | RAG 參考資料提示詞範本。 |
 | `customContext` | `Record<string, unknown>` | `undefined` | 附加注入至提示詞的自訂上下文物件。 |
-| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；四大核心引擎工廠（`brain`、`speech`、`tools`、`skin`）對稱接收 `(engineOptions, widget)`。 |
+| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；全 8 個插槽皆可取得 `widget`：`brain`/`speech`/`tools`/`skin`/`tts`/`stt` 接收 `(options, widget)`，`ui` 接收 `(container, stageEl, i18nEngine, widget)`，`i18n` 接收 `(options, context?: CustomI18nContext)`（透過 `context.getWidget()` 延遲取得）。 |
 
 ### 語音與外觀渲染
 
@@ -688,7 +688,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onModelChangeError` | `(error?: Error) => void` | 2D / 3D 外觀模式切換失敗時觸發。 |
 | `onVrmFileChangeSuccess` | `(vrmUrl?: string) => void` | 拖曳替換 `.vrm` 模型檔案載入成功時觸發。 |
 | `onVrmFileChangeFail` | `(error: Error) => void` | 拖曳替換 `.vrm` 模型檔案載入失敗時觸發。 |
-| `onError` | `(error: Error, widget: AiAvatarWidget) => void` | 發生未預期的運行時錯誤時觸發。 |
+| `onError` | `(error: Error, widget: AiAvatarWidget) => void` | 全域錯誤匯流回呼：涵蓋 2D/3D 渲染、VRM 載入、WebLLM 載入、AI Provider 連線、手勢播放、2D/3D 模式切換、回答管線例外，以及未指定 `onToolError` 時的工具執行例外。 |
 
 ---
 
@@ -1550,10 +1550,10 @@ export interface AiAvatarWidget {
   answerQuestion?(question: string): Promise<string | void>;
   applyEmotionFromText?(text: string): void;
   classifyEmotion?(text: string): string;
-  playGesture?(gestureName: string): void;
+  playGesture?(gestureName: string): Promise<void>;
   tap?(): void;
   showMinimalEl(): void;
-  hiddenMinimalEl(): void;
+  hideMinimalEl(): void;
 
   // AI Provider 與自訂標頭
   readonly isAiProviderReady: boolean;
@@ -1578,6 +1578,7 @@ export interface AiAvatarWidget {
   gender: Gender;
   locale: string;
   isMinimal: boolean;
+  reasoning: ReasoningOptions; // 響應式推論模式設定（支援部分欄位合併更新；區隔唯讀 onReasoning* 輸出）
   enableMemory: boolean;
   isolateModeHistory: boolean;
   enableAiProvider: boolean;
@@ -1897,13 +1898,18 @@ yarn test:smoke
     - 完成 4 份跨引擎規格書（`TODO-1` / `TODO-4` / `TODO-5` / `TODO-6`）與 `TODO-7` 全面對帳，校正全文行號錨點、統一 `onLocaleChange` 事件敘述、補齊階段四 `4.8` 跨引擎修復紀錄並串聯 `TODO-8`。
     - 將 2D/3D 外觀切換按鈕無障礙鍵與 DOM ID 正名為 `ui.skinMode.ariaLabel`（四語系同步）與 `#btn-skin-mode`，達成與 `skinModeButtonEl`、`enableSkinModeToggle` 四層一致。
     - 於 `core/ui/utils.ts` 建立共用防呆樣式偵測與保底函式（`isElementHiddenByStyle`、`applyHiddenFallback`、`applyOpacityHiddenFallback`、`applyStageMinimalFallback`）：有 CSS 隱藏或進行中轉場動畫時零 inline style 侵入，無 CSS 時自動保底，且 `#stage` 專屬避開 `display: none` 保護 WebGL 畫布。
-    - 落實獨立 `UiEngine` 自驅動 `isMinimal`（`[css-is-minimal]` ＋ `inert`）與 `isHistoryOpen`（`[css-is-open]` ＋ `inert` ＋ `aria-expanded`，修復 `onSetHistoryOpen` Store 失步），重構 `widget.showMinimalEl()` / `hiddenMinimalEl()`，統一收斂全 `core/` 顯隱元素（`suggestionsEl`、`bubbleEl`、`skinModeButtonEl`、`voiceLiveEl`、`directWarnEl`），並於 `style/style.scss` 開放 13 個底線 `_` 命名 CSS 變數。
+    - 落實獨立 `UiEngine` 自驅動 `isMinimal`（`[css-is-minimal]` ＋ `inert`）與 `isHistoryOpen`（`[css-is-open]` ＋ `inert` ＋ `aria-expanded`，修復 `onSetHistoryOpen` Store 失步），重構 `widget.showMinimalEl()` / `hideMinimalEl()`，統一收斂全 `core/` 顯隱元素（`suggestionsEl`、`bubbleEl`、`skinModeButtonEl`、`voiceLiveEl`、`directWarnEl`），並於 `style/style.scss` 開放 13 個底線 `_` 命名 CSS 變數。
   - **階段六：全套件跨引擎參數、狀態與介面屬性命名一致性總體檢與 Bug 修復（已完成 ✅）**：
     - 新增持久化規範文件 [`docs/API_NAMING_CONVENTIONS.md`](./docs/API_NAMING_CONVENTIONS.md)，明定布林四層邊界、頂層／子模組雙層前綴規則、`<domain>Engine` 零例外命名、內部變數 `resolved*` vs `safe*` 慣例、`*Options` / `*Config` / `*Params` 後綴分工以及 5 組刻意保留之事件命名（ADR）。
     - **外觀引擎 (`core/skin`)**：`SkinEngine.switching` ➔ `isSwitching: boolean`、`Skin3DActionOption` / `Skin3DGestureOption` ➔ `Skin3DActionConfig` / `Skin3DGestureConfig`、`onGesture` ➔ `onGestureStart`，並移除 0 引用別名 `VRMSettings`。
     - **語音引擎 (`core/speech`)**：全面正名為 `isContinuousSession`（搭配 `STTEngineOptions.getContinuousSession`）與 `isMuted`，並清倉全部 16 處 `@deprecated` 舊別名。
     - **大腦引擎 (`core/brain`)**：將獨立 `AiProviderOptions` 與 `LLMEngineOptions` 全面收斂為純淨無前綴欄位（同步修復 `initAiProvider` 中 `model` / `maxTokens` / `isStream` 被預設值覆蓋之 3 個 Bug 並補齊回歸測試）；正名 `AiProviderEngine.isReady`、`LLMEngine.isSupported`、`BrainEngineOptions.webLlmIsStream`、`*FetchOptions*`、`onChatHistoryChange`、`onSummaryUpdate`，並移除最後 2 處 `@deprecated` 舊別名。
     - **UI 與協調器 (`core/ui`, `core/orchestrator`)**：正名 `UiVoiceLiveState.isActive`、`VoiceStatusOptions.i18nEngine` / `MicStateOptions.i18nEngine`，對齊 `NormalizedOptionsResult`（`isMinimal` / `gender` / `neuralVoice` / `avatarMode`）與 `SetupSpeechParams.neuralVoice`；頂層補齊透傳 `webLlmIsStream`、`aiProviderChatUrl`、`onStreamStart`、`onGestureStart/End/Error`、`onModelChangeError`，並修復 `onVrmFileChangeSuccess(vrmUrl)` 與 `onModelChangeEnd(renderer, newMode)` 參數漏傳 Bug。
+  - **協調器二次複檢收斂與 `TODO-8` 全 8 插槽整合實例注入（已完成 ✅ — [TODO-8](./docs/TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md)）**：
+    - `AiAvatarWidget.hiddenMinimalEl()` 正名為 `hideMinimalEl()`、`widget.playGesture` 改回傳 `Promise<void>`；精準化 `AvatarBotOptions`（`onMinimalTrigger`、`welcomeText*`、`greeting*`、`companionFallback`、`aiProviderResponseFormat`）與 `CustomModeConfig.greeting` 型別，並修正 `interaction.ts` 兩處韓文漢字錯字。
+    - 打通 `widget.reasoning`（`ReasoningOptions`）全鏈路響應式資料驅動（共用 `normalizeReasoningOptions` 支援部分欄位合併、`rootStore.subscribe('reasoning')`、`pipeline-stream.ts` 動態讀取 `showThinkingInBubble`、`ai-provider.ts` & `web-llm.ts` 動態讀取 `brain.reasoning`）。
+    - 修復 `onBrainFallback` `this === widget` 綁定、補齊啟動時 `modes[avatarMode].voice` 優先套用與切回基準音色還原、將 `widget.onError` 擴展覆蓋所有子引擎錯誤（含未傳 `options.onToolError` 時的條件式 fallback），並於 `pipeline-stream.ts` 實作跨打包器安全之非生產環境 `console.warn`（搭配 `vite.iife.config.ts` 顯式 `define`）。
+    - 完成 `TODO-8` 全 8 個 `CustomEnginesConfig` 插槽：`tts`/`stt` 薄轉接器傳入 `(options, widget)`、`ui` 調整啟動時序於第 4 參數傳入完整 `widget`、`i18n` 補上選填 `CustomI18nContext`（`{ getWidget }`）；並於 `docs/API_NAMING_CONVENTIONS.md` §5 補錄知識庫 3 組雙別名 ADR 與 `reasoning` 設定／輸出語意區隔。
 
 ### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
 - **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。

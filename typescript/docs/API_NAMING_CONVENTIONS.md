@@ -106,7 +106,15 @@
 
 ---
 
-## 5. 靜態常數領域別名 vs 執行期實例純淨原則
+## 5. 靜態常數領域別名、刻意保留之雙別名與語意邊界 (ADR)
 
-- **執行期實例與選項介面（零冗餘別名）**：已全數清除階段六以前遺留之 18 處 `@deprecated` 舊別名，每個執行期屬性／事件／設定項只保留**唯一標準主名**。
-- **靜態常數模組（`core/constants.ts`）**：階段一（`1.3`）刻意保留的 4 組常數對稱別名（`DEFAULT_LLM_MODEL` / `DEFAULT_WEB_LLM_MODEL` 等）屬於編譯期零開銷的領域常數導出，不影響執行期實例狀態純淨度，予以保留。
+- **執行期實例與選項介面（零 `@deprecated` 舊別名）**：已全數清除階段六以前遺留之 18 處 `@deprecated` 舊別名，絕大多數執行期屬性／事件／設定項只保留**唯一標準主名**。
+- **靜態常數模組（`core/constants.ts`）**：階段一（`1.3`）刻意保留的 4 組常數對稱別名（`DEFAULT_LIVE2D_URL` ⇄ `DEFAULT_2D_MODEL_URL`、`DEFAULT_VRM_URL` ⇄ `DEFAULT_3D_MODEL_URL`、`FINISH_REASON_MAP` ⇄ `LLM_FINISH_REASON_MAP`、`BRAIN_FALLBACK_TYPE_MAP` ⇄ `BRAIN_ENGINE_TYPE_MAP`）屬於編譯期零開銷的領域常數導出，不影響執行期實例狀態純淨度，予以保留。
+- **知識庫 3 組跨領域友善雙別名（刻意保留 ADR — 2026-12-11 二次複檢定案）**：
+  - 為了同時貼合一般前端開發者與多模式／RAG 領域開發者直覺，`AvatarBotOptions` 與 `BrainEngineOptions` 刻意保留以下 3 組互通別名，**請勿在未來重構中誤刪**，優先序明定如下：
+    1. **`sharedKnowledge`** ⇄ **`knowledge`**（優先序：`sharedKnowledge ?? knowledge`，跨模式通用共用知識庫）
+    2. **`sharedKnowledgeUrl`** ⇄ **`knowledgeUrl`**（優先序：`sharedKnowledgeUrl ?? knowledgeUrl`，跨模式通用知識庫遠端 JSON URL）
+    3. **`knowledgeLimit`** ⇄ **`ragTopK`**（優先序：`knowledgeLimit ?? ragTopK`，RAG 檢索注入候選條目上限，預設 `3`，設為 `0` 停用）
+- **`reasoning` 設定 vs 推論輸出語意區隔（2026-12-11 二次複檢補錄）**：
+  - **`AvatarBotOptions.reasoning` / `AvatarBotStoreState.reasoning` / `AiAvatarWidget.reasoning`**：型別為 **`ReasoningOptions`**（`{ mode?: 'auto' | 'always' | 'never'; showThinkingInBubble?: boolean; promptDirective?: ... }`），屬於**可於執行期響應式切換的推論模式設定**（經 `rootStore` 單向驅動 `brainEngine`、`aiProvider`、`llm` 與 `pipeline-stream`；Setter 支援部分欄位合併更新並經 `normalizeReasoningOptions` 正規化）。
+  - **唯讀推論輸出文字**：大腦實際產生的思考過程屬於唯讀輸出，一律透過 **`onReasoningStart` / `onReasoningChunk` / `onReasoningEnd`** 事件與對話歷史項目 **`ChatLogItem.reasoning` / `reasoningTimeMs`** 取得，兩者職責互不混用。

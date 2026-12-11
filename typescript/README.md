@@ -586,7 +586,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | System prompt template for companion mode. |
 | `ragTemplate` | `DynamicTextOrResolver` | `undefined` | RAG reference material template. |
 | `customContext` | `Record<string, unknown>` | `undefined` | Custom context object appended to LLM prompt. |
-| `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). Core factories (`brain`, `speech`, `tools`, `skin`) symmetrically receive `(engineOptions, widget)`. |
+| `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). All 8 factory slots can access `widget`: `brain`/`speech`/`tools`/`skin`/`tts`/`stt` receive `(options, widget)`, `ui` receives `(container, stageEl, i18nEngine, widget)`, and `i18n` receives `(options, context?: CustomI18nContext)` (`context.getWidget()`). |
 
 ### Speech & Skin Rendering
 
@@ -686,7 +686,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onModelChangeError` | `(error?: Error) => void` | Fired when 2D/3D model mode switching fails. |
 | `onVrmFileChangeSuccess` | `(vrmUrl?: string) => void` | Fired when a dropped `.vrm` file loads successfully. |
 | `onVrmFileChangeFail` | `(error: Error) => void` | Fired when a dropped `.vrm` file fails to load. |
-| `onError` | `(error: Error, widget: AiAvatarWidget) => void` | Fired on unexpected runtime error. |
+| `onError` | `(error: Error, widget: AiAvatarWidget) => void` | Global error callback aggregating errors across 2D/3D rendering, VRM load, WebLLM load, AI Provider connection, gesture playback, 2D/3D model switching, answer pipeline failures, and unhandled tool execution errors when `onToolError` is not provided. |
 
 ---
 
@@ -1548,10 +1548,10 @@ export interface AiAvatarWidget {
   answerQuestion?(question: string): Promise<string | void>;
   applyEmotionFromText?(text: string): void;
   classifyEmotion?(text: string): string;
-  playGesture?(gestureName: string): void;
+  playGesture?(gestureName: string): Promise<void>;
   tap?(): void;
   showMinimalEl(): void;
-  hiddenMinimalEl(): void;
+  hideMinimalEl(): void;
 
   // AI Provider & Headers
   readonly isAiProviderReady: boolean;
@@ -1578,6 +1578,7 @@ export interface AiAvatarWidget {
   isMinimal: boolean;
   enableMemory: boolean;
   isolateModeHistory: boolean;
+  reasoning: ReasoningOptions; // Reactive reasoning config (supports partial updates; distinct from read-only onReasoning* output)
   enableAiProvider: boolean;
   enableAutoContinue: boolean;
   maxAutoContinuations: number;
@@ -1895,13 +1896,18 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Reconciled all 4 cross-engine RFCs (`TODO-1`, `TODO-4`, `TODO-5`, `TODO-6`) and `TODO-7` with full source line-anchor calibration, `onLocaleChange` terminology alignment, Stage 4.8 integration fixes, and `TODO-8` cross-linking.
     - Completed 4-layer naming consistency for the 2D/3D skin mode toggle by renaming `ui.engine.ariaLabel` ➔ `ui.skinMode.ariaLabel` (across all 4 locales) and `#btn-engine` ➔ `#btn-skin-mode`.
     - Built shared defensive CSS visibility helpers in `core/ui/utils.ts` (`isElementHiddenByStyle`, `applyHiddenFallback`, `applyOpacityHiddenFallback`, `applyStageMinimalFallback` — zero inline styles when CSS hides or animates an element, automatic fallback when CSS is omitted, and never setting `display: none` on `#stage` to protect WebGL canvases).
-    - Enabled standalone `UiEngine` self-driven `isMinimal` (`[css-is-minimal]` + `inert`) and `isHistoryOpen` (`[css-is-open]` + `inert` + `aria-expanded`, fixing `onSetHistoryOpen` store sync), refactored `widget.showMinimalEl()` / `hiddenMinimalEl()`, unified all remaining `core/` UI visibility elements (`suggestionsEl`, `bubbleEl`, `skinModeButtonEl`, `voiceLiveEl`, `directWarnEl`), and exposed 13 snake_case CSS custom properties in `style/style.scss`.
+    - Enabled standalone `UiEngine` self-driven `isMinimal` (`[css-is-minimal]` + `inert`) and `isHistoryOpen` (`[css-is-open]` + `inert` + `aria-expanded`, fixing `onSetHistoryOpen` store sync), refactored `widget.showMinimalEl()` / `hideMinimalEl()`, unified all remaining `core/` UI visibility elements (`suggestionsEl`, `bubbleEl`, `skinModeButtonEl`, `voiceLiveEl`, `directWarnEl`), and exposed 13 snake_case CSS custom properties in `style/style.scss`.
   - **Stage 6: Package-Wide Cross-Engine Naming Consistency Audit & Bug Fixes (Completed ✅)**:
     - Formalized package-wide naming rules and deliberate-retention Architecture Decision Records (ADRs) in [`docs/API_NAMING_CONVENTIONS.md`](./docs/API_NAMING_CONVENTIONS.md) — covering the 4-tier boolean boundary, two-tier prefix rule, `<domain>Engine` naming, internal `resolved*` vs `safe*` conventions, `*Options` / `*Config` / `*Params` taxonomy, and event callback tenses.
     - **Skin (`core/skin`)**: Renamed `SkinEngine.switching` ➔ `isSwitching: boolean`, `Skin3DActionOption` / `Skin3DGestureOption` ➔ `Skin3DActionConfig` / `Skin3DGestureConfig`, `onGesture` ➔ `onGestureStart`, and removed unused `VRMSettings` alias.
     - **Speech (`core/speech`)**: Standardized `convoOn` / `continuousMode` ➔ `isContinuousSession` (`STTEngineOptions.getContinuousSession`) and `ttsMuted` ➔ `isMuted`, and cleared all 16 legacy `@deprecated` speech aliases.
     - **Brain (`core/brain`)**: Converged standalone `AiProviderOptions` and `LLMEngineOptions` to pure unprefixed field names (fixing 3 default-shadowing bugs on `model` / `maxTokens` / `isStream` in `initAiProvider` with regression tests), renamed `AiProviderEngine.ready` ➔ `isReady`, `LLMEngine.supported` ➔ `isSupported`, `BrainEngineOptions.llmIsStream` ➔ `webLlmIsStream`, `*FetchSetting*` ➔ `*FetchOptions*`, `onChatHistoryChanged` ➔ `onChatHistoryChange`, `onSummaryUpdated` ➔ `onSummaryUpdate`, and removed the remaining 2 `@deprecated` brain aliases.
     - **UI & Orchestrator (`core/ui`, `core/orchestrator`)**: Renamed `UiVoiceLiveState.active` ➔ `isActive`, `VoiceStatusOptions.i18n` / `MicStateOptions.i18n` ➔ `i18nEngine`, aligned `NormalizedOptionsResult` (`isMinimal`, `gender`, `neuralVoice`, `avatarMode`) and `SetupSpeechParams.neuralVoice`, exposed top-level `webLlmIsStream`, `aiProviderChatUrl`, `onStreamStart`, `onGestureStart/End/Error`, `onModelChangeError`, and fixed 2 forwarding bugs where `onVrmFileChangeSuccess(vrmUrl)` and `onModelChangeEnd(renderer, newMode)` dropped arguments.
+  - **Second-Pass Orchestrator Audit & `TODO-8` Full `customEngines` Context Injection (Completed ✅ — [TODO-8](./docs/TODO-8-CUSTOM-ENGINES-CONTEXT-INJECTION.md))**:
+    - Renamed `AiAvatarWidget.hiddenMinimalEl()` ➔ `hideMinimalEl()`, upgraded `widget.playGesture` to return `Promise<void>`, tightened `AvatarBotOptions` (`onMinimalTrigger`, `welcomeText*`, `greeting*`, `companionFallback`, `aiProviderResponseFormat`) & `CustomModeConfig.greeting`, and fixed Korean default greeting typos in `interaction.ts`.
+    - Enabled full reactive data-driven `widget.reasoning` (`ReasoningOptions` with partial update merging via `normalizeReasoningOptions`, `rootStore.subscribe('reasoning')`, dynamic `showThinkingInBubble` reading in `pipeline-stream.ts`, and dynamic `brain.reasoning` reading in `ai-provider.ts` & `web-llm.ts`).
+    - Fixed `onBrainFallback` `this === widget` binding, applied startup `modes[avatarMode].voice` override with baseline restore (`baseNeuralVoice` / `voiceBeforeModeOverride`), expanded `widget.onError` across `onLlmLoadError`/`onAiProviderError`/`onGestureError`/`onModelChangeError`/`handleAnswerError` and conditional fallback `onToolError` (when `options.onToolError` is omitted), and added bundler-safe non-production abort warnings (`isNonProductionEnv()` + `vite.iife.config.ts` `define`).
+    - Completed all 8 `CustomEnginesConfig` factory slots: thin `(options, widget)` adapters for `tts`/`stt`, reordered `initAvatarBot` boot so `ui` receives `(container, stageEl, i18nEngine, widget)`, and added `CustomI18nContext` (`{ getWidget }`) for `i18n`; recorded the 3 retained knowledge base dual-alias ADRs in `docs/API_NAMING_CONVENTIONS.md`.
 
 ### 📌 Future Feature: Gesture-in-Progress Events & Playback State (`SkinEngine`)
 - **Background**: `onGestureStart` / `onGestureEnd` currently wrap gesture dispatch rather than tracking live playback frames or true animation completion.

@@ -10,6 +10,8 @@ import type {
   ReasoningEndInfo
 } from '@/core/types';
 
+declare const process: { env: { NODE_ENV?: string } };
+
 /**
  * Detects whether the code is running in a non-production environment.
  * Preserves the literal `process.env.NODE_ENV` expression so downstream bundlers

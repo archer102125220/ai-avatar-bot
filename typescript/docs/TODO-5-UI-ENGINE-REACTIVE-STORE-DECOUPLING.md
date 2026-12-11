@@ -26,7 +26,7 @@
 2. **大腦「思考不發聲」狀態誤放至語音引擎，造成跨領域繞道與寄生**：
    - 當初為了讓大腦在「思考過程（如 `'讓我想想…'`）」與「串流逐字打字」時只顯示文字而不唸出聲音，衍生了 `spokenDisplayText`（不發聲顯示）與 `spokenAudioText`（發聲朗讀）雙軌概念，但卻誤將兩者都放在下游的 `SpeechEngine` 內。
    - 結果導致大腦為了顯示不發聲的文字，還得繞道寫入 `speechEngine.spokenDisplayText`；同時 UI 各控制按鈕（靜音、語速、語言、清除歷史、AI 大腦狀態、複製回答）也因為 UI 缺乏自己的 Store，全數直接賦值 `speechEngine.spokenDisplayText = ...` 來借用其 6 秒計時器！
-   - 更嚴重的是，在 [`pipeline-stream.ts#L254-L263`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L254-L263) 中，當使用者開啟靜音（`isMuted === true`）時，還得特別寫一段 `else if` 特判去塞 `spokenDisplayText`，否則畫面氣泡就會跟著停止更新。
+   - 更嚴重的是，在 [`pipeline-stream.ts#L273-L284`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L273-L284) 中，當使用者開啟靜音（`isMuted === true`）時，還得特別寫一段 `else if` 特判去塞 `spokenDisplayText`，否則畫面氣泡就會跟著停止更新。
 3. **無法支援 Headless UI**：外部開發者若想使用 Vue 3、React 或自訂 UI 元件替換預設 DOM，無法單純透過訂閱 UI 狀態來驅動自訂組件。
 
 ### 1.2 終極解耦目標：「源頭大腦雙軌分流、終端 UI Store 匯流」 (Target Architecture)
@@ -246,7 +246,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
    - UI 介面表現層狀態：維持 **`isThinking`**（視覺面氣泡與動態動畫），由協調層負責事件銜接。
 7. **I18n 引擎實例注入參數命名與語系按鈕標籤對齊（詳見 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)）**：
    - ~~**統一 `i18nEngine` 參數名**~~：*(已於 [`TODO-7` 階段六 (Phase 6D)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅：`VoiceStatusOptions.i18n` 與 `MicStateOptions.i18n` 已統一正名為 `i18nEngine`，同步更新 `dom.ts` 與 `orchestrator` 全部呼叫端，且 `UiVoiceLiveState.active` 亦已正名為 `isActive`)*。
-   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L972-L988`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L972-L988) 的 `speechOptions.onLanguageChange` 重複寫入待協調層收網時一併移除)*。
+   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L1034-L1050`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1034-L1050) 的 `speechOptions.onLanguageChange` 重複寫入待協調層收網時一併移除)*。
    - **語言切換按鈕支援動態自訂語系輪詢**：[`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L169) 的 `langButtonEl.onclick` 目前寫死輪詢靜態常數 `SUPPORTED_LOCALES`（4 語系），若開發者透過 `i18nEngine` 註冊了額外語系（如 `'zh-CN'`、`'fr-FR'`）將無法透過按鈕切換，應改由 `i18nEngine` 提供當前可用語系清單。
    - **`initUi` 初始化自動套用 `updateUIStrings`**：當獨立使用 `@ai-avatar-bot/sdk/ui` 的 `initUi(container, stageEl, i18nEngine)` 且傳入非 `zh-TW` 的 `i18nEngine` 時，應於 `initUi` 內部自動執行一次 `updateUIStrings(container, i18nEngine)`，避免初始 DOM 殘留寫死的繁中預設文字。
 
@@ -273,7 +273,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [ ] 配合 TODO 1，在大腦 `BrainStoreState`（[`core/brain/internal-store.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/internal-store.ts)）擴充雙軌屬性：
   - **`displayText`**（視覺顯示軌，含思考提示 `'讓我想想…'` 與串流逐字打字）➔ 由 `UIEngine` 監聽並更新 `bubbleText`。
   - **`spokenText`**（語音發聲軌，僅含需朗讀之完句，思考時不觸發）➔ 由 `SpeechEngine` 監聽並觸發 `speak()`。
-- [ ] 自 `speech/index.ts`、`speech/types.ts` 與 `orchestrator`（`engine-factory.ts`、`pipeline-stream.ts`、`pipeline-user.ts`）徹底移除 `spokenDisplayText`、`spokenAudioText` 與 `spokenDisplayTextTimer`（正式版前不留舊相容代理），並移除 `pipeline-stream.ts` 的 `isMuted` 靜音特判 Hack。
+- [ ] 自 `speech/index.ts`、`speech/types.ts` 與 `orchestrator`（`engine-factory.ts`、`pipeline-stream.ts`、`pipeline-user.ts`）徹底移除 `spokenDisplayText`、`spokenAudioText` 與 `spokenDisplayTextTimer`（正式版前不留舊相容代理），移除 `pipeline-stream.ts` 的 `isMuted` 靜音特判 Hack，並將 [`engine-factory.ts#L956-L976`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L956-L976) 中 `onSpokenDisplayTextChange` / `onSpokenDisplayTextTimeout` 直接操作 `uiDom.bubbleEl`（繞過 `UiEngineStore`）的邏輯一併歸入 `displayText` ➔ `UiEngineStore` 訂閱。
 - [x] 配合 TODO 4 耦合項 06 與 [`TODO-7` 階段六 (Phase 6B & 6D)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，將 `events.ts`、`history.ts`、`dom.ts`、`store.ts` 與 `types.ts` 內的 `ttsMuted`、`convoOn` / `continuousMode`、`voiceLive.active` 與 `i18n` 全面遷移為標準命名（`isMuted`、`isContinuousSession`、`voiceLive.isActive`、`i18nEngine`）✅。
 - [ ] 配合 I18nEngine 整理，補齊 `events.ts` L257–L286 內部 5 處未國際化的大腦提示字串。
 
