@@ -109,4 +109,3 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
-harness/
