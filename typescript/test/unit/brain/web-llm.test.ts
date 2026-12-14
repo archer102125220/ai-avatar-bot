@@ -716,12 +716,14 @@ describe('Unit Test: core/brain/web-llm.js', () => {
         emitAnswer: vi.fn(),
         updateChatMessage: vi.fn(),
         onSpokenDisplayTextChange: vi.fn(),
-        onEmotionChange: vi.fn()
+        onSentimentChange: vi.fn()
       };
 
       await chatWithWebLLM(brainEngineTool, '算一下');
       expect(brainEngineTool.buildLLMMessages).toHaveBeenCalled();
-      expect(brainEngineTool.onEmotionChange).toHaveBeenCalledWith('thinking');
+      expect(brainEngineTool.onSentimentChange).toHaveBeenCalledWith(
+        'thinking'
+      );
 
       // 2. Auto-continue with empty next chunk breaks loop early
       let continueCount = 0;

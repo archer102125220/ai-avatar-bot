@@ -459,11 +459,15 @@ export interface AvatarBotOptions {
     ...args: unknown[]
   ) => void;
   /** Callback fired when WebLLM completes loading. */
-  onLlmLoaded?: (...args: unknown[]) => void;
+  onLlmLoaded?: (engineInstance?: unknown, ...args: unknown[]) => void;
   /** Callback fired when WebLLM loading fails. */
   onLlmLoadError?: (error: Error, ...args: unknown[]) => void;
   /** Callback fired when WebLLM encounters OOM and switches to fallback model. */
   onLlmOomFallback?: (info: LlmOomFallbackInfo, ...args: unknown[]) => void;
+  /** Low-level callback fired when WebLLM receives a non-streaming completion response. */
+  onLlmChatting?: (response?: unknown, ...args: unknown[]) => void;
+  /** Low-level callback fired when WebLLM receives a raw streaming chunk. */
+  onLlmStreamChatting?: (chunk?: unknown, ...args: unknown[]) => void;
   /**
    * Callback fired when AI reasoning/thinking starts (silent track).
    * @experimental AI reasoning output is currently an experimental feature.
@@ -483,11 +487,20 @@ export interface AvatarBotOptions {
    * AI Provider connection callbacks intentionally align with `AI_PROVIDER_STATUS_MAP` (`connecting` / `connected` / `error`);
    * see `docs/API_NAMING_CONVENTIONS.md`.
    */
-  onAiProviderConnecting?: (...args: unknown[]) => void;
+  onAiProviderConnecting?: (fetchOptions?: unknown, ...args: unknown[]) => void;
   /** Callback fired when AI Provider connects successfully. */
-  onAiProviderConnected?: (...args: unknown[]) => void;
+  onAiProviderConnected?: (
+    response?: unknown,
+    fetchOptions?: unknown,
+    aiProvider?: unknown,
+    ...args: unknown[]
+  ) => void;
   /** Callback fired when AI Provider connection or ping fails. */
   onAiProviderError?: (error: Error, ...args: unknown[]) => void;
+  /** Low-level callback fired when AI Provider receives a non-streaming completion response. */
+  onAiProviderChatting?: (response?: unknown, ...args: unknown[]) => void;
+  /** Low-level callback fired when AI Provider receives a raw streaming chunk. */
+  onAiProviderStreamChatting?: (chunk?: unknown, ...args: unknown[]) => void;
   /** Callback fired when a new chat message is added. */
   onAddChatMessage?: (item: ChatLogItem, ...args: unknown[]) => void;
   /** Callback fired when an existing chat message is updated. */
@@ -528,6 +541,10 @@ export interface AvatarBotOptions {
   onSpeaking?: (text: string, ...args: unknown[]) => void;
   /** Callback fired when speech synthesis finishes speaking. */
   onSpeakEnd?: (...args: unknown[]) => void;
+  /** Callback fired when ongoing avatar speech/inference is interrupted by user voice barge-in. */
+  onInterrupt?: (...args: unknown[]) => void;
+  /** Callback fired when avatar facial emotion changes from brain sentiment analysis. */
+  onEmotionChange?: (emotion: string, ...args: unknown[]) => void;
   /** Callback fired when an LLM streaming response begins. */
   onStreamStart?: (...args: unknown[]) => void;
   /** Callback fired when an answer chunk is streamed. */

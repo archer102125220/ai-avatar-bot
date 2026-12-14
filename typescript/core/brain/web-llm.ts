@@ -253,8 +253,7 @@ export function initWebLLM(
         if (typeof onReasoningEnd === 'function') {
           onReasoningEnd(info);
         } else if (
-          typeof (brain as Partial<BrainEngine>)?.onReasoningEnd ===
-          'function'
+          typeof (brain as Partial<BrainEngine>)?.onReasoningEnd === 'function'
         ) {
           (brain as Partial<BrainEngine>).onReasoningEnd!(info);
         }
@@ -334,8 +333,9 @@ export function initWebLLM(
 
             try {
               this.model = resolvedFallbackModel;
-              const fallbackEngine =
-                await attemptCreateEngine(resolvedFallbackModel);
+              const fallbackEngine = await attemptCreateEngine(
+                resolvedFallbackModel
+              );
               engine = fallbackEngine;
               this.state = STATE_MAP.READY;
               this.onLoaded(engine);
@@ -780,8 +780,8 @@ export async function chatWithWebLLM(
         getBrainMessage(engine, 'brain.thinking')
       );
     }
-    if (typeof engine.onEmotionChange === 'function') {
-      engine.onEmotionChange('thinking');
+    if (typeof engine.onSentimentChange === 'function') {
+      engine.onSentimentChange('thinking');
     }
 
     let messages: LLMMessage[];

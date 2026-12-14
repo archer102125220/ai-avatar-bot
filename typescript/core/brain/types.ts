@@ -835,15 +835,16 @@ export interface BrainEngineOptions {
    * 推論結果文字播放通知。
    *
    * @remarks
-   * TODO 1 (Architecture Roadmap): 未來大腦獨立拆包 (@ai-avatar/brain) 時，將回呼更名為中立名稱以解除領域強綁定：
-   *   - onSpokenAudioPlayNow ➔ onOutputTextReady 或 onFinalAnswer
-   *   - onSpokenDisplayTextChange / onSpokenAudioTextChange ➔ onStreamChunk 或 onStreamTextChange
-   *   - onEmotionChange ➔ onSentimentChange 或 onIntentChange
+   * TODO 1 (Architecture Roadmap): 未來大腦獨立拆包 (@ai-avatar/brain) 時，將其餘語音耦合回呼更名為中立名稱以解除領域強綁定：
+   *   - onSpokenAudioPlayNow ➔ onOutputTextReady 或 onSpokenTextChange
+   *   - onSpokenDisplayTextChange / onSpokenAudioTextChange ➔ onDisplayTextChange / onSpokenTextChange
+   *   - (已完成) onEmotionChange ➔ onSentimentChange
    */
   onSpokenAudioPlayNow?: (text: string, ...args: unknown[]) => unknown;
   onSpokenDisplayTextChange?: (text: string, ...args: unknown[]) => unknown;
   onSpokenAudioTextChange?: (text: string, ...args: unknown[]) => unknown;
-  onEmotionChange?: (emotion: string, ...args: unknown[]) => unknown;
+  /** Callback fired when cognitive sentiment / intent label changes (e.g. 'thinking', 'happy', 'sad', 'surprised', 'neutral'). */
+  onSentimentChange?: (sentiment: string, ...args: unknown[]) => unknown;
   /**
    * Callback fired when rolling memory summary content is regenerated (receives new summary string).
    * Distinct from `onSummarizingChange` which notifies boolean progress transitions.
@@ -1051,7 +1052,9 @@ export interface BrainEngine {
     ((text: string, ...args: unknown[]) => unknown) | null;
   onSpokenAudioTextChange:
     ((text: string, ...args: unknown[]) => unknown) | null;
-  onEmotionChange: ((emotion: string, ...args: unknown[]) => unknown) | null;
+  /** Callback fired when cognitive sentiment / intent label changes. */
+  onSentimentChange:
+    ((sentiment: string, ...args: unknown[]) => unknown) | null;
   onSummaryUpdate: ((summary: string, ...args: unknown[]) => unknown) | null;
   /** Callback fired when background memory summarization state changes. */
   readonly onSummarizingChange?: ((isSummarizing: boolean) => void) | null;

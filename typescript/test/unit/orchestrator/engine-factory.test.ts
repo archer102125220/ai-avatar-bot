@@ -38,10 +38,14 @@ interface MockCapturedBrainOptions {
   onLlmLoadProgress: (info: { progress: number }) => void;
   onLlmLoaded: () => void;
   onLlmLoadError: (err: Error) => void;
-  onEmotionChange: (emotion: string) => void;
+  onLlmChatting: (response?: unknown) => void;
+  onLlmStreamChatting: (chunk?: unknown) => void;
+  onSentimentChange: (sentiment: string) => void;
   onAiProviderConnecting: () => void;
   onAiProviderConnected: (...args: unknown[]) => void;
   onAiProviderError?: (err: Error) => void;
+  onAiProviderChatting: (response?: unknown) => void;
+  onAiProviderStreamChatting: (chunk?: unknown) => void;
   onAddChatMessage: (...args: unknown[]) => void;
   onUpdateChatMessage: (...args: unknown[]) => void;
   onSummaryUpdate: (summary: string) => void;
@@ -509,9 +513,20 @@ describe('Orchestrator Engine Factory', () => {
         } as unknown as BrainEngine;
       });
 
+      const onEmotionChange = vi.fn();
+      const onLlmChatting = vi.fn();
+      const onLlmStreamChatting = vi.fn();
+      const onAiProviderChatting = vi.fn();
+      const onAiProviderStreamChatting = vi.fn();
+
       await setupBrainEngine({
         options: {
-          customEngines: { brain: customBrainFactory }
+          customEngines: { brain: customBrainFactory },
+          onEmotionChange,
+          onLlmChatting,
+          onLlmStreamChatting,
+          onAiProviderChatting,
+          onAiProviderStreamChatting
         },
         widget: mockWidget,
         rootStore,
@@ -541,16 +556,34 @@ describe('Orchestrator Engine Factory', () => {
         'LLM load failed'
       );
 
-      // test onEmotionChange with setEmotion
-      capturedBrainOptions.onEmotionChange('happy');
-      expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith('happy');
+      // test low-level chatting callbacks forwarding
+      capturedBrainOptions.onLlmChatting({ text: 'llm-resp' });
+      expect(onLlmChatting).toHaveBeenCalledWith({ text: 'llm-resp' });
+      capturedBrainOptions.onLlmStreamChatting({ delta: 'llm-chunk' });
+      expect(onLlmStreamChatting).toHaveBeenCalledWith({ delta: 'llm-chunk' });
+      capturedBrainOptions.onAiProviderChatting({ text: 'provider-resp' });
+      expect(onAiProviderChatting).toHaveBeenCalledWith({
+        text: 'provider-resp'
+      });
+      capturedBrainOptions.onAiProviderStreamChatting({
+        delta: 'provider-chunk'
+      });
+      expect(onAiProviderStreamChatting).toHaveBeenCalledWith({
+        delta: 'provider-chunk'
+      });
 
-      // test onEmotionChange fallback to gestureName
+      // test onSentimentChange -> skinEngine.setEmotion & top-level onEmotionChange
+      capturedBrainOptions.onSentimentChange('happy');
+      expect(mockEngines.skinEngine.setEmotion).toHaveBeenCalledWith('happy');
+      expect(onEmotionChange).toHaveBeenCalledWith('happy');
+
+      // test onSentimentChange fallback to gestureName & still emits top-level onEmotionChange
       const skinWithoutSetEmotion = { gestureName: 'neutral' };
       mockEngines.skinEngine =
         skinWithoutSetEmotion as unknown as MockSkinEngine;
-      capturedBrainOptions.onEmotionChange('sad');
+      capturedBrainOptions.onSentimentChange('sad');
       expect(skinWithoutSetEmotion.gestureName).toBe('sad');
+      expect(onEmotionChange).toHaveBeenCalledWith('sad');
 
       // test onSpokenAudioPlayNow resets thinking gesture and calls onUtteranceEnd when isMuted
       const onUtteranceEndSpy = vi.fn();

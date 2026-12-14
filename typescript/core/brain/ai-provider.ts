@@ -907,8 +907,8 @@ export async function chatWithAiProvider(
         getBrainMessage(engine, 'brain.thinking')
       );
     }
-    if (typeof engine.onEmotionChange === 'function') {
-      engine.onEmotionChange('thinking');
+    if (typeof engine.onSentimentChange === 'function') {
+      engine.onSentimentChange('thinking');
     }
 
     let messages: LLMMessage[];
@@ -955,11 +955,9 @@ export async function chatWithAiProvider(
               typeof engine.updateChatMessage === 'function' &&
               typeof streamMessageId === 'string'
             ) {
-              engine.updateChatMessage(
-                streamMessageId,
-                currentStreamText,
-                { streaming: true }
-              );
+              engine.updateChatMessage(streamMessageId, currentStreamText, {
+                streaming: true
+              });
             }
             if (typeof engine.applyEmotionFromText === 'function') {
               engine.applyEmotionFromText(currentStreamText);

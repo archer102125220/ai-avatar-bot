@@ -584,6 +584,24 @@ export async function setupBrainEngine({
       notifyWidgetError(widget, error, errorMsg || 'WebLLM load error');
       return callOptionEvent(options, widget, 'onLlmLoadError', error, ...args);
     },
+    onLlmChatting(response?: unknown, ...args: unknown[]) {
+      return callOptionEvent(
+        options,
+        widget,
+        'onLlmChatting',
+        response,
+        ...args
+      );
+    },
+    onLlmStreamChatting(chunk?: unknown, ...args: unknown[]) {
+      return callOptionEvent(
+        options,
+        widget,
+        'onLlmStreamChatting',
+        chunk,
+        ...args
+      );
+    },
     onAiProviderConnecting(...args: unknown[]) {
       rootStore.setState({
         aiProviderStatus: AI_PROVIDER_STATUS_MAP.CONNECTING,
@@ -723,6 +741,24 @@ export async function setupBrainEngine({
         ...args
       );
     },
+    onAiProviderChatting(response?: unknown, ...args: unknown[]) {
+      return callOptionEvent(
+        options,
+        widget,
+        'onAiProviderChatting',
+        response,
+        ...args
+      );
+    },
+    onAiProviderStreamChatting(chunk?: unknown, ...args: unknown[]) {
+      return callOptionEvent(
+        options,
+        widget,
+        'onAiProviderStreamChatting',
+        chunk,
+        ...args
+      );
+    },
     onSummaryUpdate(summary?: unknown, ...args: unknown[]) {
       return callOptionEvent(
         options,
@@ -816,15 +852,22 @@ export async function setupBrainEngine({
         speechEngine.spokenAudioText = text;
       }
     },
-    onEmotionChange(emotion: string) {
+    onSentimentChange(sentiment: string, ...args: unknown[]) {
       const { skinEngine } = getEngines();
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (typeof skinEngine.setEmotion === 'function') {
-          skinEngine.setEmotion(emotion);
+          skinEngine.setEmotion(sentiment);
         } else if (skinEngine.gestureName !== undefined) {
-          skinEngine.gestureName = emotion;
+          skinEngine.gestureName = sentiment;
         }
       }
+      return callOptionEvent(
+        options,
+        widget,
+        'onEmotionChange',
+        sentiment,
+        ...args
+      );
     },
     onStreamStart: streamPipeline.onStreamStart,
     onStreamChunk: streamPipeline.onStreamChunk,

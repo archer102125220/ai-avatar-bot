@@ -436,6 +436,7 @@ export function createStreamPipeline({
           }
         }
       }
+      callOptionEvent(options, widgetInstance, 'onInterrupt');
     },
 
     onSpeechWait(speechSequenceId?: number | string) {

@@ -42,10 +42,10 @@ export function applyEmotionFromText(
   text: string
 ): void {
   if (typeof brainEngine === 'object' && brainEngine !== null) {
-    const onEmotionChange = (brainEngine as Partial<BrainEngine>)
-      .onEmotionChange;
-    if (typeof onEmotionChange === 'function') {
-      onEmotionChange(classifyEmotion(text));
+    const onSentimentChange = (brainEngine as Partial<BrainEngine>)
+      .onSentimentChange;
+    if (typeof onSentimentChange === 'function') {
+      onSentimentChange(classifyEmotion(text));
     }
   }
 }

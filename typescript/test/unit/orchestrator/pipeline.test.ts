@@ -489,10 +489,11 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(options.onStreamEnd).toHaveBeenCalledWith('正式回答第一句。');
     });
 
-    it('should reset thinking state and gesture to neutral on interrupt during reasoning', () => {
+    it('should reset thinking state and gesture to neutral on interrupt during reasoning and fire onInterrupt callback', () => {
+      const onInterrupt = vi.fn();
       const streamPipeline = createStreamPipeline({
         getWidget,
-        options: {},
+        options: { onInterrupt },
         getEngines,
         autoContinueState,
         streamSpeechState
@@ -508,6 +509,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.skinEngine.gestureName).toBe('neutral');
       expect(mockEngines.speechEngine.isProcessing).toBe(false);
       expect(mockEngines.brainEngine.llm.controller.abort).toHaveBeenCalled();
+      expect(onInterrupt).toHaveBeenCalledTimes(1);
     });
 
     it('should synchronize bubble thinking indicator and reset on answering or interrupt', () => {

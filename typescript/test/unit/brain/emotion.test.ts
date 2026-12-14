@@ -32,12 +32,12 @@ describe('Unit Test: core/brain/emotion.js', () => {
   });
 
   describe('applyEmotionFromText', () => {
-    it('should trigger onEmotionChange callback on brainEngine', () => {
-      const onEmotionChange = vi.fn();
-      const brainEngine = { onEmotionChange } as unknown as BrainEngine;
+    it('should trigger onSentimentChange callback on brainEngine', () => {
+      const onSentimentChange = vi.fn();
+      const brainEngine = { onSentimentChange } as unknown as BrainEngine;
 
       applyEmotionFromText(brainEngine, '太棒了，完成囉！');
-      expect(onEmotionChange).toHaveBeenCalledWith('happy');
+      expect(onSentimentChange).toHaveBeenCalledWith('happy');
     });
 
     it('should handle null or invalid brainEngine safely without errors', () => {
@@ -49,7 +49,7 @@ describe('Unit Test: core/brain/emotion.js', () => {
       ).not.toThrow();
       expect(() =>
         applyEmotionFromText(
-          { onEmotionChange: null } as unknown as BrainEngine,
+          { onSentimentChange: null } as unknown as BrainEngine,
           '太棒了'
         )
       ).not.toThrow();

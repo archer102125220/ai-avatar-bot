@@ -396,7 +396,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
       });
 
       const emitAnswer = vi.fn();
-      const onEmotionChange = vi.fn();
+      const onSentimentChange = vi.fn();
 
       const brainEngine = {
         aiProvider: { chat: mockChat },
@@ -405,12 +405,12 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         memory: { enabled: false },
         compression: {},
         emitAnswer,
-        onEmotionChange
+        onSentimentChange
       } as unknown as BrainEngine;
 
       await chatWithAiProvider(brainEngine, '今天天氣好嗎？');
 
-      expect(onEmotionChange).toHaveBeenCalledWith('thinking');
+      expect(onSentimentChange).toHaveBeenCalledWith('thinking');
       expect(mockChat).toHaveBeenCalled();
       expect(emitAnswer).toHaveBeenCalledWith('今天天氣很好！');
     });
@@ -685,7 +685,7 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         onSpokenAudioPlayNow,
         triggerRollingSummaryIfNeeded,
         onSpokenDisplayTextChange: vi.fn(),
-        onEmotionChange: vi.fn()
+        onSentimentChange: vi.fn()
       } as unknown as BrainEngine;
 
       await chatWithAiProvider(brainEngineStream, '講長故事');

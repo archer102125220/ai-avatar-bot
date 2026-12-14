@@ -830,7 +830,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const addChatMessageMock = vi.fn();
       const onSpokenAudioPlayNow = vi.fn();
       const onSpokenDisplayTextChange = vi.fn();
-      const onEmotionChange = vi.fn();
+      const onSentimentChange = vi.fn();
 
       const brainEngine: {
         aiProvider: {
@@ -852,7 +852,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         addChatMessage: ReturnType<typeof vi.fn>;
         onSpokenAudioPlayNow: ReturnType<typeof vi.fn>;
         onSpokenDisplayTextChange: ReturnType<typeof vi.fn>;
-        onEmotionChange: ReturnType<typeof vi.fn>;
+        onSentimentChange: ReturnType<typeof vi.fn>;
         answerQuestion?: (q: string) => Promise<unknown>;
       } = {
         aiProvider: { enabled: true, isReady: false },
@@ -866,7 +866,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         addChatMessage: addChatMessageMock,
         onSpokenAudioPlayNow,
         onSpokenDisplayTextChange,
-        onEmotionChange
+        onSentimentChange
       };
 
       // 1. aiProvider enabled but not ready -> triggers triggerBackgroundWebLLMLoad -> falls back to retrieval
