@@ -84,6 +84,7 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       isMinimal: false,
       enableModelDrop: true,
       enableSkinModeToggle: true,
+      reasoning: { mode: 'auto', showThinkingInBubble: true },
       suggestedQuestions: [],
       ...overrides
     });

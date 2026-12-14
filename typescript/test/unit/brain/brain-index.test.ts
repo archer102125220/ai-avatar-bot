@@ -45,7 +45,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         welcomeText: () => '歡迎光臨！',
         companionWelcomeText: '陪伴模式哈囉！',
         assistantWelcomeText: () => '助理模式在此！',
-        llmMaxTokens: 256,
+        webLlmMaxTokens: 256,
         preloadWebLLM: true,
         onLlmLoading,
         onLlmLoadProgress,
@@ -237,38 +237,62 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(getRetrievalAnswer({ locale: 'zh-TW' }, '')).toContain('沒聽清楚');
     });
 
-    it('should return localized assistant fallback when no knowledge matches across all locales', () => {
-      expect(
-        getRetrievalAnswer(
-          { locale: 'en-US', knowledge: [] },
-          'Quantum physics'
-        )
-      ).toContain('knowledge base does not cover');
-      expect(
-        getRetrievalAnswer({ locale: 'ja-JP', knowledge: [] }, '量子力学')
-      ).toContain('知識ベースにまだ登録されていません');
-      expect(
-        getRetrievalAnswer({ locale: 'ko-KR', knowledge: [] }, '양자역학')
-      ).toContain('지식 베이스에 아직');
-      expect(
-        getRetrievalAnswer({ locale: 'zh-TW', knowledge: [] }, '量子力學')
-      ).toContain('這題我的知識庫還沒收錄');
+    it('should return localized assistant fallback with 2 alternating built-in phrases across all locales', () => {
+      const enEngine = { locale: 'en-US', knowledge: [] };
+      const enFirst = getRetrievalAnswer(enEngine, 'Quantum physics');
+      const enSecond = getRetrievalAnswer(enEngine, 'Quantum physics');
+      expect(enFirst).toContain('knowledge base does not cover');
+      expect(enSecond).toContain('Try rephrasing it');
+      expect(enSecond).not.toBe(enFirst);
+
+      const jaEngine = { locale: 'ja-JP', knowledge: [] };
+      const jaFirst = getRetrievalAnswer(jaEngine, '量子力学');
+      const jaSecond = getRetrievalAnswer(jaEngine, '量子力学');
+      expect(jaFirst).toContain('知識ベースにまだ登録されていません');
+      expect(jaSecond).toContain('別の聞き方を試すか');
+
+      const koEngine = { locale: 'ko-KR', knowledge: [] };
+      const koFirst = getRetrievalAnswer(koEngine, '양자역학');
+      const koSecond = getRetrievalAnswer(koEngine, '양자역학');
+      expect(koFirst).toContain('지식 베이스에 아직');
+      expect(koSecond).toContain('다르게 질문해 보시거나');
+
+      const zhEngine = { locale: 'zh-TW', knowledge: [] };
+      const zhFirst = getRetrievalAnswer(zhEngine, '量子力學');
+      const zhSecond = getRetrievalAnswer(zhEngine, '量子力學');
+      const zhThird = getRetrievalAnswer(zhEngine, '量子力學');
+      expect(zhFirst).toContain('這題我的知識庫還沒收錄');
+      expect(zhSecond).toContain('還沒找到對應的知識條目');
+      expect(zhThird).toBe(zhFirst);
     });
 
-    it('should support assistantFallbackContext and custom modes fallback in getRetrievalAnswer', () => {
-      const brainEngineWithContext = {
+    it('should support three-tier fallback precedence (modes[mode].fallback -> assistantFallback -> universal fallback) in getRetrievalAnswer', () => {
+      const brainEngineWithAssistantFallback = {
         locale: 'zh-TW',
         knowledge: [],
-        assistantFallbackContext: ({ question }: { question: string }) =>
-          `找不到「${question}」的資料喔！`
+        assistantFallback: ({ question }: { question: string }) =>
+          `找不到「${question}」的資料喔！`,
+        fallback: '通用兜底'
       };
-      expect(getRetrievalAnswer(brainEngineWithContext, '火星')).toBe(
+      expect(getRetrievalAnswer(brainEngineWithAssistantFallback, '火星')).toBe(
         '找不到「火星」的資料喔！'
+      );
+
+      const brainEngineWithUniversalFallback = {
+        locale: 'zh-TW',
+        avatarMode: 'assistant',
+        knowledge: [],
+        fallback: '通用兜底文案'
+      };
+      expect(getRetrievalAnswer(brainEngineWithUniversalFallback, '火星')).toBe(
+        '通用兜底文案'
       );
 
       const customModeEngine = {
         locale: 'zh-TW',
         avatarMode: 'guide',
+        assistantFallback: '不應套用助理兜底',
+        fallback: '通用兜底文案',
         modes: {
           guide: {
             knowledge: [],
@@ -278,6 +302,21 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       };
       expect(getRetrievalAnswer(customModeEngine, '門票')).toBe(
         '導覽員目前不知道這題喔！'
+      );
+
+      const customModeUniversalEngine = {
+        locale: 'zh-TW',
+        avatarMode: 'guide',
+        assistantFallback: '不應套用助理兜底',
+        fallback: '自訂模式退回通用兜底',
+        modes: {
+          guide: {
+            knowledge: []
+          }
+        }
+      };
+      expect(getRetrievalAnswer(customModeUniversalEngine, '門票')).toBe(
+        '自訂模式退回通用兜底'
       );
 
       const customModeFunctionEngine = {
@@ -302,7 +341,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         avatarMode: AVATAR_MODE_MAP.companion,
         knowledge: [{ q: '網站介紹', kw: '網站', a: '這是官網' }],
         companionKnowledge: [{ q: '你開心嗎', kw: '開心', a: '我很開心！' }],
-        companionFallbackIndex: 0
+        fallbackIndex: -1
       };
 
       // Companion knowledge match
@@ -314,7 +353,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(getRetrievalAnswer(brainEngine, '網站介紹')).toBe('這是官網');
 
       // Fallback in companion mode
-      brainEngine.companionFallbackIndex = 0;
+      brainEngine.fallbackIndex = -1;
       const fallback = getRetrievalAnswer(brainEngine, '外太空有外星人嗎');
       expect(typeof fallback).toBe('string');
     });
@@ -352,18 +391,18 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(refundAnswer).toBe('購買後 7 天內可全額退款。');
     });
 
-    it('should cycle through companion fallback responses across different locales and custom contexts', () => {
+    it('should select companion fallback responses with non-repeating random logic across locales and lengths', () => {
       const enEngine = {
         locale: 'en-US',
         memory: { data: { name: 'Alice' } },
-        companionFallbackIndex: 0
+        fallbackIndex: -1
       };
       expect(getCompanionFallbackResponse(enEngine, 'hi')).toContain('Alice');
 
       const jaEngine = {
         locale: 'ja-JP',
         memory: { data: { name: 'さくら' } },
-        companionFallbackIndex: 0
+        fallbackIndex: -1
       };
       expect(getCompanionFallbackResponse(jaEngine, 'こんにちは')).toContain(
         'さくら'
@@ -372,30 +411,86 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       const koEngine = {
         locale: 'ko-KR',
         memory: { data: { name: '지우' } },
-        companionFallbackIndex: 0
+        fallbackIndex: -1
       };
       expect(getCompanionFallbackResponse(koEngine, '안녕')).toContain('지우');
 
-      const customFallbackEngine = {
+      const singleStringFallbackEngine = {
         locale: 'zh-TW',
-        companionFallbackContext: '自訂陪伴兜底回覆',
-        companionFallbackIndex: 0
+        companionFallback: '自訂陪伴兜底回覆',
+        fallback: '通用兜底',
+        fallbackIndex: -1
       };
-      expect(getCompanionFallbackResponse(customFallbackEngine, '哈囉')).toBe(
-        '自訂陪伴兜底回覆'
+      expect(
+        getCompanionFallbackResponse(singleStringFallbackEngine, '哈囉')
+      ).toBe('自訂陪伴兜底回覆');
+
+      const companionModeFallbackEngine = {
+        locale: 'zh-TW',
+        modes: {
+          companion: {
+            fallback: '模式專屬陪伴兜底'
+          }
+        },
+        companionFallback: '頂層陪伴兜底',
+        fallback: '通用兜底',
+        fallbackIndex: -1
+      };
+      expect(
+        getCompanionFallbackResponse(companionModeFallbackEngine, '哈囉')
+      ).toBe('模式專屬陪伴兜底');
+
+      const universalFallbackCompanionEngine = {
+        locale: 'zh-TW',
+        fallback: '跨模式通用兜底',
+        fallbackIndex: -1
+      };
+      expect(
+        getCompanionFallbackResponse(universalFallbackCompanionEngine, '哈囉')
+      ).toBe('跨模式通用兜底');
+
+      // Length 1: always returns the sole item
+      const lengthOneEngine = {
+        locale: 'zh-TW',
+        companionFallback: ['唯一一句'],
+        fallbackIndex: -1
+      };
+      expect(getCompanionFallbackResponse(lengthOneEngine, '哈囉')).toBe(
+        '唯一一句'
+      );
+      expect(getCompanionFallbackResponse(lengthOneEngine, '哈囉')).toBe(
+        '唯一一句'
       );
 
-      const arrayFallbackEngine = {
+      // Length 2: strictly alternates without consecutive repeats
+      const lengthTwoEngine = {
         locale: 'zh-TW',
         companionFallback: ['自訂清單回覆一', '自訂清單回覆二'],
-        companionFallbackIndex: 0
+        fallbackIndex: -1
       };
-      expect(getCompanionFallbackResponse(arrayFallbackEngine, '哈囉')).toBe(
+      expect(getCompanionFallbackResponse(lengthTwoEngine, '哈囉')).toBe(
         '自訂清單回覆一'
       );
-      expect(getCompanionFallbackResponse(arrayFallbackEngine, '哈囉')).toBe(
+      expect(getCompanionFallbackResponse(lengthTwoEngine, '哈囉')).toBe(
         '自訂清單回覆二'
       );
+      expect(getCompanionFallbackResponse(lengthTwoEngine, '哈囉')).toBe(
+        '自訂清單回覆一'
+      );
+
+      // Length >= 3: never repeats the immediately preceding phrase
+      const lengthFourEngine = {
+        locale: 'zh-TW',
+        companionFallback: ['一', '二', '三', '四'],
+        fallbackIndex: -1
+      };
+      let previous = getCompanionFallbackResponse(lengthFourEngine, '哈囉');
+      expect(previous).toBe('一');
+      for (let i = 0; i < 20; i++) {
+        const next = getCompanionFallbackResponse(lengthFourEngine, '哈囉');
+        expect(next).not.toBe(previous);
+        previous = next;
+      }
     });
   });
 
@@ -794,7 +889,7 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
   });
 
   describe('BrainEngine state encapsulation & options', () => {
-    it('should protect isSummarizing, companionFallbackIndex, and chatSeq as readonly getters', async () => {
+    it('should protect isSummarizing, fallbackIndex, and chatSeq as readonly getters', async () => {
       const onSummarizingChange = vi.fn();
       const brainEngine: BrainEngine = await initBrainEngine({
         onSummarizingChange,
@@ -818,20 +913,22 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(typeof isSummarizingDesc?.get).toBe('function');
       expect(isSummarizingDesc?.set).toBeUndefined();
 
-      // 2. companionFallbackIndex is readonly getter and resets with resetCompanionFallback()
-      expect(brainEngine.companionFallbackIndex).toBe(0);
-      const companionFallbackDesc = Object.getOwnPropertyDescriptor(
+      // 2. fallbackIndex is readonly getter and resets to -1 with resetFallback()
+      expect(brainEngine.fallbackIndex).toBe(-1);
+      const fallbackIndexDesc = Object.getOwnPropertyDescriptor(
         brainEngine,
-        'companionFallbackIndex'
+        'fallbackIndex'
       );
-      expect(typeof companionFallbackDesc?.get).toBe('function');
-      expect(companionFallbackDesc?.set).toBeUndefined();
+      expect(typeof fallbackIndexDesc?.get).toBe('function');
+      expect(fallbackIndexDesc?.set).toBeUndefined();
 
       // Advancing fallback index via getCompanionFallbackResponse updates the internal store
       getCompanionFallbackResponse(brainEngine, '測試問題');
-      expect(brainEngine.companionFallbackIndex).toBe(1);
-      brainEngine.resetCompanionFallback();
-      expect(brainEngine.companionFallbackIndex).toBe(0);
+      expect(brainEngine.fallbackIndex).toBe(0);
+      getCompanionFallbackResponse(brainEngine, '第二個問題');
+      expect(brainEngine.fallbackIndex).toBeGreaterThan(0);
+      brainEngine.resetFallback();
+      expect(brainEngine.fallbackIndex).toBe(-1);
 
       // Verify all legacy backdoor methods and store are not exposed on the instance
       const rawEngine = brainEngine as unknown as Record<string, unknown>;

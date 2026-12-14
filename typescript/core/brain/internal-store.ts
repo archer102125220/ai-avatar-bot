@@ -13,7 +13,7 @@ const brainStoreMap = new WeakMap<object, BaseStore<BrainStoreState>>();
 export function createBrainStore(): BaseStore<BrainStoreState> {
   return createBaseStore<BrainStoreState>({
     isSummarizing: false,
-    companionFallbackIndex: 0,
+    fallbackIndex: -1,
     chatSeq: 0
   });
 }
@@ -60,7 +60,7 @@ export function getBrainStoreState(
   if (store === undefined) {
     return {
       isSummarizing: false,
-      companionFallbackIndex: 0,
+      fallbackIndex: -1,
       chatSeq: 0
     };
   }

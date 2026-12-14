@@ -63,7 +63,8 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
       locale: 'zh-TW',
       isMinimal: false,
       enableModelDrop: true,
-      enableSkinModeToggle: true
+      enableSkinModeToggle: true,
+      reasoning: { mode: 'auto', showThinkingInBubble: true }
     });
 
     i18nEngine = initI18nEngine({ locale: 'zh-TW' });

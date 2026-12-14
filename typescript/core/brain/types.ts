@@ -644,6 +644,16 @@ export interface PersonaProfile {
 }
 
 /**
+ * Flexible fallback response configuration used when knowledge retrieval has no match
+ * and LLM inference is unavailable. Supports a single string, string array, localized
+ * dictionary, or dynamic resolver function.
+ */
+export type FallbackResponseConfig =
+  | LocalizableOrResolver<string | string[]>
+  | Array<string | Record<string, unknown>>
+  | ((context: unknown) => string | string[]);
+
+/**
  * Configuration schema for custom persona modes registered under `modes`.
  */
 export interface CustomModeConfig {
@@ -666,12 +676,8 @@ export interface CustomModeConfig {
   /** Mode-specific dynamic welcome text, localized mapping, or asynchronous resolver function. */
   welcomeText?:
     string | Record<string, string> | (() => Promise<string> | string);
-  /** Mode-specific fallback response list or resolver function. */
-  fallback?:
-    | string[]
-    | Array<string | Record<string, unknown>>
-    | ((context: unknown) => string)
-    | Record<string, unknown>;
+  /** Mode-specific fallback response text, list, localized mapping, or resolver function. */
+  fallback?: FallbackResponseConfig | Record<string, unknown>;
   /** Mode-specific knowledge base entries. */
   knowledge?: KnowledgeEntry[];
   /** Mode-specific knowledge base JSON endpoint URL. */
@@ -764,10 +770,12 @@ export interface BrainEngineOptions {
    */
   knowledgeFilter?:
     boolean | ((entry: KnowledgeEntry, question: string) => boolean);
-  companionFallback?:
-    Array<string | Record<string, unknown>> | ((context: unknown) => string);
-  companionFallbackContext?: string | ((context: unknown) => string);
-  assistantFallbackContext?: string | ((context: unknown) => string);
+  /** Universal fallback response text, list, localized mapping, or resolver function across all modes. */
+  fallback?: FallbackResponseConfig;
+  /** Fallback response text, list, localized mapping, or resolver function for assistant mode. */
+  assistantFallback?: FallbackResponseConfig;
+  /** Fallback response text, list, localized mapping, or resolver function for companion mode. */
+  companionFallback?: FallbackResponseConfig;
   enableAiProvider?: boolean;
   aiProviderModel?: string;
   aiProviderBaseUrl?: string;
@@ -787,7 +795,8 @@ export interface BrainEngineOptions {
     | LocalizableOrResolver<string>
     | ((context: unknown) => Promise<string> | string)
     | null;
-  llmMaxTokens?: number;
+  /** Maximum token limit for in-browser WebLLM responses. */
+  webLlmMaxTokens?: number;
   /**
    * Whether the in-browser WebLLM engine uses streaming output (default `true`).
    * Distinct from `aiProviderIsStream` (which controls remote AI Provider SSE streaming and defaults to `false`).
@@ -932,8 +941,8 @@ export interface BrainEngineOptions {
 export interface BrainStoreState {
   /** Whether memory background summarization is running. */
   isSummarizing: boolean;
-  /** Current cursor index for companion fallback responses. */
-  companionFallbackIndex: number;
+  /** Index of the last selected fallback phrase across modes (`-1` before first fallback or after reset). */
+  fallbackIndex: number;
   /** Incrementing sequence number for chat log items. */
   chatSeq: number;
   [key: string]: unknown;
@@ -980,13 +989,16 @@ export interface BrainEngine {
   /** 是否啟用前端相似度過濾，或自訂過濾函數。預設 true。設為 false 時跳過過濾整包注入 Prompt。 */
   readonly knowledgeFilter:
     boolean | ((entry: KnowledgeEntry, question: string) => boolean);
-  companionFallback?: unknown;
-  /** Pointer index of current fallback phrase in companion persona mode. */
-  readonly companionFallbackIndex: number;
-  /** Resets companion fallback phrase counter to 0. */
-  resetCompanionFallback(): void;
-  companionFallbackContext?: string | ((context: unknown) => string);
-  assistantFallbackContext?: string | ((context: unknown) => string);
+  /** Universal fallback response configuration across all modes. */
+  readonly fallback?: FallbackResponseConfig;
+  /** Fallback response configuration for assistant mode. */
+  readonly assistantFallback?: FallbackResponseConfig;
+  /** Fallback response configuration for companion mode. */
+  readonly companionFallback?: FallbackResponseConfig;
+  /** Index of the last selected fallback phrase across modes (`-1` before first fallback or after `resetFallback()`). */
+  readonly fallbackIndex: number;
+  /** Resets the fallback selection index back to `-1` so the next fallback starts fresh. */
+  resetFallback(): void;
   /** Pre-registered static tool definitions provided to the brain engine directly. */
   tools?: ToolDefinition[];
   getTools: () => ToolDefinition[];

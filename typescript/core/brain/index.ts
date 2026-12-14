@@ -87,6 +87,8 @@ export async function initBrainEngine(
     knowledgeUrl,
     companionKnowledge = [],
     companionKnowledgeUrl,
+    fallback,
+    assistantFallback,
     companionFallback,
     knowledgeLimit,
     ragTopK,
@@ -109,7 +111,7 @@ export async function initBrainEngine(
 
     webLlmFallbackModel,
     enableOomFallback = true,
-    llmMaxTokens,
+    webLlmMaxTokens,
     webLlmIsStream,
     onLlmLoading,
     onLlmLoadProgress,
@@ -401,14 +403,20 @@ export async function initBrainEngine(
       boolean | ((entry: KnowledgeEntry, question: string) => boolean) {
       return resolvedFilter;
     },
+    get fallback() {
+      return fallback;
+    },
+    get assistantFallback() {
+      return assistantFallback;
+    },
     get companionFallback() {
       return companionFallback;
     },
-    get companionFallbackIndex(): number {
-      return brainStore.getState().companionFallbackIndex;
+    get fallbackIndex(): number {
+      return brainStore.getState().fallbackIndex;
     },
-    resetCompanionFallback(): void {
-      brainStore.setState({ companionFallbackIndex: 0 });
+    resetFallback(): void {
+      brainStore.setState({ fallbackIndex: -1 });
     },
 
     tools: resolvedToolsList,
@@ -731,11 +739,11 @@ export async function initBrainEngine(
       onAiProviderStreamChatting.bind(brainEngine);
   }
 
-  const resolvedLLMMaxTokens =
-    typeof llmMaxTokens === 'number' &&
-    Number.isFinite(llmMaxTokens) === true &&
-    llmMaxTokens > 0
-      ? llmMaxTokens
+  const resolvedWebLlmMaxTokens =
+    typeof webLlmMaxTokens === 'number' &&
+    Number.isFinite(webLlmMaxTokens) === true &&
+    webLlmMaxTokens > 0
+      ? webLlmMaxTokens
       : DEFAULT_LLM_MAX_TOKENS;
 
   llm = initWebLLM(
@@ -743,7 +751,7 @@ export async function initBrainEngine(
       model: resolvedWebLlmModel,
       fallbackModel: resolvedWebLlmFallbackModel,
       enableOomFallback: brainEngine.enableOomFallback,
-      maxTokens: resolvedLLMMaxTokens,
+      maxTokens: resolvedWebLlmMaxTokens,
       isStream: webLlmIsStream,
       onLoading: (...args: unknown[]) => {
         return brainEngine.onLlmLoading?.(...args);
@@ -867,8 +875,102 @@ export async function initBrainEngine(
   return brainEngine;
 }
 
+function pickNonRepeatingFallbackPhrase(
+  engine: Partial<BrainEngine> & Record<string, unknown>,
+  list: string[]
+): string {
+  if (list.length === 0) {
+    return '';
+  }
+
+  const store = getBrainStore(engine);
+  const rawPrevIndex =
+    store !== undefined
+      ? store.getState().fallbackIndex
+      : typeof (engine as { fallbackIndex?: number }).fallbackIndex === 'number'
+        ? (engine as { fallbackIndex: number }).fallbackIndex
+        : -1;
+  const prevIndex =
+    typeof rawPrevIndex === 'number' && Number.isFinite(rawPrevIndex) === true
+      ? rawPrevIndex
+      : -1;
+
+  let nextIndex = 0;
+  if (list.length === 1) {
+    nextIndex = 0;
+  } else if (prevIndex < 0 || prevIndex >= list.length) {
+    // First fallback (or right after resetFallback / switching from a longer list): start at index 0
+    nextIndex = 0;
+  } else if (list.length === 2) {
+    // Strictly alternate between 0 and 1 when length is 2
+    nextIndex = prevIndex === 0 ? 1 : 0;
+  } else {
+    // Pick uniformly at random among all indices excluding prevIndex
+    const raw = Math.floor(Math.random() * (list.length - 1));
+    nextIndex = raw >= prevIndex ? raw + 1 : raw;
+  }
+
+  if (store !== undefined) {
+    store.setState({ fallbackIndex: nextIndex });
+  } else {
+    try {
+      (engine as Record<string, unknown>).fallbackIndex = nextIndex;
+    } catch {
+      // Ignored if readonly
+    }
+  }
+
+  return list[nextIndex] || '';
+}
+
+function resolveFallbackCandidate(
+  candidate: unknown,
+  locale: string,
+  templateContext: Record<string, unknown>,
+  pickFromList: (list: string[]) => string
+): string | null {
+  if (typeof candidate === 'undefined' || candidate === null) {
+    return null;
+  }
+
+  const resolved = resolveLocalized<unknown>(
+    candidate,
+    locale,
+    undefined,
+    templateContext
+  );
+
+  if (typeof resolved === 'string' && resolved !== '') {
+    return resolved;
+  }
+
+  if (Array.isArray(resolved) && resolved.length > 0) {
+    const normalizedList = resolved
+      .map((item) => {
+        if (typeof item === 'string') {
+          return item;
+        }
+        const localizedItem = resolveLocalized<unknown>(
+          item,
+          locale,
+          '',
+          templateContext
+        );
+        return typeof localizedItem === 'string' ? localizedItem : '';
+      })
+      .filter((item) => item !== '');
+
+    if (normalizedList.length > 0) {
+      return pickFromList(normalizedList);
+    }
+  }
+
+  return null;
+}
+
 /**
  * Generates default fallback response text for companion persona mode when question is not found in knowledge.
+ * Supports three-tier precedence: `modes.companion.fallback` -> `companionFallback` -> `fallback` -> built-in localized defaults.
  *
  * @param brainEngine - Brain engine instance.
  * @param question - User question text.
@@ -884,18 +986,29 @@ export function getCompanionFallbackResponse(
     (engine?.memory?.data as { name?: string } | undefined)?.name || '';
   const templateContext = { question, name, locale };
 
-  if (
-    typeof engine?.companionFallbackContext !== 'undefined' &&
-    engine?.companionFallbackContext !== null
-  ) {
-    const resolvedFallbackText = resolveLocalized(
-      engine.companionFallbackContext,
+  const pickFallback = (list: string[]): string =>
+    pickNonRepeatingFallbackPhrase(engine, list);
+
+  const companionModeFallback =
+    typeof engine?.modes === 'object' && engine.modes !== null
+      ? engine.modes[AVATAR_MODE_MAP.companion]?.fallback
+      : undefined;
+
+  const fallbackCandidates: unknown[] = [
+    companionModeFallback,
+    engine?.companionFallback,
+    engine?.fallback
+  ];
+
+  for (const candidate of fallbackCandidates) {
+    const resolvedText = resolveFallbackCandidate(
+      candidate,
       locale,
-      undefined,
-      templateContext
+      templateContext,
+      pickFallback
     );
-    if (typeof resolvedFallbackText === 'string') {
-      return resolvedFallbackText;
+    if (typeof resolvedText === 'string' && resolvedText !== '') {
+      return resolvedText;
     }
   }
 
@@ -933,39 +1046,7 @@ export function getCompanionFallbackResponse(
     ];
   }
 
-  const rawList = resolveLocalized(
-    engine?.companionFallback,
-    locale,
-    defaultList,
-    templateContext
-  );
-  const companionFallbackList =
-    Array.isArray(rawList) && rawList.length > 0
-      ? (rawList as string[])
-      : defaultList;
-
-  const store = getBrainStore(engine);
-  const currentIdx =
-    store !== undefined
-      ? store.getState().companionFallbackIndex
-      : typeof (engine as { companionFallbackIndex?: number })
-            .companionFallbackIndex === 'number'
-        ? (engine as { companionFallbackIndex: number }).companionFallbackIndex
-        : 0;
-
-  if (store !== undefined) {
-    store.setState((prev) => ({
-      companionFallbackIndex: prev.companionFallbackIndex + 1
-    }));
-  } else {
-    try {
-      (engine as Record<string, unknown>).companionFallbackIndex =
-        currentIdx + 1;
-    } catch {
-      // Ignored if readonly
-    }
-  }
-  return companionFallbackList[currentIdx % companionFallbackList.length];
+  return pickFallback(defaultList);
 }
 
 /**
@@ -1062,72 +1143,69 @@ export function getRetrievalAnswer(
     return modeMatch.entry.a || '';
   }
 
-  if (
-    typeof currentCustomMode?.fallback !== 'undefined' &&
-    currentCustomMode?.fallback !== null
-  ) {
-    if (
-      Array.isArray(currentCustomMode.fallback) &&
-      currentCustomMode.fallback.length > 0
-    ) {
-      const fallbackList = currentCustomMode.fallback as string[];
-      return (
-        fallbackList[Math.floor(Math.random() * fallbackList.length)] || ''
-      );
-    }
-    const resolvedCustomFallback = resolveLocalized(
-      currentCustomMode.fallback,
+  const pickFallback = (list: string[]): string =>
+    pickNonRepeatingFallbackPhrase(engine, list);
+  const retrievalTemplateContext = { question, locale };
+  const isAssistantMode =
+    currentAvatarMode === '' || currentAvatarMode === AVATAR_MODE_MAP.assistant;
+
+  const retrievalFallbackCandidates: unknown[] = [
+    currentCustomMode?.fallback,
+    isAssistantMode === true ? engine.assistantFallback : undefined,
+    engine.fallback
+  ];
+
+  for (const candidate of retrievalFallbackCandidates) {
+    const resolvedText = resolveFallbackCandidate(
+      candidate,
       locale,
-      undefined,
-      { question, locale }
+      retrievalTemplateContext,
+      pickFallback
     );
-    if (typeof resolvedCustomFallback === 'string') {
-      return resolvedCustomFallback;
+    if (typeof resolvedText === 'string' && resolvedText !== '') {
+      return resolvedText;
     }
   }
 
-  if (
-    typeof engine.assistantFallbackContext !== 'undefined' &&
-    engine.assistantFallbackContext !== null
-  ) {
-    const resolvedFallbackContext = resolveLocalized(
-      engine.assistantFallbackContext,
-      locale,
-      undefined,
-      { question, locale }
-    );
-    if (typeof resolvedFallbackContext === 'string') {
-      return resolvedFallbackContext;
-    }
-  }
+  let defaultAssistantFallbacks: string[] = [
+    '你問的是「' +
+      question +
+      '」對吧？這題我的知識庫還沒收錄～你可以問我「這是什麼」「怎麼安裝到專案」「支援 3D 與換角色嗎」「AI 大腦是如何運作的」「怎麼使用工具調用」這些喔。',
+    '關於「' +
+      question +
+      '」，我目前還沒找到對應的知識條目～你可以試著換個問法，或點選 🧠 開啟 AI 大腦讓我自由回答喔。'
+  ];
 
   if (/en/i.test(locale)) {
-    return (
+    defaultAssistantFallbacks = [
       'You asked about "' +
-      question +
-      '", right? My knowledge base does not cover this yet. You can ask me questions like "What is this?", "How to install to project?", "Supports 3D & custom models?", or "How does the AI Brain work?".'
-    );
-  }
-  if (/ja/i.test(locale)) {
-    return (
+        question +
+        '", right? My knowledge base does not cover this yet. You can ask me questions like "What is this?", "How to install to project?", "Supports 3D & custom models?", or "How does the AI Brain work?".',
+      'I do not have an entry for "' +
+        question +
+        '" in my knowledge base yet. Try rephrasing it, or click 🧠 to enable the AI Brain for open-ended answers!'
+    ];
+  } else if (/ja/i.test(locale)) {
+    defaultAssistantFallbacks = [
       '「' +
-      question +
-      '」についてですね。知識ベースにまだ登録されていません。「これは何ですか？」「プロジェクトへの導入方法は？」「3D対応やアバター変更は？」「AIブレインの仕組みは？」などを聞いてみてください。'
-    );
-  }
-  if (/ko/i.test(locale)) {
-    return (
+        question +
+        '」についてですね。知識ベースにまだ登録されていません。「これは何ですか？」「プロジェクトへの導入方法は？」「3D対応やアバター変更は？」「AIブレインの仕組みは？」などを聞いてみてください。',
+      '「' +
+        question +
+        '」に関する知識データはまだ見つかりませんでした。別の聞き方を試すか、🧠 を押してAIブレインを有効にすると自由に回答できますよ！'
+    ];
+  } else if (/ko/i.test(locale)) {
+    defaultAssistantFallbacks = [
       '"' +
-      question +
-      '"에 대한 질문이시군요? 지식 베이스에 아직 등록되지 않았습니다. "이것은 무엇인가요?", "프로젝트에 어떻게 설치하나요?", "3D 지원 및 캐릭터 변경은?", "AI 브레인은 어떻게 작동하나요?" 등을 물어보실 수 있어요.'
-    );
+        question +
+        '"에 대한 질문이시군요? 지식 베이스에 아직 등록되지 않았습니다. "이것은 무엇인가요?", "프로젝트에 어떻게 설치하나요?", "3D 지원 및 캐릭터 변경은?", "AI 브레인은 어떻게 작동하나요?" 등을 물어보실 수 있어요.',
+      '"' +
+        question +
+        '"에 대한 항목을 지식 베이스에서 아직 찾지 못했어요. 다르게 질문해 보시거나 🧠를 눌러 AI 브레인을 켜시면 자유롭게 답변해 드릴 수 있어요!'
+    ];
   }
 
-  return (
-    '你問的是「' +
-    question +
-    '」對吧？這題我的知識庫還沒收錄～你可以問我「這是什麼」「怎麼安裝到專案」「支援 3D 與換角色嗎」「AI 大腦是如何運作的」「怎麼使用工具調用」這些喔。'
-  );
+  return pickFallback(defaultAssistantFallbacks);
 }
 
 /**

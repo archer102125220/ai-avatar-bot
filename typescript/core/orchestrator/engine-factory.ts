@@ -228,7 +228,7 @@ export async function setupBrainEngine({
     webLlmModel,
     webLlmFallbackModel,
     enableOomFallback,
-    llmMaxTokens,
+    webLlmMaxTokens,
     webLlmIsStream,
     maxHistoryTurns,
     memoryKey,
@@ -241,7 +241,9 @@ export async function setupBrainEngine({
     assistantKnowledge,
     knowledge,
     companionKnowledge,
-    companionFallback = [],
+    fallback,
+    assistantFallback,
+    companionFallback,
     knowledgeLimit,
     ragTopK,
     knowledgeFilter,
@@ -271,11 +273,11 @@ export async function setupBrainEngine({
       ? webLlmModel
       : DEFAULT_LLM_MODEL;
 
-  const resolvedLlmMaxTokens =
-    typeof llmMaxTokens === 'number' &&
-    Number.isFinite(llmMaxTokens) === true &&
-    llmMaxTokens > 0
-      ? llmMaxTokens
+  const resolvedWebLlmMaxTokens =
+    typeof webLlmMaxTokens === 'number' &&
+    Number.isFinite(webLlmMaxTokens) === true &&
+    webLlmMaxTokens > 0
+      ? webLlmMaxTokens
       : DEFAULT_LLM_MAX_TOKENS;
 
   const brainOptions: BrainEngineOptions = {
@@ -293,7 +295,7 @@ export async function setupBrainEngine({
         ...args
       );
     },
-    llmMaxTokens: resolvedLlmMaxTokens,
+    webLlmMaxTokens: resolvedWebLlmMaxTokens,
     webLlmIsStream,
     preloadWebLLM: rootStore.getState().preloadWebLLM,
     autoFallbackWebLLM: rootStore.getState().autoFallbackWebLLM,
@@ -333,6 +335,8 @@ export async function setupBrainEngine({
     knowledge,
     sharedKnowledge,
     companionKnowledge,
+    fallback,
+    assistantFallback,
     companionFallback,
     knowledgeLimit,
     ragTopK,

@@ -87,7 +87,8 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       companionSuggestedTitle: 'CTitle1',
       assistantSuggestedTitle: 'ATitle1',
       aiProviderStatus: 'idle',
-      aiProviderError: null
+      aiProviderError: null,
+      reasoning: { mode: 'auto', showThinkingInBubble: true }
     });
 
     i18nEngine = initI18nEngine({ locale: 'zh-TW' });
@@ -897,7 +898,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(bot2?.uiDom.langButtonEl.textContent).toBe('zh-TW');
   });
 
-  it('should expose isolateModeHistory, isSummarizing, resetCompanionFallback, and keep options snapshot intact', () => {
+  it('should expose isolateModeHistory, isSummarizing, resetFallback, and keep options snapshot intact', () => {
     const onLlmOomFallback = vi.fn();
     const onReasoningStart = vi.fn();
     const onReasoningChunk = vi.fn();
@@ -934,8 +935,8 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(rootStore.getState().isolateModeHistory).toBe(true);
     expect(widget.isolateModeHistory).toBe(true);
     expect(widget.isSummarizing).toBe(false);
-    expect(typeof widget.resetCompanionFallback).toBe('function');
-    widget.resetCompanionFallback();
+    expect(typeof widget.resetFallback).toBe('function');
+    widget.resetFallback();
   });
 
   it('should expose store and AI provider readiness getter without redundant constant or callback proxies', () => {
@@ -1055,7 +1056,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     global.fetch = originalFetch;
   });
 
-  it('should proxy aiProviderHeaders getter, setter, and setAiProviderHeaders to brainEngine', () => {
+  it('should proxy aiProviderHeaders getter and setter to brainEngine', () => {
     let internalHeaders: Record<string, string> = {
       Authorization: 'Bearer mock-token'
     };
@@ -1096,15 +1097,7 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       'X-Widget-Set': '1'
     });
     expect(Object.isFrozen(widget.aiProviderHeaders)).toBe(true);
-
-    // Test setAiProviderHeaders helper
-    widget.setAiProviderHeaders({
-      Authorization: 'Bearer helper-token'
-    });
-    expect(widget.aiProviderHeaders).toEqual({
-      Authorization: 'Bearer helper-token'
-    });
-    expect(Object.isFrozen(widget.aiProviderHeaders)).toBe(true);
+    expect('setAiProviderHeaders' in widget).toBe(false);
 
     // When brainEngine is null
     const widgetWithNullBrain = createAvatarWidget({
@@ -1126,11 +1119,6 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(Object.isFrozen(widgetWithNullBrain.aiProviderHeaders)).toBe(true);
     expect(() => {
       widgetWithNullBrain.aiProviderHeaders = { Authorization: 'Bearer test' };
-    }).not.toThrow();
-    expect(() => {
-      widgetWithNullBrain.setAiProviderHeaders({
-        Authorization: 'Bearer test'
-      });
     }).not.toThrow();
     expect(widgetWithNullBrain.aiProviderHeaders).toEqual({});
   });
@@ -1164,11 +1152,11 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     });
     expect(Object.isFrozen(botWidget.aiProviderHeaders)).toBe(true);
 
-    // Update headers dynamically
-    botWidget.setAiProviderHeaders({
+    // Update headers dynamically via setter
+    botWidget.aiProviderHeaders = {
       Authorization: 'Bearer updated-secret-key',
       'X-Client-Id': 'avatar-456'
-    });
+    };
 
     expect(botWidget.aiProviderHeaders).toEqual({
       Authorization: 'Bearer updated-secret-key',

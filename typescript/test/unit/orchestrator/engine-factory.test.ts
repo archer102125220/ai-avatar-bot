@@ -207,7 +207,8 @@ describe('Orchestrator Engine Factory', () => {
       modes: {},
       enableModelDrop: true,
       aiProviderStatus: 'idle',
-      aiProviderError: null
+      aiProviderError: null,
+      reasoning: { mode: 'auto', showThinkingInBubble: true }
     });
 
     i18nEngine = initI18nEngine({ locale: 'zh-TW' });
@@ -306,7 +307,12 @@ describe('Orchestrator Engine Factory', () => {
     it('should create default brain engine with resolved options', async () => {
       rootStore.setState({ isolateModeHistory: true });
       const brainEngine = await setupBrainEngine({
-        options: { llmMaxTokens: 256 },
+        options: {
+          webLlmMaxTokens: 256,
+          fallback: '通用兜底',
+          assistantFallback: '助理兜底',
+          companionFallback: '陪伴兜底'
+        },
         widget: mockWidget,
         rootStore,
         i18nEngine,
@@ -317,6 +323,9 @@ describe('Orchestrator Engine Factory', () => {
 
       expect(brainEngine).toBeDefined();
       expect(brainEngine?.llm?.maxTokens).toBe(256);
+      expect(brainEngine?.fallback).toBe('通用兜底');
+      expect(brainEngine?.assistantFallback).toBe('助理兜底');
+      expect(brainEngine?.companionFallback).toBe('陪伴兜底');
       expect(brainEngine?.isolateModeHistory).toBe(true);
       expect(typeof brainEngine?.answerQuestion).toBe('function');
     });

@@ -129,9 +129,6 @@ export function createAvatarWidget({
         brain.aiProviderHeaders = newHeaders;
       }
     },
-    setAiProviderHeaders(newHeaders: Record<string, string>): void {
-      this.aiProviderHeaders = newHeaders;
-    },
 
     get container(): HTMLElement {
       return container;
@@ -639,8 +636,8 @@ export function createAvatarWidget({
     get isSummarizing(): boolean {
       return getEngines().brainEngine?.isSummarizing ?? false;
     },
-    resetCompanionFallback(): void {
-      getEngines().brainEngine?.resetCompanionFallback?.();
+    resetFallback(): void {
+      getEngines().brainEngine?.resetFallback?.();
     },
     get speechEngine(): SpeechEngine | null {
       return getEngines().speechEngine;

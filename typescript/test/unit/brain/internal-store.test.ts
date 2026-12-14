@@ -14,7 +14,7 @@ describe('Unit Test: core/brain/internal-store.ts (Internal Store Module)', () =
 
     const state = store.getState();
     expect(state.isSummarizing).toBe(false);
-    expect(state.companionFallbackIndex).toBe(0);
+    expect(state.fallbackIndex).toBe(-1);
     expect(state.chatSeq).toBe(0);
   });
 
@@ -40,27 +40,27 @@ describe('Unit Test: core/brain/internal-store.ts (Internal Store Module)', () =
     const store = createBrainStore();
     store.setState({
       isSummarizing: true,
-      companionFallbackIndex: 2,
+      fallbackIndex: 2,
       chatSeq: 42
     });
     registerBrainStore(engine, store);
 
     const state = getBrainStoreState(engine);
     expect(state.isSummarizing).toBe(true);
-    expect(state.companionFallbackIndex).toBe(2);
+    expect(state.fallbackIndex).toBe(2);
     expect(state.chatSeq).toBe(42);
 
     const defaultState = getBrainStoreState(null);
     expect(defaultState).toEqual({
       isSummarizing: false,
-      companionFallbackIndex: 0,
+      fallbackIndex: -1,
       chatSeq: 0
     });
 
     const unregisteredState = getBrainStoreState({ id: 'random' });
     expect(unregisteredState).toEqual({
       isSummarizing: false,
-      companionFallbackIndex: 0,
+      fallbackIndex: -1,
       chatSeq: 0
     });
   });
@@ -74,12 +74,12 @@ describe('Unit Test: core/brain/internal-store.ts (Internal Store Module)', () =
     expect(getBrainStoreState(engine).isSummarizing).toBe(true);
 
     setBrainStoreState(engine, (prev) => ({
-      companionFallbackIndex: prev.companionFallbackIndex + 1,
+      fallbackIndex: prev.fallbackIndex + 2,
       chatSeq: prev.chatSeq + 10
     }));
 
     const updated = getBrainStoreState(engine);
-    expect(updated.companionFallbackIndex).toBe(1);
+    expect(updated.fallbackIndex).toBe(1);
     expect(updated.chatSeq).toBe(10);
     expect(updated.isSummarizing).toBe(true);
   });

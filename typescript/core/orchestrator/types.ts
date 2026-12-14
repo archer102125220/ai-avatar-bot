@@ -1,6 +1,7 @@
 import type {
   BrainEngine,
   BrainEngineOptions,
+  FallbackResponseConfig,
   KnowledgeEntry,
   CustomModeConfig,
   PersonaProfile,
@@ -279,8 +280,8 @@ export interface AvatarBotOptions {
   webLlmFallbackModel?: string | null | false;
   /** Whether to enable automatic WebLLM OOM fallback. Defaults to true. */
   enableOomFallback?: boolean;
-  /** Maximum token limit for WebLLM responses. */
-  llmMaxTokens?: number;
+  /** Maximum token limit for in-browser WebLLM responses. */
+  webLlmMaxTokens?: number;
   /**
    * Whether the in-browser WebLLM engine uses streaming output (default `true`).
    * Distinct from `aiProviderIsStream` (which controls remote AI Provider SSE streaming and defaults to `false`).
@@ -350,9 +351,12 @@ export interface AvatarBotOptions {
   speechGender?: Gender | null;
   /** Skin appearance gender override. */
   skinGender?: Gender | null;
-  /** Fallback responses list or resolver function for companion mode. */
-  companionFallback?:
-    Array<string | Record<string, unknown>> | ((context: unknown) => string);
+  /** Universal fallback response text, list, localized mapping, or resolver function across all modes. */
+  fallback?: FallbackResponseConfig;
+  /** Fallback response text, list, localized mapping, or resolver function for assistant mode. */
+  assistantFallback?: FallbackResponseConfig;
+  /** Fallback response text, list, localized mapping, or resolver function for companion mode. */
+  companionFallback?: FallbackResponseConfig;
   /** Custom sub-engines injection configuration. */
   customEngines?: CustomEnginesConfig;
   /** Context compression settings. */
@@ -702,14 +706,9 @@ export interface AiAvatarWidget {
   pingAiProvider: (fetchOptions?: RequestInit | null) => Promise<boolean>;
   /**
    * Custom HTTP headers for the AI Provider.
-   * Getter returns a frozen read-only record (`Object.freeze`).
+   * Getter returns a frozen read-only record (`Object.freeze`); assign via setter to update at runtime.
    */
   aiProviderHeaders: Readonly<Record<string, string>>;
-  /**
-   * Helper method to update AI Provider custom headers at runtime.
-   * @param newHeaders - New headers record to assign.
-   */
-  setAiProviderHeaders: (newHeaders: Record<string, string>) => void;
   enableMemory: boolean;
   /** Whether mode-scoped memory history isolation is active. */
   isolateModeHistory: boolean;
@@ -729,8 +728,8 @@ export interface AiAvatarWidget {
   reasoning: ReasoningOptions;
   /** Whether rolling summary is currently running in the background. */
   readonly isSummarizing: boolean;
-  /** Resets companion fallback phrase counter to 0. */
-  resetCompanionFallback(): void;
+  /** Resets the fallback selection index back to `-1` so the next fallback starts fresh. */
+  resetFallback(): void;
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
   /** Mounted root HTML container. */
@@ -754,9 +753,9 @@ export interface AiAvatarWidget {
   /** Applies emotion to skin from input text. */
   applyEmotionFromText?: (text: string) => void;
   /** Plays a 3D or 2D avatar gesture/animation by name (e.g. 'appearing', 'liked', 'waiting', 'goodbye', 'bow'). */
-  playGesture?: (gestureName: string) => Promise<void>;
+  playGesture: (gestureName: string) => Promise<void>;
   /** Triggers avatar tap interaction, playing the tap gesture and speech greeting. */
-  tap?: () => void;
+  tap: () => void;
   /** Sends a question to the brain engine and streams / returns response. */
   answerQuestion?: (question: string) => Promise<string | void>;
   /** Main handler for user input text (handles tools, LLM, and UI). */
@@ -835,7 +834,7 @@ export interface AvatarBotStoreState {
    * Distinct from read-only reasoning output text delivered via `onReasoningStart/Chunk/End` and `ChatLogItem.reasoning`.
    * @experimental AI reasoning output is currently an experimental feature.
    */
-  reasoning?: ReasoningOptions;
+  reasoning: ReasoningOptions;
   suggestedQuestions?: LocalizableOrResolver<string[]>;
   companionSuggestedQuestions?: LocalizableOrResolver<string[]>;
   assistantSuggestedQuestions?: LocalizableOrResolver<string[]>;
@@ -855,6 +854,7 @@ export type {
   MemoryAdapter,
   BrainEngine,
   BrainEngineOptions,
+  FallbackResponseConfig,
   CustomModeConfig,
   PersonaProfile,
   ModeMemoryBucket,
