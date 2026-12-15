@@ -511,5 +511,47 @@ describe('Orchestrator Options & Configuration', () => {
       expect(typeof passedCtx?.getWidget).toBe('function');
       expect(passedCtx?.getWidget()).toBeNull();
     });
+
+    it('should filter unknown keys, freeze options, and warn only in non-production environments', () => {
+      const container = document.createElement('div');
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const prevNodeEnv = process.env.NODE_ENV;
+
+      try {
+        process.env.NODE_ENV = 'development';
+        const normDev = normalizeOptions({
+          container,
+          locale: 'en-US',
+          unknownTypoOption: 'should-be-dropped',
+          anotherExtraKey: 123
+        } as unknown as AvatarBotOptions);
+
+        expect(Object.isFrozen(normDev.options)).toBe(true);
+        expect(normDev.options.locale).toBe('en-US');
+        expect('unknownTypoOption' in normDev.options).toBe(false);
+        expect('anotherExtraKey' in normDev.options).toBe(false);
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(String(warnSpy.mock.calls[0]?.[0] ?? '')).toContain(
+          'unknownTypoOption'
+        );
+        expect(String(warnSpy.mock.calls[0]?.[0] ?? '')).toContain(
+          'anotherExtraKey'
+        );
+
+        warnSpy.mockClear();
+        process.env.NODE_ENV = 'production';
+        const normProd = normalizeOptions({
+          container,
+          unknownProdKey: true
+        } as unknown as AvatarBotOptions);
+
+        expect(Object.isFrozen(normProd.options)).toBe(true);
+        expect('unknownProdKey' in normProd.options).toBe(false);
+        expect(warnSpy).not.toHaveBeenCalled();
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+        warnSpy.mockRestore();
+      }
+    });
   });
 });

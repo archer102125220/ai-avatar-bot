@@ -832,5 +832,60 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       expect(() => ttsOpts?.onSpeakEnd?.()).not.toThrow();
     });
+
+    it('should auto-derive neuralVoice in standalone initSpeechEngine() and sync isSpeaking for minimal custom TTS without subscribe', async () => {
+      const standaloneEngine = await initSpeechEngine({
+        locale: 'ko-KR',
+        gender: GENDER_MAP.male
+      });
+      expect(standaloneEngine.neuralVoice).toBe('ko-KR-InJoonNeural');
+
+      let capturedOpts:
+        | { onSpeakStart?: (t?: string) => void; onSpeakEnd?: () => void }
+        | undefined;
+      const customMinimalTts = (opts: unknown) => {
+        capturedOpts = opts as {
+          onSpeakStart?: (t?: string) => void;
+          onSpeakEnd?: () => void;
+        };
+        return {
+          speak: vi.fn(),
+          stop: vi.fn(),
+          computeMouth: vi.fn(() => 0),
+          setGender: vi.fn(),
+          setLocale: vi.fn(),
+          isSpeaking: false,
+          isMuted: false
+        };
+      };
+
+      const speechWithMinimalTts = await initSpeechEngine({
+        locale: 'en-US',
+        gender: GENDER_MAP.female,
+        customEngines: {
+          tts: customMinimalTts as unknown as NonNullable<
+            NonNullable<Parameters<typeof initSpeechEngine>[0]>['customEngines']
+          >['tts']
+        }
+      });
+
+      const speakingHistory: boolean[] = [];
+      speechWithMinimalTts.subscribe('isSpeaking', (nextVal) => {
+        speakingHistory.push(Boolean(nextVal));
+      });
+
+      capturedOpts?.onSpeakStart?.('Hello');
+      expect(speechWithMinimalTts.isSpeaking).toBe(true);
+
+      capturedOpts?.onSpeakEnd?.();
+      expect(speechWithMinimalTts.isSpeaking).toBe(false);
+
+      capturedOpts?.onSpeakStart?.('Interrupted');
+      expect(speechWithMinimalTts.isSpeaking).toBe(true);
+      speechWithMinimalTts.stopSpeaking();
+      expect(speechWithMinimalTts.isSpeaking).toBe(false);
+
+      expect(speakingHistory).toEqual([true, false, true, false]);
+    });
   });
 });

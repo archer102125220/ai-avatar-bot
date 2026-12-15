@@ -26,7 +26,7 @@
 2. **大腦「思考不發聲」狀態誤放至語音引擎，造成跨領域繞道與寄生**：
    - 當初為了讓大腦在「思考過程（如 `'讓我想想…'`）」與「串流逐字打字」時只顯示文字而不唸出聲音，衍生了 `spokenDisplayText`（不發聲顯示）與 `spokenAudioText`（發聲朗讀）雙軌概念，但卻誤將兩者都放在下游的 `SpeechEngine` 內。
    - 結果導致大腦為了顯示不發聲的文字，還得繞道寫入 `speechEngine.spokenDisplayText`；同時 UI 各控制按鈕（靜音、語速、語言、清除歷史、AI 大腦狀態、複製回答）也因為 UI 缺乏自己的 Store，全數直接賦值 `speechEngine.spokenDisplayText = ...` 來借用其 6 秒計時器！
-   - 更嚴重的是，在 [`pipeline-stream.ts#L273-L284`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L273-L284) 中，當使用者開啟靜音（`isMuted === true`）時，還得特別寫一段 `else if` 特判去塞 `spokenDisplayText`，否則畫面氣泡就會跟著停止更新。
+   - 更嚴重的是，在 [`pipeline-stream.ts#L206-L214`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L206-L214) 與 [`#L265-L275`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L265-L275) 中，當使用者開啟靜音（`isMuted === true`）時，還得特別寫一段 `else if` 特判去塞 `spokenDisplayText`，否則畫面氣泡就會跟著停止更新。
 3. **無法支援 Headless UI**：外部開發者若想使用 Vue 3、React 或自訂 UI 元件替換預設 DOM，無法單純透過訂閱 UI 狀態來驅動自訂組件。
 
 ### 1.2 終極解耦目標：「源頭大腦雙軌分流、終端 UI Store 匯流」 (Target Architecture)

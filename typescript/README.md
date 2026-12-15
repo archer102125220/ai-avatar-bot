@@ -553,7 +553,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `webLlmFallbackModel` | `string \| null \| false` | `'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'` | Fallback WebLLM model when WebGPU encounters OOM. Set to `null` to disallow fallback. |
 | `enableOomFallback` | `boolean` | `true` | Whether to automatically fallback to lightweight model on WebGPU OOM errors. |
 | `reasoning` | `ReasoningOptions` | `{ mode: 'auto', showThinkingInBubble: true }` | ⚠️ **[Experimental]** AI reasoning/thinking options (`mode`: `'auto' \| 'always' \| 'never'`, `showThinkingInBubble`: `boolean`, `promptDirective?`: `string \| ((locale: string) => string) \| false`). Stability across models is currently under active validation. |
-| `llmMaxTokens` | `number` | `1024` | Maximum response tokens limit for in-browser WebLLM. |
+| `webLlmMaxTokens` | `number` | `1024` | Maximum response tokens limit for in-browser WebLLM. |
 | `webLlmIsStream` | `boolean` | `true` | Whether the **in-browser WebLLM** engine uses streaming output (defaults to `true` for responsive local token-by-token subtitles and sentence-level TTS; distinct from `aiProviderIsStream` which controls remote AI Provider SSE streaming and defaults to `false`). |
 | `preloadWebLLM` | `boolean` | `false` | Whether to preload WebLLM weights immediately upon initialization. |
 | `autoFallbackWebLLM` | `boolean` | `true` | Whether to auto-fallback to WebLLM if remote AI Provider fails. |
@@ -570,7 +570,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `knowledgeLimit` | `number` | `3` | Maximum RAG candidate entries injected (alias `ragTopK`; set to `0` to disable retrieval for pure chat). |
 | `knowledgeFilter` | `boolean \| ((entry: KnowledgeEntry, question: string) => boolean)` | `true` | Frontend similarity filter switch or custom filter function; set to `false` for cloud LLM reasoning bypass mode. |
 | `onSummarizingChange` | `(isSummarizing: boolean) => void` | `undefined` | Callback fired when memory background rolling summarization begins or ends. |
-| `modes` | `Record<string, CustomModeConfig>` | `{}` | Declarative custom mode definitions supporting `name` (localized display name & exclusive tag), `voice` (mode-specific TTS voice, auto-restored on switch-back), `suggestedQuestions` / `suggestedTitle` (mode-specific prompt chips & title), `persona` (`PersonaProfile` declarative definition), `systemPrompt`, `promptTemplate`, and independent `knowledge`/`knowledgeUrl`. |
+| `modes` | `Record<string, CustomModeConfig>` | `{}` | Declarative custom mode definitions supporting `name` (localized display name & exclusive tag), `voice` (mode-specific TTS voice, auto-restored on switch-back), `suggestedQuestions` / `suggestedTitle` (mode-specific prompt chips & title), `fallback` (mode-specific fallback reply config), `persona` (`PersonaProfile` declarative definition), `systemPrompt`, `promptTemplate`, and independent `knowledge`/`knowledgeUrl`. |
 
 ### Memory & Context Compression
 
@@ -623,7 +623,10 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `suggestedTitle` | `LocalizableOrResolver<string>` | Built-in | Suggested questions header title. |
 | `companionSuggestedTitle` | `LocalizableOrResolver<string>` | Built-in | Companion mode suggested questions section title. |
 | `assistantSuggestedTitle` | `LocalizableOrResolver<string>` | Built-in | Assistant mode suggested questions section title. |
-| `greeting` / `welcomeText` | `string` | Built-in | Click greeting and launch welcome text. |
+| `greeting` / `welcomeText` | `LocalizableOrResolver<string>` | Built-in | Click greeting and launch welcome text. |
+| `fallback` | `FallbackResponseConfig` | Built-in | Universal fallback reply when AI & knowledge retrieval cannot answer (single string, phrase array, locale map, or function; lowest custom tier). |
+| `assistantFallback` | `FallbackResponseConfig` | Built-in (2 phrases/locale) | Assistant-mode fallback reply config (overrides universal `fallback`; overridden by `modes.assistant.fallback`). |
+| `companionFallback` | `FallbackResponseConfig` | Built-in (4 phrases/locale) | Companion-mode fallback reply config (overrides universal `fallback`; overridden by `modes.companion.fallback`). |
 
 ### Tools & Plugins
 
@@ -645,6 +648,10 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onSpeakStart` | `(text: string) => void` | Fired once when a speech utterance or stream begins speaking its first audio chunk. |
 | `onSpeaking` | `(text: string) => void` | Fired each time a spoken sentence/chunk begins playing (fires for both the first sentence and every subsequent sentence in continuous/streaming speech). |
 | `onSpeakEnd` | `() => void` | Fired once when the entire speech queue finishes speaking. |
+| `onInterrupt` | `() => void` | Fired when user voice barge-in interrupts an ongoing reply/speech stream. |
+| `onEmotionChange` | `(emotion: string, ...args: unknown[]) => void` | Fired when avatar emotion changes from brain sentiment analysis (mapped from `BrainEngine.onSentimentChange` → `skinEngine.setEmotion`). |
+| `onLlmChatting` | `(...args: unknown[]) => void` | Fired when in-browser WebLLM initiates a non-streaming chat completion request. |
+| `onLlmStreamChatting` | `(...args: unknown[]) => void` | Fired when in-browser WebLLM initiates a streaming chat completion request. |
 | `onStreamStart` | `() => void` | Fired when an LLM streaming response begins. |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | Fired on each incremental answer stream chunk with raw underlying chunk forwarded. |
 | `onStreamEnd` | `(fullText: string) => void` | Fired when brain LLM stream completes. |
@@ -678,6 +685,8 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onAiProviderConnecting` | `(...args: unknown[]) => void` | Fired when AI provider initiates health-check connection. |
 | `onAiProviderConnected` | `(response: unknown, fetchOptions?: unknown, aiProvider?: unknown, ...args: unknown[]) => void` | Fired when AI provider connection ping succeeds. |
 | `onAiProviderError` | `(error: Error, ...args: unknown[]) => void` | Fired when AI provider connection ping or request fails. |
+| `onAiProviderChatting` | `(...args: unknown[]) => void` | Fired when remote AI Provider initiates a non-streaming chat completion request. |
+| `onAiProviderStreamChatting` | `(...args: unknown[]) => void` | Fired when remote AI Provider initiates a streaming chat completion request. |
 | `onGestureStart` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | Fired when an avatar gesture starts playing. |
 | `onGestureEnd` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | Fired when an avatar gesture finishes dispatching/playing. |
 | `onGestureError` | `(error?: Error, gestureName?: string, skinEngine?: SkinEngine) => void` | Fired when a gesture fails to resolve or play. |
@@ -871,13 +880,13 @@ const azureBot = await initAvatarBot({
 > To update headers dynamically at runtime (e.g. refreshing an expired session token or switching tenants):
 
 ```typescript
-// Option A: Convenient helper method (Recommended)
-widget.setAiProviderHeaders({
+// Replace headers cleanly via setter
+widget.aiProviderHeaders = {
   Authorization: `Bearer ${refreshedToken}`,
   'X-Tenant-Id': 'tenant-b'
-});
+};
 
-// Option B: Immutable spread assignment via setter
+// Or merge with existing frozen snapshot
 widget.aiProviderHeaders = {
   ...widget.aiProviderHeaders,
   Authorization: `Bearer ${refreshedToken}`
@@ -1548,8 +1557,8 @@ export interface AiAvatarWidget {
   answerQuestion?(question: string): Promise<string | void>;
   applyEmotionFromText?(text: string): void;
   classifyEmotion?(text: string): string;
-  playGesture?(gestureName: string): Promise<void>;
-  tap?(): void;
+  playGesture(gestureName: string): Promise<void>;
+  tap(): void;
   showMinimalEl(): void;
   hideMinimalEl(): void;
 
@@ -1557,7 +1566,6 @@ export interface AiAvatarWidget {
   readonly isAiProviderReady: boolean;
   pingAiProvider(fetchOptions?: RequestInit | null): Promise<boolean>;
   aiProviderHeaders: Readonly<Record<string, string>>;
-  setAiProviderHeaders(newHeaders: Record<string, string>): void;
 
   // Skin & Viewport Control
   setSkin2d(config: Partial<Skin2DConfig>): void;
@@ -1586,7 +1594,7 @@ export interface AiAvatarWidget {
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
   readonly isSummarizing: boolean;
-  resetCompanionFallback(): void;
+  resetFallback(): void;
 }
 ```
 
@@ -1612,9 +1620,10 @@ export interface BrainEngine {
 
   // Reactive State Getters (Readonly, internally managed via private WeakMap store)
   readonly isSummarizing: boolean;
-  readonly companionFallbackIndex: number;
+  readonly fallbackIndex: number;
   readonly chatSeq: number;
-  resetCompanionFallback(): void;
+  reasoning: ReasoningOptions;
+  resetFallback(): void;
 
   // Knowledge Bases
   assistantKnowledge?: KnowledgeEntry[];
@@ -1820,10 +1829,10 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
 
 ### 📌 TODO 1: Brain Dual-Track Store Output & Domain-Neutral Decoupling Specification
 - **Specification**: Tracked in [Domain-Neutral Brain Decoupling RFC](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md).
-- **Background**: Callbacks in `BrainEngineOptions` (`onSpokenAudioPlayNow`, `onSpokenDisplayTextChange`, `onEmotionChange`) borrow domain terms from the speech and skin engines, and silent cognitive display text (`spokenDisplayText`) was historically placed inside `SpeechEngine`.
+- **Background**: Remaining callbacks in `BrainEngineOptions` (`onSpokenAudioPlayNow`, `onSpokenDisplayTextChange`, `onSpokenAudioTextChange`) still borrow domain terms from the speech engine, and silent cognitive display text (`spokenDisplayText`) was historically placed inside `SpeechEngine` *(Note: `onEmotionChange` in `BrainEngine` has already been migrated to domain-neutral `onSentimentChange`, while top-level `AvatarBotOptions.onEmotionChange` handles avatar-layer events)*.
 - **Future Plan**:
   - **Brain Dual-Track Store Split**: Expand `BrainStoreState` with **`displayText`** (visual display track including silent thinking hints and streaming chunks, subscribed by `UIEngine`) and **`spokenText`** (audio utterance track containing only speakable sentences, subscribed by `SpeechEngine`).
-  - **Clean Domain-Neutral Callbacks**: Directly replace legacy callback names ahead of `v1.0.0` GA with `onDisplayTextChange`, `onSpokenTextChange`, and `onSentimentChange`.
+  - **Clean Domain-Neutral Callbacks**: Directly replace remaining legacy `onSpoken*` callback names ahead of `v1.0.0` GA with `onDisplayTextChange` and `onSpokenTextChange` (alongside already-migrated `onSentimentChange`).
 
 ### ✅ TODO 2: Tiered Multi-Knowledge RAG Retrieval (Implemented)
 - **Delivered Architecture**:

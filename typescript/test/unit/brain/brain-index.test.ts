@@ -1116,5 +1116,85 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
         global.fetch = originalFetch;
       }
     });
+
+    it('should normalize reasoning and support partial merge in standalone initBrainEngine()', async () => {
+      const brainEngine: BrainEngine = await initBrainEngine({
+        reasoning: {
+          mode: 'always',
+          showThinkingInBubble: false,
+          promptDirective: 'Step by step'
+        }
+      });
+
+      expect(brainEngine.reasoning).toEqual({
+        mode: 'always',
+        showThinkingInBubble: false,
+        promptDirective: 'Step by step'
+      });
+
+      // Partial update preserves untouched fields
+      brainEngine.reasoning = { mode: 'never' };
+      expect(brainEngine.reasoning).toEqual({
+        mode: 'never',
+        showThinkingInBubble: false,
+        promptDirective: 'Step by step'
+      });
+
+      // Explicit promptDirective: undefined clears directive
+      brainEngine.reasoning = { promptDirective: undefined };
+      expect(brainEngine.reasoning).toEqual({
+        mode: 'never',
+        showThinkingInBubble: false
+      });
+      expect('promptDirective' in brainEngine.reasoning).toBe(false);
+    });
+
+    it('should resolve 3-tier fallback precedence and non-repeating fallbackIndex / resetFallback in standalone initBrainEngine()', async () => {
+      const brainEngine: BrainEngine = await initBrainEngine({
+        locale: 'zh-TW',
+        fallback: '通用兜底',
+        assistantFallback: ['助理一號', '助理二號'],
+        modes: {
+          customMode: {
+            fallback: ['自訂一號', '自訂二號']
+          },
+          plainCustom: {}
+        }
+      });
+
+      expect(brainEngine.fallbackIndex).toBe(-1);
+
+      // Tier 1: modes[mode].fallback takes highest precedence
+      brainEngine.avatarMode = 'customMode';
+      expect(getRetrievalAnswer(brainEngine, '未知')).toBe('自訂一號');
+      expect(brainEngine.fallbackIndex).toBe(0);
+      expect(getRetrievalAnswer(brainEngine, '未知')).toBe('自訂二號');
+      expect(brainEngine.fallbackIndex).toBe(1);
+
+      // resetFallback resets index back to -1 so next call picks index 0
+      brainEngine.resetFallback();
+      expect(brainEngine.fallbackIndex).toBe(-1);
+      expect(getRetrievalAnswer(brainEngine, '未知')).toBe('自訂一號');
+
+      // Tier 2: assistantFallback overrides universal fallback in assistant mode
+      brainEngine.avatarMode = 'assistant';
+      brainEngine.resetFallback();
+      expect(getRetrievalAnswer(brainEngine, '未知')).toBe('助理一號');
+      expect(getRetrievalAnswer(brainEngine, '未知')).toBe('助理二號');
+
+      // Tier 3: custom mode without mode-level fallback falls back to universal fallback
+      brainEngine.avatarMode = 'plainCustom';
+      expect(getRetrievalAnswer(brainEngine, '未知')).toBe('通用兜底');
+
+      // Built-in assistant default has 2 phrases and strictly alternates
+      const defaultBrain: BrainEngine = await initBrainEngine({
+        locale: 'zh-TW'
+      });
+      const firstDefault = getRetrievalAnswer(defaultBrain, '未知');
+      const secondDefault = getRetrievalAnswer(defaultBrain, '未知');
+      expect(firstDefault).not.toBe('');
+      expect(secondDefault).not.toBe('');
+      expect(secondDefault).not.toBe(firstDefault);
+    });
   });
 });

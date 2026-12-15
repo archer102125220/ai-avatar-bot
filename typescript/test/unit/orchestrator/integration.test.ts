@@ -1029,4 +1029,146 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
       { mode: 'always', showThinkingInBubble: false }
     ]);
   });
+
+  it('Chain 7: supports partial replacement with Headless customEngines.ui, minimal customEngines.speech (no setMic/speakSeq), and minimal customEngines.tts (no subscribe)', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      // 7A: Headless customEngines.ui (no updateVoiceStatus, no DOM controls) + minimal customEngines.tts (no subscribe)
+      let capturedTtsCallbacks:
+        | { onSpeakStart?: (text?: string) => void; onSpeakEnd?: () => void }
+        | undefined;
+      const spySkinRef: { current: SpySkinEngine | null } = { current: null };
+
+      const headlessWidget = await initAvatarBot({
+        container,
+        enableAiProvider: false,
+        preloadWebLLM: false,
+        autoFallbackWebLLM: false,
+        customEngines: {
+          ui: () =>
+            ({
+              stageEl: document.createElement('div')
+            }) as unknown as ReturnType<typeof initUi> & Record<string, unknown>,
+          tts: (ttsOpts) => {
+            capturedTtsCallbacks = ttsOpts as {
+              onSpeakStart?: (text?: string) => void;
+              onSpeakEnd?: () => void;
+            };
+            return {
+              speak: vi.fn(),
+              stop: vi.fn(),
+              computeMouth: vi.fn(() => 0),
+              setGender: vi.fn(),
+              setLocale: vi.fn(),
+              isSpeaking: false,
+              isMuted: false
+            } as unknown as TTSEngine;
+          },
+          skin: (skinOpts) => {
+            const created = createSpySkinEngine(
+              skinOpts.stageEl,
+              skinOpts.gender
+            );
+            spySkinRef.current = created;
+            return created;
+          }
+        }
+      });
+
+      expect(headlessWidget).toBeDefined();
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      capturedTtsCallbacks?.onSpeakStart?.('自訂語音開始');
+      expect(headlessWidget?.speechEngine?.isSpeaking).toBe(true);
+      expect(spySkinRef.current?.setIsSpeaking).toHaveBeenLastCalledWith(true);
+
+      capturedTtsCallbacks?.onSpeakEnd?.();
+      expect(headlessWidget?.speechEngine?.isSpeaking).toBe(false);
+      expect(spySkinRef.current?.setIsSpeaking).toHaveBeenLastCalledWith(false);
+
+      // 7B: Minimal customEngines.speech satisfying validateSpeechEngine (no setMic, no speakSeq) receives streaming speech
+      const sseFrames = [
+        `data: ${JSON.stringify({ choices: [{ delta: { content: '哈囉，這是自訂語音測試！' } }] })}\n\n`,
+        'data: [DONE]\n\n'
+      ];
+      global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/models') === true) {
+          return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: async () => ({ data: [{ id: 'mock-speech-model' }] })
+          } as unknown as Response;
+        }
+        if (url.includes('/chat/completions') === true) {
+          return createSseResponse(sseFrames);
+        }
+        return {
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          json: async () => ({ status: 'ok' })
+        } as unknown as Response;
+      });
+
+      const pushedChunks: string[] = [];
+      const endSpeechSpy = vi.fn();
+      const minimalSpeechEngine = {
+        speak: vi.fn(),
+        stopSpeaking: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        beginSpeech: vi.fn(() => 1),
+        pushSpeech: vi.fn((_seq: number, text: string) => {
+          pushedChunks.push(text);
+        }),
+        endSpeech: endSpeechSpy,
+        setLocale: vi.fn(),
+        setGender: vi.fn(),
+        isSpeaking: false,
+        isListening: false,
+        isProcessing: false
+      };
+
+      const containerB = document.createElement('div');
+      document.body.appendChild(containerB);
+      try {
+        const speechWidget = await initAvatarBot({
+          container: containerB,
+          enableAiProvider: true,
+          aiProviderBaseUrl: 'https://api.example.com/v1',
+          aiProviderModel: 'mock-speech-model',
+          aiProviderIsStream: true,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            speech: () =>
+              minimalSpeechEngine as unknown as NonNullable<
+                AiAvatarWidget['speechEngine']
+              >,
+            skin: (skinOpts) =>
+              createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+          }
+        });
+
+        expect(speechWidget).toBeDefined();
+        await waitForCondition(
+          () => speechWidget?.brainEngine?.aiProvider?.status === 'connected'
+        );
+        speechWidget?.handleUser('測試精簡語音');
+
+        await waitForCondition(() => endSpeechSpy.mock.calls.length > 0);
+        expect(pushedChunks.join('')).toContain('哈囉，這是自訂語音測試！');
+        expect(endSpeechSpy).toHaveBeenCalledWith(1);
+      } finally {
+        containerB.remove();
+      }
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
 });

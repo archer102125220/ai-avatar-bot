@@ -555,7 +555,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `webLlmFallbackModel` | `string \| null \| false` | `'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'` | WebGPU 記憶體不足（OOM）時的備選保底模型。設為 `null` 則關閉降級。 |
 | `enableOomFallback` | `boolean` | `true` | 是否啟用 WebGPU 顯存不足時的自動降級機制。 |
 | `reasoning` | `ReasoningOptions` | `{ mode: 'auto', showThinkingInBubble: true }` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程設定（`mode`: `'auto' \| 'always' \| 'never'`, `showThinkingInBubble`: `boolean`, `promptDirective?`: `string \| ((locale: string) => string) \| false`）。推論輸出穩定度目前尚在驗證中。 |
-| `llmMaxTokens` | `number` | `1024` | WebLLM 模型單次回應 Token 最大限制。 |
+| `webLlmMaxTokens` | `number` | `1024` | WebLLM 模型單次回應 Token 最大限制。 |
 | `webLlmIsStream` | `boolean` | `true` | 是否啟用**瀏覽器內建 WebLLM** 串流輸出模式（預設 `true`，於端側生成時即時顯示逐字字幕並逐句播放語音；與控制遠端 AI 伺服器、預設 `false` 的 `aiProviderIsStream` 明確區隔）。 |
 | `preloadWebLLM` | `boolean` | `false` | 是否在初始化時即刻預載 WebLLM 權重。 |
 | `autoFallbackWebLLM` | `boolean` | `true` | 當遠端 AI 失敗時是否自動降級至本地 WebLLM。 |
@@ -572,7 +572,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `knowledgeLimit` | `number` | `3` | RAG 候選條目注入上限（別名 `ragTopK`；設為 `0` 關閉檢索進行純自由聊天）。 |
 | `knowledgeFilter` | `boolean \| ((entry: KnowledgeEntry, question: string) => boolean)` | `true` | 前端相似度過濾開關或自訂過濾函數；設為 `false` 啟用雲端大模型全權推論 bypass 模式。 |
 | `onSummarizingChange` | `(isSummarizing: boolean) => void` | `undefined` | 記憶背景滾動摘要開始或結束時觸發之事件回呼。 |
-| `modes` | `Record<string, CustomModeConfig>` | `{}` | 聲明式自訂模式註冊表，支援 `name`（顯示名稱與專屬標籤）、`voice`（模式專屬 TTS 音色，切回無專屬音色模式時自動還原）、`suggestedQuestions` / `suggestedTitle`（模式專屬推薦問題與標題）、`persona`（`PersonaProfile` 聲明式人設）、`systemPrompt`、`promptTemplate` 與獨立之 `knowledge`/`knowledgeUrl`。 |
+| `modes` | `Record<string, CustomModeConfig>` | `{}` | 聲明式自訂模式註冊表，支援 `name`（顯示名稱與專屬標籤）、`voice`（模式專屬 TTS 音色，切回無專屬音色模式時自動還原）、`suggestedQuestions` / `suggestedTitle`（模式專屬推薦問題與標題）、`fallback`（模式專屬兜底回覆設定）、`persona`（`PersonaProfile` 聲明式人設）、`systemPrompt`、`promptTemplate` 與獨立之 `knowledge`/`knowledgeUrl`。 |
 
 ### 記憶管理與上下文壓縮
 
@@ -625,7 +625,10 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `suggestedTitle` | `LocalizableOrResolver<string>` | 內建預設 | 推薦問題區塊的標題文字。 |
 | `companionSuggestedTitle` | `LocalizableOrResolver<string>` | 內建預設 | 陪伴模式推薦問題區塊標題文字。 |
 | `assistantSuggestedTitle` | `LocalizableOrResolver<string>` | 內建預設 | 助理模式推薦問題區塊標題文字。 |
-| `greeting` / `welcomeText` | `string` | 內建預設 | 點擊問候語音與初次啟動歡迎訊息。 |
+| `greeting` / `welcomeText` | `LocalizableOrResolver<string>` | 內建預設 | 點擊問候語音與初次啟動歡迎訊息。 |
+| `fallback` | `FallbackResponseConfig` | 內建預設 | 通用兜底回覆設定（單句、語句陣列、多語系字典或函式；於未命中 AI 與知識庫時作為最低層自訂兜底）。 |
+| `assistantFallback` | `FallbackResponseConfig` | 內建預設（每語系 2 句） | 助理模式兜底回覆設定（優先於通用 `fallback`，低於 `modes.assistant.fallback`）。 |
+| `companionFallback` | `FallbackResponseConfig` | 內建預設（每語系 4 句） | 陪伴模式兜底回覆設定（優先於通用 `fallback`，低於 `modes.companion.fallback`）。 |
 
 ### 工具擴充與外掛
 
@@ -647,6 +650,10 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onSpeakStart` | `(text: string) => void` | 單次發言或串流朗讀初次開口（第一句發聲）時觸發 1 次。 |
 | `onSpeaking` | `(text: string) => void` | 每一句語音實際開始播報時觸發（含單句與多句／串流連續朗讀之每一句）。 |
 | `onSpeakEnd` | `() => void` | 整段語音佇列全部播放結束時觸發 1 次。 |
+| `onInterrupt` | `() => void` | 使用者語音插話打斷（Barge-in）進行中的回覆／串流朗讀時觸發。 |
+| `onEmotionChange` | `(emotion: string, ...args: unknown[]) => void` | 虛擬人臉部情緒隨大腦語意分析變化時觸發（由大腦 `onSentimentChange` 驅動 `skinEngine.setEmotion` 後轉發）。 |
+| `onLlmChatting` | `(...args: unknown[]) => void` | 瀏覽器內建 WebLLM 發起非串流對話推論時觸發。 |
+| `onLlmStreamChatting` | `(...args: unknown[]) => void` | 瀏覽器內建 WebLLM 發起串流對話推論時觸發。 |
 | `onStreamStart` | `() => void` | 大腦 LLM 串流生成開始時觸發。 |
 | `onStreamChunk` | `(chunkDelta: string, rawChunk?: unknown) => void` | 正式回答文字串流增量抵達時觸發（透傳底層原生 Chunk）。 |
 | `onStreamEnd` | `(fullText: string) => void` | 大腦 LLM 串流生成文字完全結束時觸發。 |
@@ -680,6 +687,8 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onAiProviderConnecting` | `(...args: unknown[]) => void` | AI 伺服器發起連線探活時觸發。 |
 | `onAiProviderConnected` | `(response: unknown, fetchOptions?: unknown, aiProvider?: unknown, ...args: unknown[]) => void` | AI 伺服器探活成功並確認連線時觸發。 |
 | `onAiProviderError` | `(error: Error, ...args: unknown[]) => void` | AI 伺服器探活失敗或連線異常時觸發。 |
+| `onAiProviderChatting` | `(...args: unknown[]) => void` | 遠端 AI 伺服器發起非串流對話請求時觸發。 |
+| `onAiProviderStreamChatting` | `(...args: unknown[]) => void` | 遠端 AI 伺服器發起串流對話請求時觸發。 |
 | `onGestureStart` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | 虛擬人開始播放肢體動作時觸發。 |
 | `onGestureEnd` | `(gestureName?: string, skinEngine?: SkinEngine) => void` | 虛擬人肢體動作觸發流程完成時觸發。 |
 | `onGestureError` | `(error?: Error, gestureName?: string, skinEngine?: SkinEngine) => void` | 虛擬人動作查無名稱或執行失敗時觸發。 |
@@ -873,13 +882,13 @@ const azureBot = await initAvatarBot({
 > 若需在執行期動態換證（例如 Token 過期重刷或切換多租戶環境）：
 
 ```typescript
-// 方式 A：使用專屬輔助方法（推薦）
-widget.setAiProviderHeaders({
+// 直接透過 Setter 替換標頭
+widget.aiProviderHeaders = {
   Authorization: `Bearer ${refreshedToken}`,
   'X-Tenant-Id': 'tenant-b'
-});
+};
 
-// 方式 B：透過 Setter 展開賦值
+// 或展開既有凍結快照進行部分更新
 widget.aiProviderHeaders = {
   ...widget.aiProviderHeaders,
   Authorization: `Bearer ${refreshedToken}`
@@ -1550,8 +1559,8 @@ export interface AiAvatarWidget {
   answerQuestion?(question: string): Promise<string | void>;
   applyEmotionFromText?(text: string): void;
   classifyEmotion?(text: string): string;
-  playGesture?(gestureName: string): Promise<void>;
-  tap?(): void;
+  playGesture(gestureName: string): Promise<void>;
+  tap(): void;
   showMinimalEl(): void;
   hideMinimalEl(): void;
 
@@ -1559,7 +1568,6 @@ export interface AiAvatarWidget {
   readonly isAiProviderReady: boolean;
   pingAiProvider(fetchOptions?: RequestInit | null): Promise<boolean>;
   aiProviderHeaders: Readonly<Record<string, string>>;
-  setAiProviderHeaders(newHeaders: Record<string, string>): void;
 
   // 外觀與視口調整
   setSkin2d(config: Partial<Skin2DConfig>): void;
@@ -1588,7 +1596,7 @@ export interface AiAvatarWidget {
   enableModelDrop: boolean;
   enableSkinModeToggle: boolean;
   readonly isSummarizing: boolean;
-  resetCompanionFallback(): void;
+  resetFallback(): void;
 }
 ```
 
@@ -1614,9 +1622,10 @@ export interface BrainEngine {
 
   // 響應式狀態 Getter（唯讀防護，由模組私有 WeakMap Store 管理）
   readonly isSummarizing: boolean;
-  readonly companionFallbackIndex: number;
+  readonly fallbackIndex: number;
   readonly chatSeq: number;
-  resetCompanionFallback(): void;
+  reasoning: ReasoningOptions;
+  resetFallback(): void;
 
   // 模式專屬知識庫
   assistantKnowledge?: KnowledgeEntry[];
@@ -1822,10 +1831,10 @@ yarn test:smoke
 
 ### 📌 TODO 1：大腦雙軌 Store 輸出與獨立拆包領域解耦規格書（語音與外觀領域解耦）
 - **規格書追蹤**：詳見 [領域中立化解耦規格書 (RFC)](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)。
-- **背景**：目前 `BrainEngine` 中的事件回呼（如 `onSpokenAudioPlayNow`、`onSpokenDisplayTextChange`、`onEmotionChange`）直接借用了語音與外觀引擎的領域名詞，且當初為了讓「思考過程不發聲（僅顯示文字）」而衍生的 `spokenDisplayText` 誤放進了 `SpeechEngine`。
+- **背景**：目前 `BrainEngine` 中剩餘的事件回呼（`onSpokenAudioPlayNow`、`onSpokenDisplayTextChange`、`onSpokenAudioTextChange`）仍借用語音引擎領域名詞，且當初為了讓「思考過程不發聲（僅顯示文字）」而衍生的 `spokenDisplayText` 誤放進了 `SpeechEngine` *(註：大腦層 `onEmotionChange` 已率先收斂為領域中立的 `onSentimentChange`，頂層 `AvatarBotOptions.onEmotionChange` 負責外觀層轉發)*。
 - **未來規劃**：
   - **大腦雙軌 Store 源頭分流**：於 `BrainStoreState` 擴充 **`displayText`**（視覺顯示軌，含思考提示與串流文字，供 `UIEngine` 監聽）與 **`spokenText`**（語音發聲軌，僅含需朗讀之完句，供 `SpeechEngine` 監聽）。
-  - **回呼純淨中立化**：於 `v1.0.0` 正式版前直接移除舊名，統一收斂為 `onDisplayTextChange`、`onSpokenTextChange` 與 `onSentimentChange`。
+  - **回呼純淨中立化**：於 `v1.0.0` 正式版前直接移除剩餘 `onSpoken*` 舊名，統一收斂為 `onDisplayTextChange` 與 `onSpokenTextChange`（連同已完成的 `onSentimentChange`）。
 
 ### ✅ TODO 2：多知識庫分層加權 RAG 檢索演算法（已落成 / Implemented）
 - **落成成果**：

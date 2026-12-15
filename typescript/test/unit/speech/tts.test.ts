@@ -979,5 +979,26 @@ describe('Unit Test: core/speech/tts.js', () => {
         'end'
       ]);
     });
+
+    it('should auto-derive neuralVoice from (locale, gender) when omitted in standalone initDefaultTTSEngine()', () => {
+      const enMaleTts: TTSEngine = initDefaultTTSEngine({
+        locale: 'en-US',
+        gender: GENDER_MAP.male
+      });
+      expect(enMaleTts.getState?.().neuralVoice).toBe('en-US-GuyNeural');
+
+      const jaFemaleTts: TTSEngine = initDefaultTTSEngine({
+        locale: 'ja-JP',
+        gender: GENDER_MAP.female
+      });
+      expect(jaFemaleTts.getState?.().neuralVoice).toBe('ja-JP-NanamiNeural');
+
+      const explicitTts: TTSEngine = initDefaultTTSEngine({
+        locale: 'en-US',
+        gender: GENDER_MAP.male,
+        neuralVoice: 'en-US-CustomVoice'
+      });
+      expect(explicitTts.getState?.().neuralVoice).toBe('en-US-CustomVoice');
+    });
   });
 });

@@ -15,7 +15,7 @@
 目前在 `package/typescript` 中，大腦引擎（`BrainEngine`）的事件回呼直接承襲了來自 `origin` 單體專案的領域名詞：
 - `onSpokenAudioPlayNow`（直接使用了語音引擎的 **Spoken Audio**）
 - `onSpokenDisplayTextChange` / `onSpokenAudioTextChange`（包含 **Spoken**）
-- `onEmotionChange`（直接使用了皮膚/外觀引擎的 **Emotion**）
+- ~~`onEmotionChange`（直接使用了皮膚/外觀引擎的 **Emotion**）~~ *(已於 2026-12-15 協調器終檢先行收斂為 `BrainEngineOptions.onSentimentChange`，並由頂層 `AvatarBotOptions.onEmotionChange` 負責外觀層事件轉發 ✅)*
 - `ToolsEngine` 內部也深度耦合了 `onSpokenAudioPlayNow`
 
 這導致大腦引擎被硬編碼綁定在「語音朗讀」與「視覺化化身表情」的特定使用情境上。
@@ -48,7 +48,7 @@
 | :--- | :--- | :--- | :--- |
 | **`onSpokenDisplayTextChange`** | **`onDisplayTextChange`** | `displayText` | 大腦思考提示或串流生成過程中，視覺顯示文字變化時觸發（供 UI 氣泡即時渲染）。 |
 | **`onSpokenAudioPlayNow`**<br>**`onSpokenAudioTextChange`** | **`onSpokenTextChange`**<br>*(或 `onOutputTextReady`)* | `spokenText` | 推論產出需發聲朗讀的回答文字時觸發（供語音引擎合成發音）。 |
-| **`onEmotionChange`** | **`onSentimentChange`** | — | LLM 分析使用者對話或回覆語境後輸出的情感/意圖標籤（如 `happy`、`neutral`），由外觀引擎映射至表情動作。 |
+| ~~**`onEmotionChange`**~~ *(✅ 已完成)* | **`onSentimentChange`** | — | LLM 分析使用者對話或回覆語境後輸出的情感/意圖標籤（如 `happy`、`neutral`），已於 `core/brain` 全面改為 `onSentimentChange`，由協調層映射至 `skinEngine.setEmotion` 與頂層 `onEmotionChange`。 |
 
 ---
 
@@ -112,7 +112,7 @@ flowchart TD
   - [`core/orchestrator/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/types.ts)
 - **職責**：
   - 訂閱大腦的 `displayText`（或 `onDisplayTextChange`），直接寫入 `uiEngine` 的 `bubbleText`，不再繞道 `speechEngine.spokenDisplayText`！
-  - 移除 [`pipeline-stream.ts#L273-L284`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L273-L284) 中因過去文字綁在語音引擎上而被迫寫的 `else if (speechEngine.isMuted === true)` 靜音特判 Hack。
+  - 移除 [`pipeline-stream.ts#L206-L214`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L206-L214) 與 [`#L265-L275`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-stream.ts#L265-L275) 中因過去文字綁在語音引擎上而被迫寫的 `else if (speechEngine.isMuted === true)` 靜音特判 Hack。
   - 訂閱大腦的 `spokenText`（或 `onSpokenTextChange`），橋接至 `speechEngine.speak()`。
   - 將大腦的 `onSentimentChange` 橋接至 `skinEngine.setEmotion()`。
 
@@ -141,8 +141,8 @@ flowchart TD
 export interface BrainStoreState {
   /** 是否正在執行背景對話摘要壓縮 */
   isSummarizing: boolean;
-  /** 陪伴模式預設回覆輪詢索引 */
-  companionFallbackIndex: number;
+  /** 跨模式兜底回覆防重複抽取游標索引（初始 -1） */
+  fallbackIndex: number;
   /** 對話請求序號 */
   chatSeq: number;
   /** 軌道 1：視覺顯示文字（含思考提示、串流逐字打字、完整回覆），供 UIEngine 監聽 */
@@ -208,7 +208,7 @@ function notifyFinalAnswer(engine: BrainEngine, finalText: string) {
   - **化身互動行為與防抖滲透 (`onTapTimer` / `triggerTap` / `onTapAvatar` / `preloadTapGreeting`)**：`SpeechEngine` 內部包含了化身點擊防抖標記 `onTapTimer`、點擊轉發方法 `triggerTap()`、選項回呼 `onTapAvatar`，以及將 TTS 預先快取語音命名為 `preloadTapGreeting`。點擊化身屬於 UI/皮膚層的互動概念，不應侵入語音引擎。
   - **DOM 容器物件無效綁定 (`container` / `getContainer`)**：`SpeechEngineOptions` 定義了 `getContainer`，`SpeechEngine` 定義了 `readonly container`，但在整個語音引擎及其外部使用中均未實際讀取，為早年單體架構搬移時的死程式碼。
 - [x] **耦合點 03 (SkinEngine 跨領域耦合)**：
-  - **面部表情 (Expression) 與肢體動作 (Gesture) 通道混雜**：大腦輸出的 `onEmotionChange`（中立化後為 `onSentimentChange`）傳入 `skinEngine.setEmotion` 時，~~目前皮膚引擎內部會強制執行 `gestureName = emotion`，把情緒當作動作檔名播放，造成面部表情與肢體動作混亂、容易打斷 normal idle/speaking 動作或觸發警告。~~ *(皮膚引擎端已於先前重構修復 ✅：[`core/skin/index.ts#L275-L295`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/skin/index.ts#L275-L295) 的 `setEmotion` 已不再改寫 `gestureName`，僅更新 `emotionBlend` 並於 2D 模式經由 [`renderer-2d.ts#L178-L220`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/skin/renderer-2d.ts#L178-L220) 純呼叫 `avatarModel.expression()`；[`engine-factory.ts#L815-L824`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L815-L824) 亦優先呼叫 `setEmotion`，僅在客製皮膚未實作 `setEmotion` 時才退回 `gestureName`。內建工具插件層亦已於 [`TODO-7` 階段四 (4.6)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 徹底拆分——`core/plugins/emotion-tools.ts` 純化為 7 個臉部表情 `express_emotion` ➔ `setEmotion`，並獨立新增 `core/plugins/gesture-tools.ts` 專責 6 個肢體動作 `play_gesture` ➔ `await playGesture` 與 `enableGestureTools` / `gestureToolsOptions` ✅；剩餘待辦為大腦回呼名 `onEmotionChange` 中立化為 `onSentimentChange`，以及 2D 內部函式 `defaultGesture2D` 命名檢視)*。
+  - **面部表情 (Expression) 與肢體動作 (Gesture) 通道混雜**：大腦輸出的 `onSentimentChange`（原 `onEmotionChange`）傳入 `skinEngine.setEmotion` 時，~~目前皮膚引擎內部會強制執行 `gestureName = emotion`，把情緒當作動作檔名播放，造成面部表情與肢體動作混亂、容易打斷 normal idle/speaking 動作或觸發警告。~~ *(皮膚引擎端已於先前重構修復 ✅：[`core/skin/index.ts#L275-L295`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/skin/index.ts#L275-L295) 的 `setEmotion` 已不再改寫 `gestureName`，僅更新 `emotionBlend` 並於 2D 模式經由 [`renderer-2d.ts#L178-L220`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/skin/renderer-2d.ts#L178-L220) 純呼叫 `avatarModel.expression()`；[`engine-factory.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts) 亦優先呼叫 `setEmotion`，僅在客製皮膚未實作 `setEmotion` 時才退回 `gestureName`。內建工具插件層亦已於 [`TODO-7` 階段四 (4.6)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 徹底拆分——`core/plugins/emotion-tools.ts` 純化為 7 個臉部表情 `express_emotion` ➔ `setEmotion`，並獨立新增 `core/plugins/gesture-tools.ts` 專責 6 個肢體動作 `play_gesture` ➔ `await playGesture` 與 `enableGestureTools` / `gestureToolsOptions` ✅；大腦回呼 `onEmotionChange` 亦已於 2026-12-15 終檢中立化為 `onSentimentChange` ✅；僅剩 2D 內部函式 `defaultGesture2D` 命名檢視)*。
   - **`model` 參數名相撞與歧義**：大腦引擎使用 `model`（LLM 名稱），而皮膚引擎頂層配置使用 `modelUrl`（2D 模型網址）與 `modelTransform`（3D 空間變換），在上層 `WidgetOptions` 容易產生認知衝突與配置混淆。*(註：共用常數層中語意模糊的 `DEFAULT_MODEL_URL` 已於 [`TODO-7` 階段一 (1.2)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 率先移除，統一保留 `DEFAULT_2D_MODEL_URL` / `DEFAULT_LIVE2D_URL` 與 `DEFAULT_3D_MODEL_URL` / `DEFAULT_VRM_URL` ✅)*。
   - **共用常數與大腦執行期實例命名收斂（已完成 ✅）**：配合 [`TODO-7` 階段一～六](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與 [`API_NAMING_CONVENTIONS.md`](./API_NAMING_CONVENTIONS.md)，大腦相關共用型別已收斂至 `core/types.ts`（SSOT）；已移除 `BrainEngine` 與 `AiAvatarWidget` 上的大寫靜態常數 Getter 與舊別名 `llmModel` / `llmFallbackModel` / `providerEnabled` / `companionFallbackIdx`；階段六（Phase 6C/6D）進一步將 `AiProviderOptions` 與 `LLMEngineOptions` 全面收斂為無前綴單一主名並修復 `initAiProvider` 3 個預設值覆蓋 Bug、正名為 `AiProviderEngine.isReady` / `LLMEngine.isSupported` / `webLlmIsStream` / `*FetchOptions*` / `onChatHistoryChange` / `onSummaryUpdate`，並於頂層 `AvatarBotOptions` 補齊 `webLlmIsStream` / `aiProviderChatUrl` / `onStreamStart` 透傳與 `isolateModeHistory: true` 下 `brainEngine.chatLog` 跨模式隔離修復。
 - [x] **耦合點 04 (Orchestrator 推理狀態硬編碼)**：
@@ -222,7 +222,7 @@ function notifyFinalAnswer(engine: BrainEngine, finalText: string) {
   - **字典雙軌分裂與 10 個大腦/歡迎詞死鍵 (`prompt.*` / `welcome.*`)**：[`core/i18n/locales/`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/i18n/locales/zh-TW.ts#L70-L96) 四語系字典中定義了 8 個 `prompt.*` 鍵（`prompt.system.assistant`、`prompt.system.companion`、`prompt.rag`、`prompt.languageRule`、`prompt.gender.female`、`prompt.gender.male`、`prompt.fallback.assistant`、`prompt.fallback.companion`）與 2 個 `welcome.*` 鍵（`welcome.assistant`、`welcome.companion`），但大腦引擎（[`core/brain/messages.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/messages.ts) 與 [`core/brain/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/index.ts)）僅對 `brain.thinking`、`brain.toolExecutionError`、`brain.notClear` 三個鍵呼叫 `getBrainMessage()`，其餘系統提示詞、RAG 模板、性別/語言規則、歡迎詞與後備回答全部在 `messages.ts` / `index.ts` 內以 `if (/en/i.test(locale))` 硬編碼，導致 `locales/*.ts` 中的 10 個鍵淪為 100% 未使用的死鍵（且 `zh-TW.ts` 的 `prompt.system.assistant` 與 `welcome.*` 文案與 `messages.ts` 實際執行文案已脫節），開發者透過 `i18nMessages` 覆寫這 10 個鍵完全無效。
   - **背景滾動摘要提示詞未隨 `locale` 國際化 (`generateRollingSummary`)**：[`core/brain/compression.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/compression.ts#L369-L465) 的 `generateRollingSummary` 雖接收 `locale` 參數，但內部預設摘要 System/User Prompt（L432 `'你是一個專業對話記憶管理助手...'`、L436 `'【前情摘要】'`、L418 `'使用者'`、L459 `'問'`/`'答'`）完全忽略 `locale`，在英/日/韓語系下仍強制以繁體中文提示詞要求 LLM 產出摘要。
   - **清除記憶語音指令正則寫死 (`pipeline-user.ts`)**：[`core/orchestrator/pipeline-user.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L92) 的清除記憶觸發條件寫死為 `/忘記我|清除記憶|forget me/i`，缺乏日文、韓文或可透過 `i18nEngine` 配置的多語系意圖匹配。
-  - **協調層 `locale` 訂閱迴圈導致 `brainEngine.setLocale` 重複觸發兩次**：[`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L275-L404) 中，`setupI18nSubscribers` 在 `i18nEngine` 切換語系時先執行 `rootStore.setState({ locale: newLocale })`（同步觸發 `setupStoreSubscribers` L275–L287 的 `rootStore.subscribe('locale')` 呼叫第 1 次 `brainEngine.setLocale`），緊接著 L400 又手動呼叫第 2 次 `brainEngine.setLocale(newLocale)`；反之若直接修改 `rootStore.setState({ locale })` 則不會同步回 `i18nEngine`。
+  - **協調層 `locale` 訂閱迴圈導致 `brainEngine.setLocale` 重複觸發兩次**：[`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L301-L430) 中，`setupI18nSubscribers` 在 `i18nEngine` 切換語系時先執行 `rootStore.setState({ locale: newLocale })`（同步觸發 `setupStoreSubscribers` L301–L313 的 `rootStore.subscribe('locale')` 呼叫第 1 次 `brainEngine.setLocale`），緊接著 L425 又手動呼叫第 2 次 `brainEngine.setLocale(newLocale)`；反之若直接修改 `rootStore.setState({ locale })` 則不會同步回 `i18nEngine`。
 
 ---
 
@@ -231,7 +231,7 @@ function notifyFinalAnswer(engine: BrainEngine, finalText: string) {
 當其他引擎皆整理完畢，準備最後收斂執行此 TODO 時，逐一勾選：
 
 - [ ] `core/brain/internal-store.ts` 與 `core/brain/types.ts` 擴充雙軌 Store 屬性：`displayText`（供 `UIEngine` 監聽）與 `spokenText`（供 `SpeechEngine` 監聽）。
-- [ ] `core/brain/types.ts` 將事件回呼全面收斂為中立名稱（`onDisplayTextChange`、`onSpokenTextChange`、`onSentimentChange`），直接移除舊版 `onSpoken*` 與 `onEmotionChange`。
+- [ ] `core/brain/types.ts` 將剩餘語音耦合事件回呼全面收斂為中立名稱（`onDisplayTextChange`、`onSpokenTextChange`），直接移除舊版 `onSpoken*` *(註：`onEmotionChange ➔ onSentimentChange` 已於 2026-12-15 終檢完成 ✅)*。
 - [ ] `core/brain/index.ts`、`ai-provider.ts`、`web-llm.ts`、`tool-calling.ts` 完成思考階段（僅更新 `displayText`）與發聲階段（更新雙軌）之分流。
 - [ ] `core/tools/` 將 `onSpokenAudioPlayNow` 重構為中立名稱 `onNoticeMessage`。
 - [ ] `core/orchestrator/engine-factory.ts` 與 `pipeline-stream.ts` 完成雙軌訂閱綁定（`UIEngine` 監聽 `displayText`、`SpeechEngine` 監聽 `spokenText`），並移除 `pipeline-stream.ts` 中的靜音特判 Hack。

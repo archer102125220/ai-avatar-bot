@@ -25,7 +25,7 @@
 
 - **頂層扁平選項（`AvatarBotOptions` / `BrainEngineOptions`）**：因同時涵蓋多引擎設定，必須加上**領域前綴**避免撞名：
   - 遠端 AI 伺服器：`aiProvider*`（如 `aiProviderBaseUrl`、`aiProviderModel`、`aiProviderChatUrl`、`aiProviderIsStream`、`aiProviderCreateFetchOptions`）
-  - 瀏覽器內建 WebLLM：`webLlm*` / `llm*`（如 `webLlmModel`、`webLlmFallbackModel`、`webLlmIsStream`、`llmMaxTokens`）
+  - 瀏覽器內建 WebLLM：`webLlm*`（如 `webLlmModel`、`webLlmFallbackModel`、`webLlmMaxTokens`、`webLlmIsStream`；事件回呼則沿用 `onLlm*`）
 - **獨立子模組選項（`AiProviderOptions` / `LLMEngineOptions`）**：已處於專屬子模組作用域內，一律採用**純淨無前綴單一主名**：
   - `AiProviderOptions`：`enabled`、`baseUrl`、`pingUrl`、`autoPing`、`chatUrl`、`model`、`headers`、`createFetchOptions`、`createFetchPayload`、`responseFormat`、`extractToolCalls`、`maxTokens`、`isStream`、`reasoning`
   - `LLMEngineOptions`：`model`、`fallbackModel`、`enableOomFallback`、`maxTokens`、`isStream`、`temperature`、`reasoning`、`onOomFallback`
@@ -83,7 +83,10 @@
 ### 4.1 通用時態準則
 
 - **一般資料／狀態變更通知一律採現在式動詞原形**：`on*Change`、`on*Update`（不再使用過去式 `Changed` / `Updated`）。
-  - 例：`onChatHistoryChange`、`onSummaryUpdate`、`onSummarizingChange`、`onEmotionChange`、`onLocaleChange`、`onMicStateChange`、`onVoiceStatusChange`。
+  - 例：`onChatHistoryChange`、`onSummaryUpdate`、`onSummarizingChange`、`onSentimentChange`（大腦層）／`onEmotionChange`（頂層協調器）、`onLocaleChange`、`onMicStateChange`、`onVoiceStatusChange`。
+- **大腦 `onSentimentChange` vs 頂層 `onEmotionChange` 雙層領域分工（2026-12-15 定案）**：
+  - `BrainEngineOptions.onSentimentChange` / `BrainEngine.onSentimentChange`：大腦引擎屬於領域中立之認知語意層，僅輸出情感/意圖標籤（`sentiment: string`），不再使用外觀領域詞 `Emotion`。
+  - `AvatarBotOptions.onEmotionChange`：頂層協調器為開發者面向虛擬化身外觀之整合介面，訂閱大腦 `onSentimentChange` 後驅動 `skinEngine.setEmotion(sentiment)`，並轉發 `onEmotionChange(emotion, ...args)`。
 - **具語意區隔的成對事件**：
   - `onSummaryUpdate(summary: string)`（新摘要文字產出，攜帶字串 payload） vs `onSummarizingChange(isSummarizing: boolean)`（背景摘要執行狀態切換，攜帶布林值）。
 - **具明確生命週期區間的行為事件**：統一採 `on<Action>Start` / `on<Action>End` / `on<Action>Error` 三部曲（如 `onStreamStart` / `onStreamChunk` / `onStreamEnd`、`onModelChangeStart` / `onModelChangeEnd` / `onModelChangeError`、`onGestureStart` / `onGestureEnd` / `onGestureError`）。
@@ -118,3 +121,8 @@
 - **`reasoning` 設定 vs 推論輸出語意區隔（2026-12-11 二次複檢補錄）**：
   - **`AvatarBotOptions.reasoning` / `AvatarBotStoreState.reasoning` / `AiAvatarWidget.reasoning`**：型別為 **`ReasoningOptions`**（`{ mode?: 'auto' | 'always' | 'never'; showThinkingInBubble?: boolean; promptDirective?: ... }`），屬於**可於執行期響應式切換的推論模式設定**（經 `rootStore` 單向驅動 `brainEngine`、`aiProvider`、`llm` 與 `pipeline-stream`；Setter 支援部分欄位合併更新並經 `normalizeReasoningOptions` 正規化）。
   - **唯讀推論輸出文字**：大腦實際產生的思考過程屬於唯讀輸出，一律透過 **`onReasoningStart` / `onReasoningChunk` / `onReasoningEnd`** 事件與對話歷史項目 **`ChatLogItem.reasoning` / `reasoningTimeMs`** 取得，兩者職責互不混用。
+- **三層同構兜底回覆與通用不重複索引（2026-12-15 終檢定案）**：
+  - 移除死參數 `companionFallbackContext` / `assistantFallbackContext`，統一改用型別 **`FallbackResponseConfig`**（單句／陣列／多語系字典／函式）提供三層優先序：`modes[mode].fallback` ➔ `assistantFallback` / `companionFallback` ➔ 頂層通用 `fallback` ➔ 內建四語系預設語句（助理模式內建 2 句、陪伴模式內建 4 句）。
+  - 索引與重設 API 通用化為 **`fallbackIndex`**（初始 `-1`）與 **`resetFallback()`**（重設為 `-1`），支援跨模式不重複抽取（長度 1 固定、長度 2 嚴格交替、長度 ≥ 3 隨機且避開前一輪索引）。
+- **單一存取介面原則（2026-12-15 終檢定案）**：
+  - 凡已提供雙向響應式 Getter/Setter 的實例屬性（如 `widget.aiProviderHeaders`），不再重複提供對等 `set*` 方法（已移除冗餘之 `widget.setAiProviderHeaders()`）。
