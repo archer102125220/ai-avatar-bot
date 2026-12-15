@@ -40,11 +40,11 @@ flowchart TD
     end
 
     subgraph BetaStage ["3. 公開預覽與 Beta 基地 (預覽發布)"]
-        PREVIEW["🔍 preview 分支<br>代碼推入即自動觸發 Beta 發布<br>🚀 npm publish --tag beta<br>🏷️ CI 機器人自動回寫 Git Tag: v1.0.0-beta.x<br>🌐 Vercel 自動部署 Beta 試玩站"]
+        PREVIEW["🔍 preview 分支<br>代碼推入即自動觸發 Beta 發布<br>🚀 npm publish --tag beta<br>🏷️ CI 機器人自動回寫 Scoped Tag: @ai-avatar-bot/sdk@1.0.0-beta.x<br>🌐 Vercel 自動部署 Beta 試玩站"]
     end
 
     subgraph GAStage ["4. 官方正式發布基地 (正式公開發行 GA)"]
-        MAIN["🚀 main 分支<br>手動拔除 -beta 畢業轉正<br>🚀 npm publish --tag latest<br>🏷️ CI 機器人自動回寫 Git Tag: v1.0.0<br>🌐 Vercel 自動部署 官方正式站"]
+        MAIN["🚀 main 分支<br>手動拔除 -beta 畢業轉正<br>🚀 npm publish --tag latest<br>🏷️ CI 機器人自動回寫 Scoped Tag: @ai-avatar-bot/sdk@1.0.0<br>🌐 Vercel 自動部署 官方正式站"]
     end
 
     AI -->|本地 merge 或 PR| STAGING
@@ -66,8 +66,8 @@ flowchart TD
 | **`ai-agent`** | **AI 探索與重構源** | 🤖 AI Assistant | 本地 commit、push 或 PR | **❌ 不跑遠端 CI**<br>(依賴本地 `yarn test:ts` 自測) | ❌ 無 CD |
 | **`dev`** | **人工手動開發源** | 🧑‍💻 人類開發者 | 本地 commit、push 或 PR | **❌ 不跑遠端 CI**<br>(依賴本地 `yarn test:ts` 自測) | ❌ 無 CD |
 | **`staging`** | **雙軌匯流與內部整合** | 整合審查 | `git merge` 後 push 或 PR | **⚙️ 跑全量嚴格 CI**<br>(Lint, Typecheck, 全量 Vitest 單元測試, Build) | ❌ **不發布 NPM**<br>(純內部把關) |
-| **`preview`** | **公開預覽與 Beta 基地** | 準備對外測試代碼 | `git merge` 後 push 或 PR | **⚙️ 跑全量 CI + 版本防呆** | **🚀 發布 NPM `@beta`**<br>🏷️ 自動補 `v*-beta.*` Tag<br>🌐 Vercel Beta 試玩站 |
-| **`main`** | **官方正式發布基地** | 穩定定稿代碼 | `git merge` 後 push 或 PR | **⚙️ 跑全量 CI + 正式防呆** | **🚀 發布 NPM `@latest`**<br>🏷️ 自動補 `v*` Tag<br>🌐 Vercel 官方正式站 |
+| **`preview`** | **公開預覽與 Beta 基地** | 準備對外測試代碼 | `git merge` 後 push 或 PR | **⚙️ 跑全量 CI + 版本防呆** | **🚀 發布 NPM `@beta`**<br>🏷️ 自動補 `@ai-avatar-bot/sdk@*-beta.*` Tag<br>🌐 Vercel Beta 試玩站 |
+| **`main`** | **官方正式發布基地** | 穩定定稿代碼 | `git merge` 後 push 或 PR | **⚙️ 跑全量 CI + 正式防呆** | **🚀 發布 NPM `@latest`**<br>🏷️ 自動補 `@ai-avatar-bot/sdk@*` Tag<br>🌐 Vercel 官方正式站 |
 
 ---
 
@@ -96,14 +96,19 @@ flowchart TD
            ↓
 [Husky pre-push] 觸發: node scripts/verify-branch-version.mjs
            ↓
-  ├── 目標為 preview ➔ 檢查 package.json 是否包含 -beta.x
-  │     ├── ❌ 無 -beta (手滑寫成正式版) ➔ 毫秒級攔截 Push，終端機顯示紅字警告
-  │     └── ✅ 包含 -beta ➔ 放行 Push
+  ├── 目標為 preview ➔ 檢查 typescript/package.json 是否包含 -beta.
+  │     ├── ❌ 無 -beta. (手滑寫成正式版) ➔ 毫秒級攔截 Push，終端機顯示紅字警告
+  │     └── ✅ 包含 -beta. ➔ 放行 Push（若同名 Tag 已存在會印出黃字提醒）
   │
-  └── 目標為 main ➔ 檢查 package.json 是否為純數字正式版
-        ├── ❌ 含有 -beta 或版本 <= 當前最新正式 Git Tag ➔ 毫秒級攔截 Push
+  └── 目標為 main ➔ 檢查 typescript/package.json 是否為純數字正式版
+        ├── ❌ 含有 -beta 或版本 < 當前最新 SDK Tag ➔ 毫秒級攔截 Push
+        ├── ⚠️ 版本 === 最新 SDK Tag：有異動 typescript/ ➔ 攔截要求升版；未異動 typescript/（純文件或其他套件）➔ 放行並由 release-sdk.yml 自動略過重複發布
         └── ✅ 無 -beta 且版本嚴格遞增 ➔ 放行 Push
 ```
+
+> [!NOTE]
+> **Monorepo Scoped Git Tag 命名空間**：
+> * `@ai-avatar-bot/sdk` 新建標籤統一採 **`@ai-avatar-bot/sdk@<version>`**（例如 `@ai-avatar-bot/sdk@1.0.0`），同時向下相容早期 beta 標籤 `v1.0.0-beta.*`；未來 `@ai-avatar-bot/vue` / `@ai-avatar-bot/react` 可各自搭配獨立的 `release-vue.yml` / `release-react.yml` 與 `@ai-avatar-bot/vue@<version>` / `@ai-avatar-bot/react@<version>` 標籤，互不衝突。
 
 > [!TIP]
 > **跨平台抹平保證**：
@@ -160,11 +165,12 @@ git merge preview
 cd typescript
 npm version 1.0.0 --no-git-tag-version
 cd ..
+# ⚠️ 建議同時將 typescript/package.json 中的 "publishConfig.tag" 移除或改為 "latest"（避免日後手動 npm publish 誤發進 @beta）
 
 # 3. 提交 Commit 並推送
 git commit -am "chore(release): 1.0.0 official GA release"
 git push origin main
-# 👈 推送後：CI 通過 ➔ 自動發布 @ai-avatar-bot/sdk@1.0.0 (latest) ➔ 機器人自動補齊 v1.0.0 Tag ➔ 部署官方正式站
+# 👈 推送後：CI 通過 ➔ 自動發布 @ai-avatar-bot/sdk@1.0.0 (latest) ➔ 機器人自動補齊 @ai-avatar-bot/sdk@1.0.0 Tag ➔ 部署官方正式站
 ```
 
 ---

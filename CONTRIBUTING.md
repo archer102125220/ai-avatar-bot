@@ -72,9 +72,10 @@ yarn build:ts:demo
 專案內建純 Node.js 跨平台驗證腳本 [`scripts/verify-branch-version.mjs`](./scripts/verify-branch-version.mjs) 並綁定於 Husky [`.husky/pre-push`](./.husky/pre-push)（相容 macOS 與 Windows）：
 
 * **規則 A（推送至 `preview` 分支）**：
-  * [`typescript/package.json`](./typescript/package.json) 的 `version` **必須包含 `-beta.`**（例如 `1.0.0-beta.0`、`1.0.0-beta.1`），否則本地直接攔截退出（Exit Code `1`）。
+  * [`typescript/package.json`](./typescript/package.json) 的 `version` **必須包含 `-beta.`**（例如 `1.0.0-beta.0`、`1.0.0-beta.1`），否則本地直接攔截退出（Exit Code `1`）；若同名 Tag 已存在則輸出黃字提醒。
 * **規則 B（推送至 `main` 分支）**：
-  * `version` **嚴禁包含 `-beta` 等預覽後綴**，且按 SemVer 2.0.0 優先序必須**嚴格大於 (`>`) 目前倉庫最新的 SemVer Git Tag**（注意：`1.0.0 > 1.0.0-beta.x` 合規放行；但若已有 `v1.0.0` Tag 則再次推送 `1.0.0` 會被攔截）。
+  * `version` **嚴禁包含 `-beta` 等預覽後綴**，且不可小於最新 `@ai-avatar-bot/sdk` SemVer Git Tag（支援新 Scoped 格式 `@ai-avatar-bot/sdk@<version>` 並向下相容早期 `v1.0.0-beta.*`）。
+  * 若本次異動涵蓋 `typescript/`（或無法安全判定 diff），`version` 必須**嚴格大於 (`>`) 最新 SDK Tag**；若僅異動非 `typescript/` 檔案（如根目錄文件、`vue/`、`react/`、`iframe/`），允許維持既有正式版號，並由 [`release-sdk.yml`](./.github/workflows/release-sdk.yml) 自動略過重複發布。
 * **雲端雙重防線**：[`ci.yml`](./.github/workflows/ci.yml) 與 [`release-sdk.yml`](./.github/workflows/release-sdk.yml) 第一步亦會執行同一支腳本，杜絕繞過 Hook 的風險。
 
 ---
@@ -117,7 +118,7 @@ git push -u origin release/v1.0.0
 
 核准並 Merge PR 至 `main` 後：
 1. [`release-sdk.yml`](./.github/workflows/release-sdk.yml) 自動以 `npm publish --tag latest --access public` 上架正式版。
-2. `github-actions[bot]` 自動推送 `v1.0.0` Git Tag 並建立正式版 GitHub Release。
+2. `github-actions[bot]` 自動推送 `@ai-avatar-bot/sdk@1.0.0` Scoped Git Tag 並建立正式版 GitHub Release（自動相容早期 `v1.0.0-beta.*` 標籤並與未來 `@ai-avatar-bot/vue@*` / `@ai-avatar-bot/react@*` 命名空間隔離）。
 3. Vercel 自動更新正式展示站 `https://ai-avatar-bot-sdk-demo.vercel.app`。
 
 ---
