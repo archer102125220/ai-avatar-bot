@@ -208,7 +208,10 @@ export function createStreamPipeline({
         speechEngine !== null &&
         typeof speechEngine === 'object'
       ) {
-        if (streamSpeechId !== speechEngine.speakSeq) {
+        if (
+          typeof speechEngine.speakSeq === 'number' &&
+          streamSpeechId !== speechEngine.speakSeq
+        ) {
           return;
         }
         streamSpeechState.sentenceBuffer += chunkDelta;
@@ -260,7 +263,8 @@ export function createStreamPipeline({
           }
         } else if (
           streamSpeechId !== 0 &&
-          streamSpeechId === speechEngine.speakSeq
+          (typeof speechEngine.speakSeq !== 'number' ||
+            streamSpeechId === speechEngine.speakSeq)
         ) {
           const remainingSentences = drainSentences(streamSpeechState, true);
           for (const sentence of remainingSentences) {

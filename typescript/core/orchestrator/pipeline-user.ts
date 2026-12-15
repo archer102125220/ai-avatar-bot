@@ -116,7 +116,7 @@ export function createUserPipeline({
     ) {
       const routedTool = toolsEngine.routeTool(text);
       if (
-        Array.isArray(routedTool.ambiguous) === true &&
+        Array.isArray(routedTool?.ambiguous) === true &&
         routedTool.ambiguous.length > 0
       ) {
         if (speechEngine !== null && typeof speechEngine === 'object') {
@@ -132,7 +132,7 @@ export function createUserPipeline({
         });
         return;
       }
-      if (typeof routedTool.match === 'object' && routedTool.match !== null) {
+      if (typeof routedTool?.match === 'object' && routedTool.match !== null) {
         if (speechEngine !== null && typeof speechEngine === 'object') {
           speechEngine.isProcessing = false;
         }

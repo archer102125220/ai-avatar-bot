@@ -246,7 +246,9 @@ export function renderHistory(context: UiContext): void {
       copyButtonEl.onclick = () => {
         if (typeof chatItem.text === 'string') {
           copyText(chatItem.text).then(() => {
-            context.uiDom.toast(translate('ui.history.copied', '已複製回答'));
+            context.uiDom?.toast?.(
+              translate('ui.history.copied', '已複製回答')
+            );
           });
         }
       };

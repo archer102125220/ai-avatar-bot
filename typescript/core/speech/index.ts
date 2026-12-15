@@ -387,6 +387,7 @@ export async function initSpeechEngine(
       store.setState({ spokenDisplayText: audioText || '' });
     },
     onSpeakStart: (audioText?: string) => {
+      store.setState({ isSpeaking: true });
       if (
         isSpokenAudioStateDispatching === true ||
         (spokenAudioStartNotifiedSeq !== null &&
@@ -494,7 +495,9 @@ export async function initSpeechEngine(
     },
 
     get isSpeaking(): boolean {
-      return store.getState().isSpeaking;
+      return (
+        store.getState().isSpeaking === true || ttsEngine?.isSpeaking === true
+      );
     },
     get isListening(): boolean {
       return sttEngine !== null ? sttEngine.isListening : false;
@@ -601,6 +604,7 @@ export async function initSpeechEngine(
       speechEngine.speakSeq++;
       spokenAudioStartNotifiedSeq = null;
       spokenAudioSpeakingNotifiedSeq = null;
+      store.setState({ isSpeaking: false });
       if (ttsEngine !== null) {
         ttsEngine.stop();
       }
@@ -744,6 +748,7 @@ export async function initSpeechEngine(
     },
 
     _onTTSSpeakEnd(): void {
+      store.setState({ isSpeaking: false });
       speechEngine.onUtteranceEnd();
       if (spokenDisplayTextTimer !== null) {
         clearTimeout(spokenDisplayTextTimer);

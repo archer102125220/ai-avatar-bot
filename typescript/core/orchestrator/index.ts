@@ -219,25 +219,33 @@ export async function initAvatarBot(
     });
   }
 
-  // Initialize UI voice status
-  uiDom.updateVoiceStatus({
-    isContinuousSession:
-      aiAvatarWidget.speechEngine?.isContinuousSession ?? false,
-    text:
-      typeof i18nEngine?.t === 'function'
-        ? i18nEngine.t('ui.voice.standby')
-        : '即時語音待命',
-    level: 0,
-    i18nEngine
-  });
+  // Initialize UI voice status (guarded for Headless / partial customEngines.ui)
+  if (typeof uiDom?.updateVoiceStatus === 'function') {
+    uiDom.updateVoiceStatus({
+      isContinuousSession:
+        aiAvatarWidget.speechEngine?.isContinuousSession ?? false,
+      text:
+        typeof i18nEngine?.t === 'function'
+          ? i18nEngine.t('ui.voice.standby')
+          : '即時語音待命',
+      level: 0,
+      i18nEngine
+    });
+  }
 
-  initSkinModeChangeButton(aiAvatarWidget, {
-    has2D: skinEngine?.has2D === true,
-    has3D: skinEngine?.has3D === true,
-    enableSkinModeToggle
-  });
-  renderSuggestions(aiAvatarWidget);
-  bindTyping(aiAvatarWidget);
+  if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
+    initSkinModeChangeButton(aiAvatarWidget, {
+      has2D: skinEngine?.has2D === true,
+      has3D: skinEngine?.has3D === true,
+      enableSkinModeToggle
+    });
+  }
+  if (uiDom?.suggestionsEl instanceof HTMLElement) {
+    renderSuggestions(aiAvatarWidget);
+  }
+  if (uiDom?.questionInputEl instanceof HTMLInputElement) {
+    bindTyping(aiAvatarWidget);
+  }
   bindUiEvent(aiAvatarWidget);
   updateUIStrings(container, i18nEngine);
 
@@ -258,7 +266,7 @@ export async function initAvatarBot(
             : '繁中';
   }
 
-  aiAvatarWidget.speechEngine?.setMic(false);
+  aiAvatarWidget.speechEngine?.setMic?.(false);
 
   if (enableModelDrop === true) {
     updateModelDropListeners(true);

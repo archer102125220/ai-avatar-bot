@@ -89,26 +89,26 @@ export function bindUiEvent(context: UiContext | null = null): void {
         if (isIdle === true) {
           speechEngine.isContinuousSession = true;
           speechEngine.consecutiveNoSpeechCount = 0;
-          speechEngine.startListening();
+          speechEngine.startListening?.();
         } else {
           speechEngine.isContinuousSession = false;
-          speechEngine.stopVoiceSession(sessionEndedMsg);
+          speechEngine.stopVoiceSession?.(sessionEndedMsg);
         }
         return;
       }
 
       // Non-companion mode
       if (speechEngine.isSpeaking === true) {
-        speechEngine.interruptForVoice();
-        speechEngine.startListening();
+        speechEngine.interruptForVoice?.();
+        speechEngine.startListening?.();
       } else {
         const isActive =
           speechEngine.isListening === true ||
           speechEngine.isProcessing === true;
         if (isActive === true) {
-          speechEngine.stopVoiceSession(sessionEndedMsg);
+          speechEngine.stopVoiceSession?.(sessionEndedMsg);
         } else {
-          speechEngine.startListening();
+          speechEngine.startListening?.();
         }
       }
     };
@@ -130,7 +130,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
       if (speechEngine.isMuted === true) {
         speechEngine.stopSpeaking();
       }
-      uiDom.toast(
+      uiDom.toast?.(
         speechEngine.isMuted === true
           ? typeof context.i18nEngine?.t === 'function'
             ? context.i18nEngine.t('ui.mute.muted')
@@ -150,16 +150,26 @@ export function bindUiEvent(context: UiContext | null = null): void {
       }
       const speedButtonEl = uiDom.speedButtonEl;
       const steps = [0.9, 1.0, 1.2, 1.4];
-      speechEngine.playbackRate =
-        steps[(steps.indexOf(speechEngine.playbackRate) + 1) % steps.length] ||
-        1.0;
-      speedButtonEl.textContent = speechEngine.playbackRate.toFixed(1) + '×';
-      uiDom.toast(
+      const currentRate =
+        typeof speechEngine.playbackRate === 'number' &&
+        Number.isFinite(speechEngine.playbackRate) === true
+          ? speechEngine.playbackRate
+          : 1.0;
+      const nextRate =
+        steps[(steps.indexOf(currentRate) + 1) % steps.length] || 1.0;
+      speechEngine.playbackRate = nextRate;
+      const displayRate =
+        typeof speechEngine.playbackRate === 'number' &&
+        Number.isFinite(speechEngine.playbackRate) === true
+          ? speechEngine.playbackRate
+          : nextRate;
+      speedButtonEl.textContent = displayRate.toFixed(1) + '×';
+      uiDom.toast?.(
         typeof context.i18nEngine?.t === 'function'
           ? context.i18nEngine.t('ui.speed.text', {
-              rate: speechEngine.playbackRate.toFixed(1)
+              rate: displayRate.toFixed(1)
             })
-          : '語速：' + speechEngine.playbackRate.toFixed(1) + '×'
+          : '語速：' + displayRate.toFixed(1) + '×'
       );
     };
   }
@@ -181,7 +191,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
         context.locale = nextLocale;
       }
 
-      uiDom.toast(
+      uiDom.toast?.(
         typeof context.i18nEngine?.t === 'function'
           ? context.i18nEngine.t('ui.lang.statusText')
           : nextLocale === 'en-US'
@@ -223,7 +233,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
           context.brainEngine.chatLog.length = 0;
         }
         renderHistory(context);
-        uiDom.toast(
+        uiDom.toast?.(
           typeof context.i18nEngine?.t === 'function'
             ? context.i18nEngine.t('ui.history.cleared')
             : '已清除這次的聊天紀錄'
@@ -243,7 +253,9 @@ export function bindUiEvent(context: UiContext | null = null): void {
       if (brainEngine.aiProvider?.enabled === true) {
         const isServerReady =
           brainEngine.aiProvider.isReady === true ||
-          (await brainEngine.aiProvider.ping());
+          (typeof brainEngine.aiProvider.ping === 'function'
+            ? await brainEngine.aiProvider.ping()
+            : false);
         llmButtonEl.textContent = isServerReady === true ? '🧠✓' : '🧠✗';
         if (isServerReady === true) {
           llmButtonEl.setAttribute('css-llm-on', 'true');
@@ -254,7 +266,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
           'aria-pressed',
           String(isServerReady === true)
         );
-        uiDom.toast(
+        uiDom.toast?.(
           isServerReady === true
             ? 'AI 伺服器大腦運作中（' + brainEngine.aiProvider.model + '）🧠'
             : 'AI 伺服器連不上：確認 AI 伺服器在跑、且 AI_PROVIDER_ORIGINS 已允許這個網站。'
@@ -263,7 +275,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
         return;
       }
       if (brainEngine.llm?.isSupported !== true) {
-        uiDom.toast(
+        uiDom.toast?.(
           '這個裝置不支援 WebGPU，先用知識庫模式就好（功能一樣可用）。'
         );
         return;
@@ -271,13 +283,13 @@ export function bindUiEvent(context: UiContext | null = null): void {
       const readyState = STATE_MAP.READY;
       const loadingState = STATE_MAP.LOADING;
       if (brainEngine.llm?.state === readyState) {
-        uiDom.toast('AI 大腦已啟用，問我問題吧 🧠');
+        uiDom.toast?.('AI 大腦已啟用，問我問題吧 🧠');
         return;
       } else if (
         typeof loadingState === 'string' &&
         brainEngine.llm?.state === loadingState
       ) {
-        uiDom.toast(
+        uiDom.toast?.(
           'AI 大腦載入中… ' +
             Math.round((brainEngine.llm.progress ?? 0) * 100) +
             '%'
