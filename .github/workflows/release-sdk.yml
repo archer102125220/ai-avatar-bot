@@ -56,7 +56,10 @@ jobs:
         id: meta
         run: |
           VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('./typescript/package.json', 'utf8')).version")
+          TAG="@ai-avatar-bot/sdk@${VERSION}"
+          LEGACY_TAG="v${VERSION}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           if [ "${GITHUB_REF_NAME}" = "preview" ]; then
             echo "npm_tag=beta" >> "$GITHUB_OUTPUT"
             echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
@@ -64,9 +67,9 @@ jobs:
             echo "npm_tag=latest" >> "$GITHUB_OUTPUT"
             echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
           fi
-          if git rev-parse "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+          if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1 || git rev-parse "refs/tags/${LEGACY_TAG}" >/dev/null 2>&1; then
             echo "already_tagged=true" >> "$GITHUB_OUTPUT"
-            echo "Tag v${VERSION} already exists. Skipping duplicate publish."
+            echo "Tag ${TAG} (or legacy ${LEGACY_TAG}) already exists. Skipping duplicate publish."
           else
             echo "already_tagged=false" >> "$GITHUB_OUTPUT"
           fi
@@ -93,13 +96,13 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --tag "${{ steps.meta.outputs.npm_tag }}" --access public
 
-      - name: Create & Push Git Tag (v${{ steps.meta.outputs.version }})
+      - name: Create & Push Git Tag (${{ steps.meta.outputs.tag }})
         if: steps.meta.outputs.already_tagged == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v${{ steps.meta.outputs.version }}" -m "chore(release): @ai-avatar-bot/sdk v${{ steps.meta.outputs.version }}"
-          git push origin "v${{ steps.meta.outputs.version }}"
+          git tag -a "${{ steps.meta.outputs.tag }}" -m "chore(release): ${{ steps.meta.outputs.tag }}"
+          git push origin "refs/tags/${{ steps.meta.outputs.tag }}"
 
       - name: Create GitHub Release
         if: steps.meta.outputs.already_tagged == 'false'
@@ -107,13 +110,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${{ steps.meta.outputs.is_prerelease }}" = "true" ]; then
-            gh release create "v${{ steps.meta.outputs.version }}" \
-              --title "@ai-avatar-bot/sdk v${{ steps.meta.outputs.version }}" \
+            gh release create "${{ steps.meta.outputs.tag }}" \
+              --title "${{ steps.meta.outputs.tag }}" \
               --generate-notes \
               --prerelease
           else
-            gh release create "v${{ steps.meta.outputs.version }}" \
-              --title "@ai-avatar-bot/sdk v${{ steps.meta.outputs.version }}" \
+            gh release create "${{ steps.meta.outputs.tag }}" \
+              --title "${{ steps.meta.outputs.tag }}" \
               --generate-notes \
               --latest
           fi
