@@ -65,7 +65,7 @@ flowchart TD
 | :--- | :--- | :---: | :--- | :--- | :--- |
 | **`ai-agent`** | **AI 探索與重構源** | 🤖 AI Assistant | 本地 commit、push 或 PR | **❌ 不跑遠端 CI**<br>(依賴本地 `yarn test:ts` 自測) | ❌ 無 CD |
 | **`dev`** | **人工手動開發源** | 🧑‍💻 人類開發者 | 本地 commit、push 或 PR | **❌ 不跑遠端 CI**<br>(依賴本地 `yarn test:ts` 自測) | ❌ 無 CD |
-| **`staging`** | **雙軌匯流與內部整合** | 整合審查 | `git merge` 後 push 或 PR | **⚙️ 跑全量嚴格 CI**<br>(Lint, Typecheck, 688 個單元測試, Build) | ❌ **不發布 NPM**<br>(純內部把關) |
+| **`staging`** | **雙軌匯流與內部整合** | 整合審查 | `git merge` 後 push 或 PR | **⚙️ 跑全量嚴格 CI**<br>(Lint, Typecheck, 全量 Vitest 單元測試, Build) | ❌ **不發布 NPM**<br>(純內部把關) |
 | **`preview`** | **公開預覽與 Beta 基地** | 準備對外測試代碼 | `git merge` 後 push 或 PR | **⚙️ 跑全量 CI + 版本防呆** | **🚀 發布 NPM `@beta`**<br>🏷️ 自動補 `v*-beta.*` Tag<br>🌐 Vercel Beta 試玩站 |
 | **`main`** | **官方正式發布基地** | 穩定定稿代碼 | `git merge` 後 push 或 PR | **⚙️ 跑全量 CI + 正式防呆** | **🚀 發布 NPM `@latest`**<br>🏷️ 自動補 `v*` Tag<br>🌐 Vercel 官方正式站 |
 
@@ -75,21 +75,21 @@ flowchart TD
 
 ### 1. 為什麼徹底排除 `dev` 與 `ai-agent` 的遠端 CI？
 * **GitHub Actions 限制**：私有倉庫（Private Repo）每月僅有 **2,000 分鐘** 的免費執行時間。
-* **資源精算**：全量跑完 688 個單元測試 + TypeScript 編譯檢查每次約需 **2~3 分鐘**。若 AI 與人類頻繁提交（例如一天 20 次 Commit），2 週內就會耗盡全月額度。
+* **資源精算**：全量跑完 Vitest 單元測試 + TypeScript 編譯檢查每次約需 **2~3 分鐘**。若 AI 與人類頻繁提交（例如一天 20 次 Commit），2 週內就會耗盡全月額度。
 * **解決方案**：
   * 在 `dev` 與 `ai-agent` 頻繁推代碼，消耗 Actions 分鐘數為 **0 分鐘**。
   * 雲端 CI 守門員只設置在 **`staging`**、**`preview`**、**`main`**。只要未通過測試的代碼，在進 `staging` 時必定會被抓包攔截，安全性完全不受影響。
 
 ### 2. Monorepo 路徑智慧過濾（Path-based Filtering）
 為避免修改某一前端框架時誤觸其他套件的發布，配置專屬路徑監聽：
-* **SDK 發布監聽路徑**：`package/typescript/**`（只有此目錄變更才觸發 `@ai-avatar-bot/sdk` 發布）。
+* **SDK 發布監聽路徑**：`typescript/**`（只有此目錄變更才觸發 `@ai-avatar-bot/sdk` 發布）。
 * **Vercel Demo 智慧忽略 (Ignored Build Step)**：各 Demo 專案獨立綁定 Root Directory，無變更時自動標記為 `Build Ignored`，零浪費部署資源。
 
 ---
 
 ## 四、 跨平台版本號本地防呆體系 (Pre-push Version Guard)
 
-為防止在終端機操作時「手滑推錯版本號」，專案配置純 Node.js 編寫的跨平台檢查腳本 [`package/scripts/verify-branch-version.mjs`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/scripts/verify-branch-version.mjs)，搭配 Husky 在本地 `pre-push` 階段攔截：
+為防止在終端機操作時「手滑推錯版本號」，專案配置純 Node.js 編寫的跨平台檢查腳本 [`scripts/verify-branch-version.mjs`](../../scripts/verify-branch-version.mjs)，搭配 Husky 在本地 `pre-push` 階段攔截：
 
 ```text
 開發者敲擊: git push origin preview / main
@@ -136,9 +136,9 @@ git checkout preview
 git merge staging
 
 # 2. 提升版本號為 Beta 格式（例如 1.0.0-beta.1）
-cd package/typescript
+cd typescript
 npm version 1.0.0-beta.1 --no-git-tag-version
-cd ../..
+cd ..
 git commit -am "chore(release): bump version to 1.0.0-beta.1"
 
 # 3. 推送至遠端 (觸發自動防呆檢查 ➔ 通過後自動發布 NPM @beta 與 Vercel Beta 試玩站)
@@ -157,9 +157,9 @@ git checkout main
 git merge preview
 
 # 2. 手動拔除 -beta 後綴（正式升版）
-cd package/typescript
+cd typescript
 npm version 1.0.0 --no-git-tag-version
-cd ../..
+cd ..
 
 # 3. 提交 Commit 並推送
 git commit -am "chore(release): 1.0.0 official GA release"
@@ -209,10 +209,10 @@ git push origin ai-agent
 
 | 檔案路徑 | 作用與規格說明 |
 | :--- | :--- |
-| [`package/scripts/verify-branch-version.mjs`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/scripts/verify-branch-version.mjs) | 跨平台版本號防呆驗證腳本（相容 Mac & Windows）。 |
-| [`.husky/pre-push`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/.husky/pre-push) | 本地 Git Hook，於 `git push` 前執行版本號合規檢驗。 |
-| [`.github/workflows/ci.yml`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/.github/workflows/ci.yml) | 遠端 CI 守門員（僅限 `staging`、`preview`、`main`，排除 `dev`/`ai-agent`）。 |
-| [`.github/workflows/release-sdk.yml`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/.github/workflows/release-sdk.yml) | 遠端 CD 自動發布（帶 `package/typescript/**` 路徑過濾，自動發布 NPM 與回寫 Tag）。 |
-| [`package/typescript/vite.demo.config.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/vite.demo.config.ts) | Vercel 在線展示站專屬 SPA 打包配置（輸出至 `dist-demo/`）。 |
-| [`package/typescript/docs/NPM_AND_DEMO_RELEASE_PLAN.md`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/docs/NPM_AND_DEMO_RELEASE_PLAN.md) | 新 Session 實施專用分步驟手冊（7 大具體執行步驟）。 |
+| [`scripts/verify-branch-version.mjs`](../../scripts/verify-branch-version.mjs) | 跨平台版本號防呆驗證腳本（相容 Mac & Windows）。 |
+| [`.husky/pre-push`](../../.husky/pre-push) | 本地 Git Hook，於 `git push` 前執行版本號合規檢驗。 |
+| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | 遠端 CI 守門員（僅限 `staging`、`preview`、`main`，排除 `dev`/`ai-agent`）。 |
+| [`.github/workflows/release-sdk.yml`](../../.github/workflows/release-sdk.yml) | 遠端 CD 自動發布（帶 `typescript/**` 路徑過濾，自動發布 NPM 與回寫 Tag）。 |
+| [`typescript/vite.demo.config.ts`](../vite.demo.config.ts) | Vercel 在線展示站專屬 SPA 打包配置（輸出至 `dist-demo/`）。 |
+| [`typescript/docs/NPM_AND_DEMO_RELEASE_PLAN.md`](./NPM_AND_DEMO_RELEASE_PLAN.md) | 歷史首發實施手冊與歸檔參考（7 大步驟已執行上線）。 |
 

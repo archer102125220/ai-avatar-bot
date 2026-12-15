@@ -32,13 +32,15 @@
 ## 📋 二、待後續補齊與評估項目
 
 ### 2.1 `customEngines.tts` 與 `customEngines.stt` 透傳 `widget`（✅ 已完成）
-- **落地實作**：維持 `core/speech` 獨立純淨不依賴 `AiAvatarWidget`；於 [`core/orchestrator/engine-factory.ts#L933-L945`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L933-L945) 的 `setupSpeechEngine` 中，對函式型 `customEngines.tts` / `customEngines.stt` 包裝薄轉接器 `(opts) => customFactory(opts, widget)` 傳入 `speechOptions.customEngines`，使 `tts` / `stt` 工廠與四大核心引擎對稱支援 `(options, widget)`。
+- **落地實作**：維持 `core/speech` 獨立純淨不依賴 `AiAvatarWidget`；於 [`core/orchestrator/engine-factory.ts#L950-L978`](../core/orchestrator/engine-factory.ts#L950-L978) 的 `setupSpeechEngine` 中，對函式型 `customEngines.tts` / `customEngines.stt` 包裝薄轉接器 `(opts) => customFactory(opts, widget)` 傳入 `speechOptions.customEngines`，使 `tts` / `stt` 工廠與四大核心引擎對稱支援 `(options, widget)`。
 
 ### 2.2 `customEngines.ui` 存取 `widget`（✅ 已完成 — 採選項 B）
-- **落地實作**：經確認 `createAvatarWidget()` 建構當下不執行同步 `getUiDom()` 讀取，於 [`core/orchestrator/index.ts#L125-L143`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L125-L143) 將 `createAvatarWidget()` 移至 `await setupUiEngine(...)` 之前（`setupStoreSubscribers` 維持在 `setupUiEngine` 之後），並於 [`core/orchestrator/engine-factory.ts#L160-L199`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L160-L199) 呼叫 `customUi(container, stageEl, i18nEngine, widget)`，讓 Headless UI 在初始化當下即可訂閱 `widget.store`、呼叫 `widget.handleUser`，並對既有 3 參數工廠維持 100% 向下相容。
+- **落地實作**：經確認 `createAvatarWidget()` 建構當下不執行同步 `getUiDom()` 讀取，於 [`core/orchestrator/index.ts#L126-L143`](../core/orchestrator/index.ts#L126-L143) 將 `createAvatarWidget()` 移至 `await setupUiEngine(...)` 之前（`setupStoreSubscribers` 維持在 `setupUiEngine` 之後），並於 [`core/orchestrator/engine-factory.ts#L143-L185`](../core/orchestrator/engine-factory.ts#L143-L185) 呼叫 `customUi(container, stageEl, i18nEngine, widget)`，讓 Headless UI 在初始化當下即可訂閱 `widget.store`、呼叫 `widget.handleUser`，並對既有 3 參數工廠維持 100% 向下相容。
 
 ### 2.3 `customEngines.i18n` 延遲上下文補齊（✅ 已完成）
-- **落地實作**：新增並導出 `CustomI18nContext`（`{ getWidget: () => AiAvatarWidget | null }`），於 [`core/orchestrator/index.ts#L51-L58`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L51-L58)、[`core/orchestrator/engine-factory.ts#L106-L157`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L106-L157) 及 [`core/orchestrator/options.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/options.ts) 同步傳入第二參數 `context`：建構初期 `getWidget()` 回傳 `null`，待初始化完成後於事件或呼叫期即可取得完整 `AiAvatarWidget` 實例。
+- **落地實作**：新增並導出 `CustomI18nContext`（`{ getWidget: () => AiAvatarWidget | null }`），於 [`core/orchestrator/index.ts#L55-L62`](../core/orchestrator/index.ts#L55-L62)、[`core/orchestrator/engine-factory.ts#L89-L140`](../core/orchestrator/engine-factory.ts#L89-L140) 及 [`core/orchestrator/options.ts`](../core/orchestrator/options.ts) 同步傳入第二參數 `context`：建構初期 `getWidget()` 回傳 `null`，待初始化完成後於事件或呼叫期即可取得完整 `AiAvatarWidget` 實例。
+
+> **2026-12-15 終檢補充**：全 8 個 `customEngines.*` 插槽已完成最小契約部分取代防護（涵蓋 Headless `ui`、無 `setMic`/`speakSeq` 之精簡 `speech`、無 `subscribe` 之精簡 `tts`、以及 `tools`/`brain` 邊界守衛），並納入 `test/unit/orchestrator/integration.test.ts`（Chain 7）持續回歸保護。
 
 ---
 

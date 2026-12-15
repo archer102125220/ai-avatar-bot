@@ -1,6 +1,6 @@
 # 📐 API 命名與設計規範（API Naming Conventions & Design Decisions）
 
-> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿）  
+> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-15 正式版前協調器終檢）  
 > **適用範圍**：`package/typescript/core/*`（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`、`orchestrator`、`constants`、`types`）  
 > **維護目的**：固定本套件在 `v1.0.0` 正式版前的公開 API 命名準則與**刻意保留之邊界決策（ADR）**，避免未來開發者或 AI 模型迭代時因脈絡遺忘而重複搖擺或破壞一致性。
 

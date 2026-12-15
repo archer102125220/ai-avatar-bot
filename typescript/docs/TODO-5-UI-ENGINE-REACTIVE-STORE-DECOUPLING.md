@@ -258,6 +258,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [x] 移除 `UiDom.onTapTimer` 100% 死屬性。
 - [x] 移除 `UiContext` 上的 `AVATAR_MODE_MAP`、`ENGINE_MODE_MAP`、`STATE_MAP` 靜態字典冗餘，改自 `@/core/constants` 引用，並消除 `dom.ts` 與 `events.ts` 內的 `AvatarMode` 寫死字串（Magic Strings）。
 - [x] 為 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 實作乾淨 Options 物件介面（依指示於 v1.0.0 前直接移除多參數位置舊簽名，不留舊多載）。
+- [x] *(2026-12-15 終檢補強)* 補齊 Headless `customEngines.ui`（無 `updateVoiceStatus`、無預設 DOM 元素、無 `toast`）之協調器與 UI 事件防護守衛，以及獨立呼叫 `setHistoryOpen` / `renderHistory` 在 `context.uiDom` 缺席時之容錯保護。
 - [x] 將 `engineButtonEl` 重新命名為語意中立的 `skinModeButtonEl`，並配合 [`TODO-7` 階段一 (1.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 將 `DEFAULT_ENABLE_ENGINE_TOGGLE`、`enableEngineToggle` 與 `SkinModeToggleOptions.isSkinModeToggleEnabled` 全面統一收斂為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與單一名稱 `enableSkinModeToggle`。
 - [x] 全專案 42 套測試檔、Typecheck、Lint、Build 全數綠燈通過。
 

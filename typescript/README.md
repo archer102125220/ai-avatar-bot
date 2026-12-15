@@ -8,7 +8,7 @@
 [繁體中文](./README_ZH.md) | English | [🎮 Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app) | [📦 NPM Package](https://www.npmjs.com/package/@ai-avatar-bot/sdk)
 
 > [!IMPORTANT]
-> **🚧 Public Beta Notice (`v1.0.0-beta.x`)**: `@ai-avatar-bot/sdk` is currently live on npm in **Public Beta**, accompanied by an [interactive Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app). Core rendering (Live2D/VRM), Speech (STT/TTS), Memory Compression, and Tool Calling pipelines are fully verified (755 unit tests across 44 suites) and aligned with our [API Naming Conventions](./docs/API_NAMING_CONVENTIONS.md), while **Domain-Neutral Brain Decoupling** ([RFC & Roadmap](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)) is actively underway to decouple cognitive inference callbacks from speech/avatar terminology before `v1.0.0` GA. During the Beta phase, install via the `@beta` dist-tag: `npm install @ai-avatar-bot/sdk@beta`.
+> **🚧 Public Beta Notice (`v1.0.0-beta.x`)**: `@ai-avatar-bot/sdk` is currently live on npm in **Public Beta**, accompanied by an [interactive Live Beta Demo](https://ai-avatar-bot-sdk-demo-beta.vercel.app). Core rendering (Live2D/VRM), Speech (STT/TTS), Memory Compression, and Tool Calling pipelines are covered by a comprehensive automated Vitest & Playwright test suite and aligned with our [API Naming Conventions](./docs/API_NAMING_CONVENTIONS.md), while **Domain-Neutral Brain Decoupling** ([RFC & Roadmap](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)) is actively underway to decouple cognitive inference callbacks from speech/avatar terminology before `v1.0.0` GA. During the Beta phase, install via the `@beta` dist-tag: `npm install @ai-avatar-bot/sdk@beta`.
 
 > Lightweight, strictly typed, modular, and framework-agnostic interactive SDK for Web AI Digital Avatars (2D Live2D / 3D VRM).
 
@@ -276,7 +276,7 @@ import type {
 
 ### Peer Dependencies & Lightweight Best Practices
 
-To prevent **multiple instances of Three.js** in host applications and keep the core package ultra-compact at **223KB (-96.9%)**, heavy rendering and AI engines are declared as **optional `peerDependencies`**.
+To prevent **multiple instances of Three.js** in host applications and keep the core package ultra-lightweight with tree-shakeable subpath bundles, heavy rendering and AI engines are declared as **optional `peerDependencies`**.
 
 Install only what your application requires:
 
@@ -525,7 +525,10 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | :--- | :--- | :--- | :--- |
 | `container` | `HTMLElement \| null` | `null` | **Required**. DOM container element to mount the avatar widget. |
 | `avatarMode` | `AvatarMode` (`'assistant' \| 'companion' \| string`) | `'assistant'` | Persona mode preset or custom key. |
-| `gender` | `Gender` (`'female' \| 'male' \| string`) | `'female'` | Default character gender. |
+| `gender` | `Gender` (`'female' \| 'male' \| string`) | `'female'` | Global default character gender shared across Brain, Speech, and Skin engines. |
+| `brainGender` | `Gender \| null` | `null` | Independent gender override for Brain persona/prompts (takes precedence over global `gender`; set `null` to follow global). |
+| `speechGender` | `Gender \| null` | `null` | Independent gender override for Speech TTS voice derivation (takes precedence over global `gender`; set `null` to follow global). |
+| `skinGender` | `Gender \| null` | `null` | Independent gender override for Skin 2D/3D default models and motion pools (takes precedence over global `gender`; set `null` to follow global). |
 | `locale` | `SupportedLocale` (`'zh-TW' \| 'en-US' \| 'ja-JP' \| 'ko-KR' \| string`) | `'zh-TW'` | UI and speech language code (built-in 4 locales, extensible to custom locales). |
 | `i18nMessages` | `Record<string, TranslationDictionary>` | `{}` | Custom multi-language dictionary override messages (supports flat keys or recursive nested dictionary objects with deep merging). |
 | `localeLabels` | `Record<string, Partial<LocaleLabelInfo>>` | `undefined` | Custom display labels (`{ label, shortLabel }`) mapped by locale code, merged with built-in `LOCALE_LABELS` and forwarded to `i18nEngine`. |
@@ -585,6 +588,9 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `systemContextTemplate` | `DynamicTextOrResolver` | `undefined` | System prompt template for assistant mode. |
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | System prompt template for companion mode. |
 | `ragTemplate` | `DynamicTextOrResolver` | `undefined` | RAG reference material template. |
+| `languageRule` | `DynamicTextOrResolver` | `undefined` | Custom language constraint directive appended to system prompt. |
+| `genderRule` | `DynamicTextOrResolver` | `undefined` | Custom persona gender directive appended to system prompt. |
+| `buildLLMMessages` | `BuildLLMMessagesCallback` | `undefined` | Custom hook to fully override or post-process the `LLMMessage[]` array sent to the LLM. |
 | `customContext` | `Record<string, unknown>` | `undefined` | Custom context object appended to LLM prompt. |
 | `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). All 8 factory slots can access `widget`: `brain`/`speech`/`tools`/`skin`/`tts`/`stt` receive `(options, widget)`, `ui` receives `(container, stageEl, i18nEngine, widget)`, and `i18n` receives `(options, context?: CustomI18nContext)` (`context.getWidget()`). |
 
@@ -596,22 +602,13 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `neuralVoice` | `string` | `''` | Specified neural voice model identifier. |
 | `startMode` | `EngineMode` (`'2d' \| '3d'`) | `'2d'` | Initial render mode: `'2d'` (Live2D) or `'3d'` (VRM). |
 | `fitMode` | `FitMode` (`'half' \| 'full'`) | `'full'` | Stage fit mode: `'half'` (bust shot) or `'full'` (full body). |
-| `skin2d` | `Skin2DConfig` | `{}` | 2D Live2D zoom, offset, and anchor configuration. |
-| `zoom` / `offsetX` / `offsetY` | `number` | Defaults | Aliases for `skin2d` properties. |
-| `anchor` | `Point2D` | `{ x: 0.5, y: 1.0 }` | 2D model anchor point (`Point2D`). |
-| `modelUrl` | `string` | Built-in | URL to 2D Live2D `.model3.json` file. |
-| `skin3d` | `Skin3DConfig` | `{}` | 3D VRM camera, model transform, and gaze configuration. |
-| `camera` | `Skin3DCameraConfig` | Defaults | 3D camera settings (`fov`, `position`, `lookAt`). |
-| `modelTransform` | `Skin3DModelConfig` | Defaults | 3D model spatial transform (`position`, `scale`, `rotation`). |
-| `pointerLook` | `boolean` | `true` | Whether to enable 3D eye gaze tracking the pointer. |
+| `live2dUrl` | `string` | Built-in | URL to 2D Live2D `.model3.json` file. |
 | `vrmUrl` | `string` | Built-in | URL to 3D VRM `.vrm` file. |
+| `skin2d` | `Skin2DConfig` | `{}` | 2D Live2D configuration object (supports nested `zoom`, `offsetX`, `offsetY`, `anchor`, `tapMotions`, `motionMap`, `expressionMap`, and `half`/`full` overrides). |
+| `skin3d` | `Skin3DConfig` | `{}` | 3D VRM configuration object (supports nested `camera`, `modelTransform`, `pointerLook`, `tapGestures`, `idlePool`, `idleVariants`, `talkingPool`, `greetings`, `gestures`, `expressionMap`, and `half`/`full` overrides). |
 | `enableModelDrop` | `boolean` | `false` | Allow drag-and-drop `.vrm` hot swapping (disabled by default). |
 | `enableSkinModeToggle` | `boolean` | `true` | Show 2D/3D skin mode toggle button when both models are available. |
 | `gesture` | `SkinUnifiedGestureHandler` | `undefined` | Global unified gesture interceptor `(engine, gestureName, context) => Promise<void> \| void`, allowing custom gesture routing and safe delegation via `context.gesture2D` / `context.gesture3D`. |
-| `tapGestures` | `string[] \| Skin3DActionConfig[]` | `['goodbye', 'bow', 'waiting']` (3D) | List of gestures picked randomly when the avatar is clicked/tapped. Available across 2D/3D, supporting objects like `{ name: 'waiting', pointerLook: false }`. |
-| `tapMotions` | `string[]` | `undefined` | 2D Live2D specific list of motion group names triggered randomly on tap. |
-| `motionMap` | `Record<string, string>` | `{}` | 2D Live2D custom motion mapping dictionary (e.g. `{ wave: 'SpecialWave' }`). |
-| `expressionMap` | `Record<string, string>` | `{}` | Universal semantic expression mapping dictionary for 2D/3D (e.g. `{ happy: 'MyCustomSmile' }`). |
 
 ### Suggestions & Greetings Settings
 
@@ -623,7 +620,9 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `suggestedTitle` | `LocalizableOrResolver<string>` | Built-in | Suggested questions header title. |
 | `companionSuggestedTitle` | `LocalizableOrResolver<string>` | Built-in | Companion mode suggested questions section title. |
 | `assistantSuggestedTitle` | `LocalizableOrResolver<string>` | Built-in | Assistant mode suggested questions section title. |
-| `greeting` / `welcomeText` | `LocalizableOrResolver<string>` | Built-in | Click greeting and launch welcome text. |
+| `greeting` / `welcomeText` | `LocalizableOrResolver<string>` | Built-in | Global click greeting and launch welcome text. |
+| `assistantGreeting` / `companionGreeting` | `LocalizableOrResolver<string>` | Built-in | Mode-specific click greeting overrides for assistant and companion modes. |
+| `assistantWelcomeText` / `companionWelcomeText` | `LocalizableOrResolver<string>` | Built-in | Mode-specific launch welcome text overrides for assistant and companion modes. |
 | `fallback` | `FallbackResponseConfig` | Built-in | Universal fallback reply when AI & knowledge retrieval cannot answer (single string, phrase array, locale map, or function; lowest custom tier). |
 | `assistantFallback` | `FallbackResponseConfig` | Built-in (2 phrases/locale) | Assistant-mode fallback reply config (overrides universal `fallback`; overridden by `modes.assistant.fallback`). |
 | `companionFallback` | `FallbackResponseConfig` | Built-in (4 phrases/locale) | Companion-mode fallback reply config (overrides universal `fallback`; overridden by `modes.companion.fallback`). |
@@ -650,6 +649,10 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onSpeakEnd` | `() => void` | Fired once when the entire speech queue finishes speaking. |
 | `onInterrupt` | `() => void` | Fired when user voice barge-in interrupts an ongoing reply/speech stream. |
 | `onEmotionChange` | `(emotion: string, ...args: unknown[]) => void` | Fired when avatar emotion changes from brain sentiment analysis (mapped from `BrainEngine.onSentimentChange` → `skinEngine.setEmotion`). |
+| `onLlmLoading` | `(...args: unknown[]) => void` | Fired when in-browser WebLLM starts loading weights. |
+| `onLlmLoadProgress` | `(progress: number, text?: string, ...args: unknown[]) => void` | Fired periodically while in-browser WebLLM weights are downloading/initializing. |
+| `onLlmLoaded` | `(llm?: unknown, ...args: unknown[]) => void` | Fired when in-browser WebLLM finishes loading and enters ready state. |
+| `onLlmLoadError` | `(error: Error, ...args: unknown[]) => void` | Fired when in-browser WebLLM fails to load (also aggregated into `onError`). |
 | `onLlmChatting` | `(...args: unknown[]) => void` | Fired when in-browser WebLLM initiates a non-streaming chat completion request. |
 | `onLlmStreamChatting` | `(...args: unknown[]) => void` | Fired when in-browser WebLLM initiates a streaming chat completion request. |
 | `onStreamStart` | `() => void` | Fired when an LLM streaming response begins. |
@@ -666,6 +669,8 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onAddChatMessage` | `(item: ChatLogItem) => void` | Fired when a chat message is added. |
 | `onUpdateChatMessage` | `(item: ChatLogItem) => void` | Fired when an existing chat message is updated. |
 | `onChatHistoryChange` | `(history: ChatLogItem[]) => void` | Fired when the conversation history array changes. |
+| `onRenderHistory` | `() => void` | Optional hook invoked whenever the history panel re-renders. |
+| `onSpokenDisplayTextTimeout` | `() => void` | Fired when the bubble display text auto-dismiss timer expires. |
 | `onSummaryUpdate` | `(summary: string) => void` | Fired when rolling memory summary content is regenerated (distinct from boolean `onSummarizingChange`). |
 | `onMicStateChange` | `(isListening: boolean, isContinuousSession: boolean) => void` | Fired when microphone listening state changes. |
 | `onVoiceStatusChange` | `(isContinuousSession: boolean, text?: string, state?: string, level?: number) => void` | Fired when voice conversation status changes. |
@@ -695,6 +700,8 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onModelChangeError` | `(error?: Error) => void` | Fired when 2D/3D model mode switching fails. |
 | `onVrmFileChangeSuccess` | `(vrmUrl?: string) => void` | Fired when a dropped `.vrm` file loads successfully. |
 | `onVrmFileChangeFail` | `(error: Error) => void` | Fired when a dropped `.vrm` file fails to load. |
+| `on2DError` | `(error: unknown, ...args: unknown[]) => void` | Fired when 2D Live2D initialization or rendering fails (also aggregated into `onError`). |
+| `on3DError` | `(error: unknown, ...args: unknown[]) => void` | Fired when 3D VRM initialization or rendering fails (also aggregated into `onError`). |
 | `onError` | `(error: Error, widget: AiAvatarWidget) => void` | Global error callback aggregating errors across 2D/3D rendering, VRM load, WebLLM load, AI Provider connection, gesture playback, 2D/3D model switching, answer pipeline failures, and unhandled tool execution errors when `onToolError` is not provided. |
 
 ---
@@ -1334,10 +1341,10 @@ widget.skinEngine?.setEmotion('happy');
 widget.applyEmotionFromText?.('That sounds wonderful!');
 
 // Play isomorphic semantic gesture (adapts automatically across 2D/3D)
-widget.playGesture?.('bow');
+await widget.playGesture('bow');
 
 // Programmatically trigger avatar tap interaction (plays tap gesture & greets)
-widget.tap?.();
+widget.tap();
 ```
 
 #### 🎬 3D Action Pools & Cascade Gender Inheritance
@@ -1422,22 +1429,33 @@ const widget = await initAvatarBot({
 });
 ```
 
-#### 👆 Tap Gestures & Custom Mappings (`tapGestures`, `motionMap`, `expressionMap`)
+#### 👆 Tap Gestures & Custom Mappings (`skin3d.tapGestures`, `skin2d.motionMap`, `expressionMap`)
 
 ```typescript
 const widget = await initAvatarBot({
   container: document.getElementById('avatar-container'),
-  // Gestures picked randomly when user taps the avatar
-  tapGestures: ['bow', 'goodbye', 'nod'],
-  // 2D Live2D specific motion mapping (external name ➔ model motion group)
-  motionMap: {
-    greeting: 'Tap',
-    special_dance: 'DanceGroup'
+  skin2d: {
+    // 2D Live2D motion group names triggered randomly on tap
+    tapMotions: ['Tap', 'TapBody'],
+    // 2D Live2D motion mapping (external name ➔ model motion group)
+    motionMap: {
+      greeting: 'Tap',
+      special_dance: 'DanceGroup'
+    },
+    // 2D Live2D semantic expression mapping (semantic emotion ➔ model expression)
+    expressionMap: {
+      happy: 'MyCustomSmile',
+      angry: 'f08'
+    }
   },
-  // Universal semantic expression mapping (semantic emotion ➔ model expression)
-  expressionMap: {
-    happy: 'MyCustomSmile',
-    angry: 'f08'
+  skin3d: {
+    // 3D VRM gestures picked randomly when user taps the avatar
+    tapGestures: ['bow', 'goodbye', 'waiting'],
+    // 3D VRM semantic expression mapping
+    expressionMap: {
+      happy: 'happy',
+      angry: 'angry'
+    }
   }
 });
 ```
@@ -1762,7 +1780,7 @@ The source code created in this package is licensed under the **[MIT License](LI
 yarn test:typecheck
 yarn lint
 
-# 2. Run Vitest unit tests (755 tests across 44 suites covering Brain, Speech, Skin, Tools, Memory, UI, Store, Orchestrator — 100% pass rate)
+# 2. Run Vitest unit & cross-engine integration tests (Brain, Speech, Skin, Tools, Memory, UI, Store, Orchestrator)
 yarn test:unit
 
 # 3. Vitest watch mode & UI dashboard
@@ -1813,7 +1831,7 @@ yarn test:smoke
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### Q1: What is the relationship and evolution between `@ai-avatar-bot/sdk` and the earlier `vanilla-js` prototype?
-> **A:** The project originally validated multi-engine architecture with a pure JavaScript prototype (`vanilla-js`). Following complete feature and integration validation, that prototype was officially archived at Commit [`2e4cb12a4c689d8dc98a814211279ce0cb3ebf59`](https://github.com/archer102125220/ai-avatar-bot/commit/2e4cb12a4c689d8dc98a814211279ce0cb3ebf59) (Tag: `archive/vanilla-js-baseline`). Today, `@ai-avatar-bot/sdk` serves as the Single Source of Truth—offering 100% native TypeScript type safety, a compact 223KB core, subpath exports, and standard ESM/CJS/IIFE builds that can be seamlessly consumed in pure JavaScript projects as well.
+> **A:** The project originally validated multi-engine architecture with a pure JavaScript prototype (`vanilla-js`). Following complete feature and integration validation, that prototype was officially archived at Commit [`2e4cb12a4c689d8dc98a814211279ce0cb3ebf59`](https://github.com/archer102125220/ai-avatar-bot/commit/2e4cb12a4c689d8dc98a814211279ce0cb3ebf59) (Tag: `archive/vanilla-js-baseline`). Today, `@ai-avatar-bot/sdk` serves as the Single Source of Truth—offering 100% native TypeScript type safety, an ultra-lightweight modular core, subpath exports, and standard ESM/CJS/IIFE builds that can be seamlessly consumed in pure JavaScript projects as well.
 
 ### Q2: Can I use this package without any UI (Headless)?
 > **A:** Yes! Pass `isMinimal: true` during initialization to hide the built-in UI dock and bubbles. You can then render your own UI using React, Vue, Svelte, or native DOM while interacting with `widget.handleUser()` and subscribing to `widget.speechEngine`.
@@ -1899,7 +1917,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Removed legacy `StreamSpeechState.buf`, migrated `pipeline-stream.ts` to the standalone pure function `drainSentences()` from `@ai-avatar-bot/sdk/speech`, removed the `@deprecated SpeechEngine.drainSentences` instance method, and unified internal orchestrator types on `AvatarBotStore` and `GetEnginesFn`.
     - Fixed non-streaming (`emitAnswer` / error) `skinEngine.gestureName = 'thinking'` and muted/error `speechEngine.isProcessing` reset across `onSpokenAudioPlayNow` and `pipeline-user.ts`.
     - Decoupled facial expressions and body gestures into dedicated built-in plugins: purified `DEFAULT_SUPPORTED_EMOTIONS` (7 facial emotions) & `createEmotionToolsPlugin` (`express_emotion` ➔ `setEmotion`), added `DEFAULT_SUPPORTED_GESTURES` (6 gestures), `DEFAULT_GESTURE_TOOL_NAME` (`'play_gesture'`), `createGestureToolsPlugin` (`play_gesture` ➔ `await playGesture` with error recovery), and top-level `enableGestureTools` / `gestureToolsOptions`.
-    - Fixed dynamic gender and locale Neural TTS voice switching: extended `localeVoice(locale, gender)` for male/female voices across all 4 locales, updated `tts.setGender` & `tts.setLocale`, synced `speechEngine.neuralVoice` with `ttsEngine`, and derived initial `safeNeuralVoice` in `normalizeOptions` from `speechGender || gender` and initial `locale`.
+    - Fixed dynamic gender and locale Neural TTS voice switching: extended `localeVoice(locale, gender)` for male/female voices across all 4 locales, updated `tts.setGender` & `tts.setLocale`, synced `speechEngine.neuralVoice` with `ttsEngine`, and derived initial `neuralVoice` in `normalizeOptions` from `speechGender || gender` and initial `locale`.
     - Added cross-layer orchestrator integration test suite (`test/unit/orchestrator/integration.test.ts`, 5 end-to-end chains covering SSE `<think>` dual-track reasoning, non-streaming retrieval/muted state resets, emotion vs. gesture tool channels, `avatarMode` dynamic switching, and sub-engine gender override priority) and fixed 3 mode-switch seam issues discovered during verification: prevented `brainEngine.chatLog` cross-mode leakage under `isolateModeHistory: true`, added `modes[mode].suggestedQuestions` / `suggestedTitle` rendering support in `CustomModeConfig` & `renderSuggestions`, and auto-restored `speechEngine.neuralVoice` when leaving a mode with a custom `voice`.
   - **Stage 5: Cross-Engine RFC Reconciliation, Accessibility/ID Alignment & Package-Wide Defensive UI State/CSS Convergence (Completed ✅)**:
     - Reconciled all 4 cross-engine RFCs (`TODO-1`, `TODO-4`, `TODO-5`, `TODO-6`) and `TODO-7` with full source line-anchor calibration, `onLocaleChange` terminology alignment, Stage 4.8 integration fixes, and `TODO-8` cross-linking.
@@ -1917,6 +1935,11 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Enabled full reactive data-driven `widget.reasoning` (`ReasoningOptions` with partial update merging via `normalizeReasoningOptions`, `rootStore.subscribe('reasoning')`, dynamic `showThinkingInBubble` reading in `pipeline-stream.ts`, and dynamic `brain.reasoning` reading in `ai-provider.ts` & `web-llm.ts`).
     - Fixed `onBrainFallback` `this === widget` binding, applied startup `modes[avatarMode].voice` override with baseline restore (`baseNeuralVoice` / `voiceBeforeModeOverride`), expanded `widget.onError` across `onLlmLoadError`/`onAiProviderError`/`onGestureError`/`onModelChangeError`/`handleAnswerError` and conditional fallback `onToolError` (when `options.onToolError` is omitted), and added bundler-safe non-production abort warnings (`isNonProductionEnv()` + `vite.iife.config.ts` `define`).
     - Completed all 8 `CustomEnginesConfig` factory slots: thin `(options, widget)` adapters for `tts`/`stt`, reordered `initAvatarBot` boot so `ui` receives `(container, stageEl, i18nEngine, widget)`, and added `CustomI18nContext` (`{ getWidget }`) for `i18n`; recorded the 3 retained knowledge base dual-alias ADRs in `docs/API_NAMING_CONVENTIONS.md`.
+  - **Pre-GA Final Orchestrator Audit, Standalone Sub-Engines & Partial Replacement Hardening (2026-12-15 ✅)**:
+    - Renamed `llmMaxTokens` ➔ `webLlmMaxTokens`; removed redundant `widget.setAiProviderHeaders()` (use `widget.aiProviderHeaders = ...`); replaced dead `*FallbackContext` options with 3-tier isomorphic `FallbackResponseConfig` (`modes[mode].fallback` ➔ `assistantFallback`/`companionFallback` ➔ universal `fallback` ➔ built-in multi-phrase defaults) paired with non-repeating `fallbackIndex` (`-1` initial) and `resetFallback()`; tightened `widget.playGesture`, `widget.tap`, and `AvatarBotStoreState.reasoning` as required.
+    - Split emotion callbacks cleanly: migrated `BrainEngine` from `onEmotionChange` to domain-neutral `onSentimentChange`, and exposed top-level `AvatarBotOptions.onEmotionChange`, `onInterrupt`, `onLlmChatting`, `onLlmStreamChatting`, `onAiProviderChatting`, and `onAiProviderStreamChatting`.
+    - Hardened standalone sub-engine usage (`initBrainEngine` built-in `reasoning` normalization/partial merge, `initDefaultTTSEngine` / `initSpeechEngine` automatic `neuralVoice` derivation from `(locale, gender)`, `setHistoryOpen` / `renderHistory` guards) and partial replacement (`customEngines.*` guards for Headless `ui`, minimal `speech` without `setMic`/`speakSeq`, minimal `tts` without `subscribe`, `tools`/`brain` guards, verified via integration Chain 7).
+    - Extracted zero-dependency internal helper `core/utils.ts` (`isNonProductionEnv()`), enforced compile-time option key whitelisting (`KNOWN_AVATAR_BOT_OPTION_KEYS`) with non-production warnings & `Object.freeze` on `NormalizedOptionsResult.options`, removed duplicate runtime constant re-exports from `core/orchestrator/types.ts`, unified `notifyWidgetError()`, and fixed stale `speechEngine` capture races.
 
 ### 📌 Future Feature: Gesture-in-Progress Events & Playback State (`SkinEngine`)
 - **Background**: `onGestureStart` / `onGestureEnd` currently wrap gesture dispatch rather than tracking live playback frames or true animation completion.

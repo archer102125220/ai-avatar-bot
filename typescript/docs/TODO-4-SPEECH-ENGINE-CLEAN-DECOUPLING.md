@@ -82,7 +82,7 @@
 
 - [x] **耦合項 07（串流管線 `drainSentences` 純函式化與實例轉發方法移除 — 已完成 ✅）**：
   * **完成狀態**：已於 [`TODO-7` 階段四 (4.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成——移除 `StreamSpeechState.buf` 雙緩衝、`pipeline-stream.ts` 5 處全面改為直接呼叫頂層純函式 `import { drainSentences } from '@/core/speech'`，並自 `SpeechEngine` 介面與實例徹底移除 `@deprecated drainSentences` 方法，同時更新 `pipeline.test.ts` 與 `speech-index.test.ts` ✅。
-  * **附帶完成（動態性別／語系 Neural TTS 音色同步與模式切回還原修復 ✅）**：配合 [`TODO-7` 階段四 (4.7 & 4.8)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步、於 `normalizeOptions` 依 `speechGender || gender` 與初始 `locale` 推導初始音色，並於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音自動還原機制。
+  * **附帶完成（動態性別／語系 Neural TTS 音色同步、獨立推導與模式切回還原修復 ✅）**：配合 [`TODO-7` 階段四 (4.7 & 4.8)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與 2026-12-15 終檢，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步、於 `normalizeOptions` 與獨立 `initDefaultTTSEngine()` / `initSpeechEngine()` 自動推導初始音色、補齊無 `subscribe` 之自訂 TTS 透過回呼同步 `isSpeaking`，並於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音自動還原機制。
   * **收集進度**：✅ 已實作並全數通過單元測試與型別檢查。
 
 - [x] **耦合項 08（UI 與頂層 `AvatarBotOptions` 語音新舊別名全面收斂 — 已完成 ✅）**：

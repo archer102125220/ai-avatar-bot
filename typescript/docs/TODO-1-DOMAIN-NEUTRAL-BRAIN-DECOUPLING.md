@@ -29,7 +29,7 @@
      - **視覺顯示軌 (`displayText: string`)**：供 `UIEngine` 監聽。涵蓋思考提示（`'讓我想想…'`）、串流逐字生成文字、完整回答。
      - **語音朗讀軌 (`spokenText: string`)**：供 `SpeechEngine` 監聽。思考過程保持靜默不更新，僅在真正要發聲朗讀的回答或完句就緒時更新。
 3. **協調層（Orchestrator）擔負領域轉接**：訂閱大腦雙軌 Store 與中立事件，分別將 `displayText` 同步至 `UIEngine`、將 `spokenText` 送入 `SpeechEngine.speak()`、將 `onSentimentChange` 映射至 `SkinEngine.setEmotion()`。
-4. **正式版 (`v1.0.0`) 前徹底淨化 API**：不保留過渡期 `@deprecated` 舊別名，直接移除 `onSpokenAudioPlayNow`、`onSpokenDisplayTextChange`、`onSpokenAudioTextChange`、`onEmotionChange`，確保首發正式版參數與型別 100% 乾淨。
+4. **正式版 (`v1.0.0`) 前徹底淨化 API**：不保留過渡期 `@deprecated` 舊別名，直接移除 `onSpokenAudioPlayNow`、`onSpokenDisplayTextChange`、`onSpokenAudioTextChange` 與 `onEmotionChange`（其中 `onEmotionChange ➔ onSentimentChange` 已率先完成 ✅），確保首發正式版參數與型別 100% 乾淨。
 
 ---
 

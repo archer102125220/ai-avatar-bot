@@ -35,7 +35,7 @@
 
 | 套件目錄 | NPM 套件名稱 | CI/CD 與發布策略 | 線上展示站 (Vercel Demo) | 定位與特點說明 | 快速連結 |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| [`/typescript`](./typescript) | **`@ai-avatar-bot/sdk`** | ✅ 全量 CI + 自動 CD (`@beta` / `@latest`) | [Beta 試玩站 (Live)](https://ai-avatar-bot-sdk-demo-beta.vercel.app)<br>[正式站 (`main`)](https://ai-avatar-bot-sdk-demo.vercel.app) | **100% 原生 TypeScript 旗艦核心 SDK**。支援 Subpath 按需導出 (`/brain`, `/skin` 等)、ESM/IIFE 雙 CDN 構建、可選 Peer 依賴極致輕量化 (核心僅 223KB)、Serverless Edge 神經語音 `/api/tts` 展示整合、CLI 資產同步工具與 6+ 框架外掛。 | [📄 詳細文件](./typescript/README_ZH.md) |
+| [`/typescript`](./typescript) | **`@ai-avatar-bot/sdk`** | ✅ 全量 CI + 自動 CD (`@beta` / `@latest`) | [Beta 試玩站 (Live)](https://ai-avatar-bot-sdk-demo-beta.vercel.app)<br>[正式站 (`main`)](https://ai-avatar-bot-sdk-demo.vercel.app) | **100% 原生 TypeScript 旗艦核心 SDK**。支援 Subpath 按需導出 (`/brain`, `/skin` 等)、ESM/IIFE 雙 CDN 構建、可選 Peer 依賴極致輕量化核心、Serverless Edge 神經語音 `/api/tts` 展示整合、CLI 資產同步工具與 6+ 框架外掛。 | [📄 詳細文件](./typescript/README_ZH.md) |
 | [`/iframe`](./iframe) | ❌ **不發布 NPM** | ❌ **不跑 CI/CD**（純 Demo） | [經典展示站](https://ai-avatar-bot-iframe-demo.vercel.app) | **經典純 Demo 靜態與 Serverless 部署**。保留原作者經典 Iframe 與 `embed.js` 一行腳本嵌入設計，作為歷史演進與極致 DOM/CSS 隔離展示。 | [📄 詳細文件](./iframe/README.md) |
 | [`/vue`](./vue) | **`@ai-avatar-bot/vue`** | 🚧 進行中 | `ai-avatar-bot-vue-demo` | 針對 **Vue 3** 封裝的專屬元件庫。提供 `<AiAvatarBot />` 元件與 `useAvatar` 組合式函式 (Composables)。 | [📁 原始碼](./vue) |
 | [`/react`](./react) | **`@ai-avatar-bot/react`** | 🚧 進行中 | `ai-avatar-bot-react-demo` | 針對 **React 18 / 19** 封裝的專屬元件庫。提供 `<AiAvatarBot />` 元件與 `useAvatar` Hooks。 | [📁 原始碼](./react) |
@@ -214,11 +214,11 @@ yarn build
   - 將完整邏輯遷移至 100% 原生 TS，建立全型別定義檔
   - 支援模組化子路徑導出 (`/brain`, `/skin`, `/speech`, `/tools`, `/i18n`, `/ui`, `/constants`, `/types`, `/plugins`)
   - 支援雙構建 CDN 生態（ESM `+esm` 與傳統 `<script>` IIFE `window.AiAvatarBot`）
-  - 大型依賴外部化與可選 Peer 依賴（核心大幅瘦身至 223KB，降幅 -96.9%）
+  - 大型依賴外部化與可選 Peer 依賴，實現極致輕量化模組核心
   - AI 思維鏈推論過程 (Reasoning / Thinking) 與 `createStreamParser` 雙軌架構
   - 兩階段 WebGPU OOM 自適應平滑降級機制
   - 內建靜態資產同步 CLI (`sync`) 與 6+ 主流前端/全端框架整合外掛 (Vite, Next, Nuxt, Webpack...)
-  - 跨平台自動化測試（Vitest 44 個測試套件共 755 項單元測試、TypeScript 編譯檢查、Playwright E2E 冒煙測試，100% 通過）
+  - 跨平台自動化測試（完整 Vitest 單元與跨引擎整合測試、TypeScript 編譯檢查、Playwright E2E 冒煙測試，100% 通過）
 - [ ] **階段三：Vue 3 & React 官方封裝元件庫 (`/vue`, `/react`)**
   - 開發 `<AiAvatarBot />` 元件與響應式 Hooks / Composables
 - [ ] **階段四：npm 公開發布與多套件生態維護**

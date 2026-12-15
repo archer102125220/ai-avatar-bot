@@ -35,7 +35,7 @@ This Monorepo is organized into dedicated sub-packages for various usage scenari
 
 | Package Directory | NPM Package | CI/CD & Release | Live Demo (Vercel) | Role & Characteristics | Quick Link |
 | :--- | :--- | :---: | :--- | :--- | :---: |
-| [`/typescript`](./typescript) | **`@ai-avatar-bot/sdk`** | ✅ Full CI + Auto CD (`@beta` / `@latest`) | [Beta Demo (Live)](https://ai-avatar-bot-sdk-demo-beta.vercel.app)<br>[Stable Demo (`main`)](https://ai-avatar-bot-sdk-demo.vercel.app) | **100% native TypeScript flagship SDK**. Modular subpath exports (`/brain`, `/skin`, etc.), dual ESM/IIFE CDN builds, optional peer dependencies (compact 223KB core), Serverless Edge Neural `/api/tts` demo integration, CLI asset sync tool, and 6+ framework plugins. | [📄 Docs](./typescript/README.md) |
+| [`/typescript`](./typescript) | **`@ai-avatar-bot/sdk`** | ✅ Full CI + Auto CD (`@beta` / `@latest`) | [Beta Demo (Live)](https://ai-avatar-bot-sdk-demo-beta.vercel.app)<br>[Stable Demo (`main`)](https://ai-avatar-bot-sdk-demo.vercel.app) | **100% native TypeScript flagship SDK**. Modular subpath exports (`/brain`, `/skin`, etc.), dual ESM/IIFE CDN builds, ultra-lightweight core via optional peer dependencies, Serverless Edge Neural `/api/tts` demo integration, CLI asset sync tool, and 6+ framework plugins. | [📄 Docs](./typescript/README.md) |
 | [`/iframe`](./iframe) | ❌ **Not Published** | ❌ **No CI/CD** (Demo Only) | [Classic Demo](https://ai-avatar-bot-iframe-demo.vercel.app) | **Classic standalone demo deployment**. Preserves the original iframe and `embed.js` one-line script embedding design for maximum DOM/CSS isolation and historical showcase. | [📄 Docs](./iframe/README.en.md) |
 | [`/vue`](./vue) | **`@ai-avatar-bot/vue`** | 🚧 In Progress | `ai-avatar-bot-vue-demo` | Dedicated component library for **Vue 3**. Provides `<AiAvatarBot />` components and `useAvatar` composables. | [📁 Source](./vue) |
 | [`/react`](./react) | **`@ai-avatar-bot/react`** | 🚧 In Progress | `ai-avatar-bot-react-demo` | Dedicated component library for **React 18 / 19**. Provides `<AiAvatarBot />` components and `useAvatar` hooks. | [📁 Source](./react) |
@@ -214,11 +214,11 @@ yarn build
   - Complete 100% native TS porting with full declaration files
   - Modular subpath exports (`/brain`, `/skin`, `/speech`, `/tools`, `/i18n`, `/ui`, `/constants`, `/types`, `/plugins`)
   - Dual-build CDN ecosystem (ESM `+esm` and traditional `<script>` IIFE `window.AiAvatarBot`)
-  - Externalized heavy dependencies & optional peerDependencies (core slimmed to 223KB, -96.9%)
+  - Externalized heavy dependencies & optional peerDependencies for an ultra-lightweight modular core
   - AI Reasoning (Chain-of-Thought) and `createStreamParser` dual-track architecture
   - Two-tier WebGPU OOM adaptive fallback mechanism
   - Built-in static asset sync CLI (`sync`) and 6+ framework plugins (Vite, Next, Nuxt, Webpack...)
-  - Cross-platform automated test suite (Vitest 755 tests across 44 suites, TypeScript compile-time checks, Playwright E2E smoke test, 100% pass rate)
+  - Cross-platform automated test suite (comprehensive Vitest unit & cross-engine integration suites, TypeScript compile-time checks, Playwright E2E smoke test, 100% pass rate)
 - [ ] **Phase 3: Vue 3 & React Official Wrapper Component Libraries (`/vue`, `/react`)**
   - Develop `<AiAvatarBot />` components and reactive Hooks / Composables
 - [ ] **Phase 4: Public npm Release & Multi-Package Maintenance**

@@ -8,7 +8,7 @@
 繁體中文 | [English](./README.md) | [🎮 線上 Beta 試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app) | [📦 NPM 套件頁](https://www.npmjs.com/package/@ai-avatar-bot/sdk)
 
 > [!IMPORTANT]
-> **🚧 公開預覽版公告 (`Public Beta - v1.0.0-beta.x`)**：`@ai-avatar-bot/sdk` 現已於 npm 發布**公開 Beta 測試版**，並提供[線上互動試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app)。雙外觀渲染（Live2D/VRM）、語音互動（STT/TTS）、長對話記憶壓縮與工具調用管線均已完成完整自動化驗證（44 個測試套件共 755 項單元測試）並建立完整[API 命名與設計規範](./docs/API_NAMING_CONVENTIONS.md)，同時持續推進**大腦引擎領域中立化解耦重構**（詳見 [規格書與藍圖](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)），旨在 `v1.0.0` 正式版前完成認知推論回呼與語音/外觀名詞的純淨解耦。Beta 預覽期間請指定 `@beta` 標籤安裝：`npm install @ai-avatar-bot/sdk@beta`。
+> **🚧 公開預覽版公告 (`Public Beta - v1.0.0-beta.x`)**：`@ai-avatar-bot/sdk` 現已於 npm 發布**公開 Beta 測試版**，並提供[線上互動試玩站](https://ai-avatar-bot-sdk-demo-beta.vercel.app)。雙外觀渲染（Live2D/VRM）、語音互動（STT/TTS）、長對話記憶壓縮與工具調用管線均已完成完整自動化驗證（Vitest 單元／跨引擎整合測試與 Playwright E2E 冒煙測試）並建立完整[API 命名與設計規範](./docs/API_NAMING_CONVENTIONS.md)，同時持續推進**大腦引擎領域中立化解耦重構**（詳見 [規格書與藍圖](./docs/TODO-1-DOMAIN-NEUTRAL-BRAIN-DECOUPLING.md)），旨在 `v1.0.0` 正式版前完成認知推論回呼與語音/外觀名詞的純淨解耦。Beta 預覽期間請指定 `@beta` 標籤安裝：`npm install @ai-avatar-bot/sdk@beta`。
 
 > 輕量、嚴格型別約束、模組化且零框架依賴的網頁端 AI 虛擬數位人（2D Live2D / 3D VRM）互動 SDK。
 
@@ -278,7 +278,7 @@ import type {
 
 ### Peer Dependencies 依賴配置與輕量化最佳實踐
 
-為了防止外部專案（例如已有自帶 Three.js 或自定義 WebGPU 渲染管線的專案）發生 **Three.js 多重實例衝突 (Multiple instances of Three.js)**，並將核心發布體積由 7.2MB 大幅壓縮至 **223KB (-96.9%)**，大型渲染引擎與模型庫均已宣告為**可選的 `peerDependencies`**。
+為了防止外部專案（例如已有自帶 Three.js 或自定義 WebGPU 渲染管線的專案）發生 **Three.js 多重實例衝突 (Multiple instances of Three.js)**，並透過子路徑按需拆包維持極致輕量化的核心發布體積，大型渲染引擎與模型庫均已宣告為**可選的 `peerDependencies`**。
 
 請依照專案實際需求安裝對應渲染引擎：
 
@@ -527,7 +527,10 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | :--- | :--- | :--- | :--- |
 | `container` | `HTMLElement \| null` | `null` | **必填**。掛載虛擬人的 DOM 容器元素。 |
 | `avatarMode` | `AvatarMode` (`'assistant' \| 'companion' \| string`) | `'assistant'` | 人設模式：`'assistant'`（助理）或 `'companion'`（陪伴）。 |
-| `gender` | `Gender` (`'female' \| 'male' \| string`) | `'female'` | 預設角色性別。 |
+| `gender` | `Gender` (`'female' \| 'male' \| string`) | `'female'` | 全域預設角色性別（同時套用至大腦、語音與外觀引擎）。 |
+| `brainGender` | `Gender \| null` | `null` | 大腦人設與提示詞獨立性別覆寫（優先於全域 `gender`；設為 `null` 則跟隨全域）。 |
+| `speechGender` | `Gender \| null` | `null` | 語音合成音色推導獨立性別覆寫（優先於全域 `gender`；設為 `null` 則跟隨全域）。 |
+| `skinGender` | `Gender \| null` | `null` | 外觀 2D/3D 預設模型與動作池獨立性別覆寫（優先於全域 `gender`；設為 `null` 則跟隨全域）。 |
 | `locale` | `SupportedLocale` (`'zh-TW' \| 'en-US' \| 'ja-JP' \| 'ko-KR' \| string`) | `'zh-TW'` | UI 介面與語音合成語系（內建 `'zh-TW'`, `'en-US'`, `'ja-JP'`, `'ko-KR'`，亦支援自訂擴充語系）。 |
 | `i18nMessages` | `Record<string, TranslationDictionary>` | `{}` | 自訂多語系覆蓋或新增文字字典（支援平面點記號鍵、字串陣列與巢狀物件深層合併）。 |
 | `localeLabels` | `Record<string, Partial<LocaleLabelInfo>>` | `undefined` | 自訂各語系顯示標籤（`{ label, shortLabel }`），會與內建 `LOCALE_LABELS` 合併並轉發至 `i18nEngine`。 |
@@ -587,6 +590,9 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `systemContextTemplate` | `DynamicTextOrResolver` | `undefined` | 助理模式系統提示詞範本或動態解析器。 |
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | 陪伴模式系統提示詞範本或動態解析器。 |
 | `ragTemplate` | `DynamicTextOrResolver` | `undefined` | RAG 參考資料提示詞範本。 |
+| `languageRule` | `DynamicTextOrResolver` | `undefined` | 附加至系統提示詞的自訂語系約束規則。 |
+| `genderRule` | `DynamicTextOrResolver` | `undefined` | 附加至系統提示詞的自訂性別人設規則。 |
+| `buildLLMMessages` | `BuildLLMMessagesCallback` | `undefined` | 自訂覆寫或後處理送往 LLM 之 `LLMMessage[]` 對話陣列勾子。 |
 | `customContext` | `Record<string, unknown>` | `undefined` | 附加注入至提示詞的自訂上下文物件。 |
 | `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；全 8 個插槽皆可取得 `widget`：`brain`/`speech`/`tools`/`skin`/`tts`/`stt` 接收 `(options, widget)`，`ui` 接收 `(container, stageEl, i18nEngine, widget)`，`i18n` 接收 `(options, context?: CustomI18nContext)`（透過 `context.getWidget()` 延遲取得）。 |
 
@@ -598,22 +604,13 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `neuralVoice` | `string` | `''` | 指定之神經語音模型識別碼。 |
 | `startMode` | `EngineMode` (`'2d' \| '3d'`) | `'2d'` | 初始外觀渲染引擎：`'2d'` (Live2D) 或 `'3d'` (VRM)。 |
 | `fitMode` | `FitMode` (`'half' \| 'full'`) | `'full'` | 鏡頭構圖模式：`'half'` (半身) 或 `'full'` (全身)。 |
-| `skin2d` | `Skin2DConfig` | `{}` | 2D Live2D 縮放、位移與錨點配置。 |
-| `zoom` / `offsetX` / `offsetY` | `number` | 預設值 | `skin2d` 的快捷別名。 |
-| `anchor` | `Point2D` | `{ x: 0.5, y: 1.0 }` | 2D 模型的錨點座標。 |
-| `modelUrl` | `string` | 內建預設 | 2D Live2D `.model3.json` 檔案路徑或 URL。 |
-| `skin3d` | `Skin3DConfig` | `{}` | 3D VRM 鏡頭、空間變換與注視配置。 |
-| `camera` | `Skin3DCameraConfig` | 預設設定 | 3D 鏡頭參數（`fov`, `position`, `lookAt`）。 |
-| `modelTransform` | `Skin3DModelConfig` | 預設設定 | 3D 模型空間變換（`position`, `scale`, `rotation`）。 |
-| `pointerLook` | `boolean` | `true` | 是否啟用 3D 眼神注視隨滑鼠游標追蹤。 |
+| `live2dUrl` | `string` | 內建預設 | 2D Live2D `.model3.json` 檔案路徑或 URL。 |
 | `vrmUrl` | `string` | 內建預設 | 3D VRM `.vrm` 模型檔案路徑或 URL。 |
+| `skin2d` | `Skin2DConfig` | `{}` | 2D Live2D 配置物件（支援巢狀 `zoom`、`offsetX`、`offsetY`、`anchor`、`tapMotions`、`motionMap`、`expressionMap` 與 `half`/`full` 構圖覆寫）。 |
+| `skin3d` | `Skin3DConfig` | `{}` | 3D VRM 配置物件（支援巢狀 `camera`、`modelTransform`、`pointerLook`、`tapGestures`、`idlePool`、`idleVariants`、`talkingPool`、`greetings`、`gestures`、`expressionMap` 與 `half`/`full` 構圖覆寫）。 |
 | `enableModelDrop` | `boolean` | `false` | 是否允許拖曳 `.vrm` 檔案換裝（基於安全考量預設關閉）。 |
 | `enableSkinModeToggle` | `boolean` | `true` | 當同時具備 2D 與 3D 模型時是否顯示 2D/3D 外觀模式切換按鈕。 |
 | `gesture` | `SkinUnifiedGestureHandler` | `undefined` | 全域統一動作攔截器 `(engine, gestureName, context) => Promise<void> \| void`，可自訂動作邏輯或委派至 `context.gesture2D` / `context.gesture3D`。 |
-| `tapGestures` | `string[] \| Skin3DActionConfig[]` | `['goodbye', 'bow', 'waiting']` (3D) | 點擊虛擬人時隨機播放的動作清單。3D 與 2D 皆可作為點擊動作來源，亦支援物件設定如 `{ name: 'waiting', pointerLook: false }`。 |
-| `tapMotions` | `string[]` | `undefined` | Live2D 2D 專屬的隨機點擊動作群組名稱陣列。 |
-| `motionMap` | `Record<string, string>` | `{}` | Live2D 2D 自訂動作對照表（例如 `{ wave: 'SpecialWave' }`）。 |
-| `expressionMap` | `Record<string, string>` | `{}` | 2D/3D 通用自訂語意表情對照表（例如 `{ happy: 'MyCustomSmile' }`）。 |
 
 ### 建議問題與問候語設定
 
@@ -625,7 +622,9 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `suggestedTitle` | `LocalizableOrResolver<string>` | 內建預設 | 推薦問題區塊的標題文字。 |
 | `companionSuggestedTitle` | `LocalizableOrResolver<string>` | 內建預設 | 陪伴模式推薦問題區塊標題文字。 |
 | `assistantSuggestedTitle` | `LocalizableOrResolver<string>` | 內建預設 | 助理模式推薦問題區塊標題文字。 |
-| `greeting` / `welcomeText` | `LocalizableOrResolver<string>` | 內建預設 | 點擊問候語音與初次啟動歡迎訊息。 |
+| `greeting` / `welcomeText` | `LocalizableOrResolver<string>` | 內建預設 | 通用點擊問候語音與初次啟動歡迎訊息。 |
+| `assistantGreeting` / `companionGreeting` | `LocalizableOrResolver<string>` | 內建預設 | 助理／陪伴模式專屬點擊問候語覆寫。 |
+| `assistantWelcomeText` / `companionWelcomeText` | `LocalizableOrResolver<string>` | 內建預設 | 助理／陪伴模式專屬啟動歡迎訊息覆寫。 |
 | `fallback` | `FallbackResponseConfig` | 內建預設 | 通用兜底回覆設定（單句、語句陣列、多語系字典或函式；於未命中 AI 與知識庫時作為最低層自訂兜底）。 |
 | `assistantFallback` | `FallbackResponseConfig` | 內建預設（每語系 2 句） | 助理模式兜底回覆設定（優先於通用 `fallback`，低於 `modes.assistant.fallback`）。 |
 | `companionFallback` | `FallbackResponseConfig` | 內建預設（每語系 4 句） | 陪伴模式兜底回覆設定（優先於通用 `fallback`，低於 `modes.companion.fallback`）。 |
@@ -652,6 +651,10 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onSpeakEnd` | `() => void` | 整段語音佇列全部播放結束時觸發 1 次。 |
 | `onInterrupt` | `() => void` | 使用者語音插話打斷（Barge-in）進行中的回覆／串流朗讀時觸發。 |
 | `onEmotionChange` | `(emotion: string, ...args: unknown[]) => void` | 虛擬人臉部情緒隨大腦語意分析變化時觸發（由大腦 `onSentimentChange` 驅動 `skinEngine.setEmotion` 後轉發）。 |
+| `onLlmLoading` | `(...args: unknown[]) => void` | 瀏覽器內建 WebLLM 開始載入模型權重時觸發。 |
+| `onLlmLoadProgress` | `(progress: number, text?: string, ...args: unknown[]) => void` | 瀏覽器內建 WebLLM 下載／初始化進度更新時觸發。 |
+| `onLlmLoaded` | `(llm?: unknown, ...args: unknown[]) => void` | 瀏覽器內建 WebLLM 載入完成並就緒時觸發。 |
+| `onLlmLoadError` | `(error: Error, ...args: unknown[]) => void` | 瀏覽器內建 WebLLM 載入失敗時觸發（同時匯流至 `onError`）。 |
 | `onLlmChatting` | `(...args: unknown[]) => void` | 瀏覽器內建 WebLLM 發起非串流對話推論時觸發。 |
 | `onLlmStreamChatting` | `(...args: unknown[]) => void` | 瀏覽器內建 WebLLM 發起串流對話推論時觸發。 |
 | `onStreamStart` | `() => void` | 大腦 LLM 串流生成開始時觸發。 |
@@ -668,6 +671,8 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onAddChatMessage` | `(item: ChatLogItem) => void` | 新對話訊息加入面板時觸發。 |
 | `onUpdateChatMessage` | `(item: ChatLogItem) => void` | 既有對話訊息更新時觸發。 |
 | `onChatHistoryChange` | `(history: ChatLogItem[]) => void` | 對話歷史紀錄清單發生變更時觸發。 |
+| `onRenderHistory` | `() => void` | 歷史紀錄面板每次重新渲染時觸發之選填勾子。 |
+| `onSpokenDisplayTextTimeout` | `() => void` | 對話氣泡自動淡出逾時計時器到期時觸發。 |
 | `onSummaryUpdate` | `(summary: string) => void` | 記憶背景滾動摘要重新產出新內容時觸發（接收摘要字串，與布林狀態 `onSummarizingChange` 區隔）。 |
 | `onMicStateChange` | `(isListening: boolean, isContinuousSession: boolean) => void` | 麥克風錄音狀態切換時觸發。 |
 | `onVoiceStatusChange` | `(isContinuousSession: boolean, text?: string, state?: string, level?: number) => void` | 即時語音對話狀態切換時觸發。 |
@@ -697,6 +702,8 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onModelChangeError` | `(error?: Error) => void` | 2D / 3D 外觀模式切換失敗時觸發。 |
 | `onVrmFileChangeSuccess` | `(vrmUrl?: string) => void` | 拖曳替換 `.vrm` 模型檔案載入成功時觸發。 |
 | `onVrmFileChangeFail` | `(error: Error) => void` | 拖曳替換 `.vrm` 模型檔案載入失敗時觸發。 |
+| `on2DError` | `(error: unknown, ...args: unknown[]) => void` | 2D Live2D 初始化或渲染發生例外時觸發（同時匯流至 `onError`）。 |
+| `on3DError` | `(error: unknown, ...args: unknown[]) => void` | 3D VRM 初始化或渲染發生例外時觸發（同時匯流至 `onError`）。 |
 | `onError` | `(error: Error, widget: AiAvatarWidget) => void` | 全域錯誤匯流回呼：涵蓋 2D/3D 渲染、VRM 載入、WebLLM 載入、AI Provider 連線、手勢播放、2D/3D 模式切換、回答管線例外，以及未指定 `onToolError` 時的工具執行例外。 |
 
 ---
@@ -1336,10 +1343,10 @@ widget.skinEngine?.setEmotion('happy');
 widget.applyEmotionFromText?.('這真是個令人開心的好消息！');
 
 // 播放統一語意動作 (2D/3D 自動同構適配)
-widget.playGesture?.('bow');
+await widget.playGesture('bow');
 
 // 程式化觸發全身點擊互動 (播放隨機點擊動作並朗讀問候語)
-widget.tap?.();
+widget.tap();
 ```
 
 #### 🎬 3D 動作池與性別層疊繼承 (Action Pools & Cascade Gender Inheritance)
@@ -1424,22 +1431,33 @@ const widget = await initAvatarBot({
 });
 ```
 
-#### 👆 點擊動作清單與自訂映射 (`tapGestures`, `motionMap`, `expressionMap`)
+#### 👆 點擊動作清單與自訂映射 (`skin3d.tapGestures`, `skin2d.motionMap`, `expressionMap`)
 
 ```typescript
 const widget = await initAvatarBot({
   container: document.getElementById('avatar-container'),
-  // 點擊虛擬人時隨機播放的動作列表
-  tapGestures: ['bow', 'goodbye', 'nod'],
-  // 2D Live2D 專屬自訂動作名稱對照表 (外部名稱 ➔ 模型內建 Group)
-  motionMap: {
-    greeting: 'Tap',
-    special_dance: 'DanceGroup'
+  skin2d: {
+    // Live2D 2D 點擊時隨機播放的動作群組名稱
+    tapMotions: ['Tap', 'TapBody'],
+    // 2D Live2D 專屬自訂動作名稱對照表 (外部名稱 ➔ 模型內建 Group)
+    motionMap: {
+      greeting: 'Tap',
+      special_dance: 'DanceGroup'
+    },
+    // 2D Live2D 自訂語意表情對照表 (情緒名稱 ➔ 模型表情名稱)
+    expressionMap: {
+      happy: 'MyCustomSmile',
+      angry: 'f08'
+    }
   },
-  // 2D / 3D 通用自訂語意表情對照表 (情緒名稱 ➔ 模型表情名稱)
-  expressionMap: {
-    happy: 'MyCustomSmile',
-    angry: 'f08'
+  skin3d: {
+    // 3D VRM 點擊虛擬人時隨機播放的動作列表
+    tapGestures: ['bow', 'goodbye', 'waiting'],
+    // 3D VRM 自訂語意表情對照表
+    expressionMap: {
+      happy: 'happy',
+      angry: 'angry'
+    }
   }
 });
 ```
@@ -1764,7 +1782,7 @@ const unsubscribe = i18n.subscribe('locale', (newLocale, prevLocale) => {
 yarn test:typecheck
 yarn lint
 
-# 2. 執行 Vitest 單元測試（44 個測試套件共 755 項測試，涵蓋大腦推論、語音、外觀、工具、記憶、UI、Store、協調器，100% 通過）
+# 2. 執行 Vitest 全量單元與跨引擎整合測試（涵蓋大腦推論、語音、外觀、工具、記憶、UI、Store、協調器）
 yarn test:unit
 
 # 3. Vitest 監聽與視覺化 UI 儀表板
@@ -1815,7 +1833,7 @@ yarn test:smoke
 ## ❓ 常見問題 (FAQ)
 
 ### Q1: `@ai-avatar-bot/sdk` 與早期 `vanilla-js` 原型的關係與演進？
-> **A:** 本專案早期曾以純 JavaScript（`vanilla-js`）進行多引擎架構驗證，在確認功能成熟健全後，該原型已於 Commit [`2e4cb12a4c689d8dc98a814211279ce0cb3ebf59`](https://github.com/archer102125220/ai-avatar-bot/commit/2e4cb12a4c689d8dc98a814211279ce0cb3ebf59)（Tag: `archive/vanilla-js-baseline`）完成階段性使命並封存歸檔。目前的 `@ai-avatar-bot/sdk` 為單一核心事實來源（Single Source of Truth），採用 100% 原生 TypeScript 撰寫，具備更極致的輕量化（核心 223KB）、完善的型別約束與 Subpath 導出，且編譯出的標準 ESM/CJS/IIFE 產物可讓純 JavaScript 專案無縫直接使用。
+> **A:** 本專案早期曾以純 JavaScript（`vanilla-js`）進行多引擎架構驗證，在確認功能成熟健全後，該原型已於 Commit [`2e4cb12a4c689d8dc98a814211279ce0cb3ebf59`](https://github.com/archer102125220/ai-avatar-bot/commit/2e4cb12a4c689d8dc98a814211279ce0cb3ebf59)（Tag: `archive/vanilla-js-baseline`）完成階段性使命並封存歸檔。目前的 `@ai-avatar-bot/sdk` 為單一核心事實來源（Single Source of Truth），採用 100% 原生 TypeScript 撰寫，具備極致輕量化的模組核心、完善的型別約束與 Subpath 導出，且編譯出的標準 ESM/CJS/IIFE 產物可讓純 JavaScript 專案無縫直接使用。
 
 ### Q2: 是否能在無預設 UI（無頭模式 Headless）下使用？
 > **A:** 可以！初始化時傳入 `isMinimal: true` 即可隱藏預設懸浮窗與氣泡，接著可完全使用 React、Vue、Svelte 繪製專屬介面，並透過 `widget.handleUser()` 及訂閱 `widget.speechEngine` 與之互動。
@@ -1919,6 +1937,11 @@ yarn test:smoke
     - 打通 `widget.reasoning`（`ReasoningOptions`）全鏈路響應式資料驅動（共用 `normalizeReasoningOptions` 支援部分欄位合併、`rootStore.subscribe('reasoning')`、`pipeline-stream.ts` 動態讀取 `showThinkingInBubble`、`ai-provider.ts` & `web-llm.ts` 動態讀取 `brain.reasoning`）。
     - 修復 `onBrainFallback` `this === widget` 綁定、補齊啟動時 `modes[avatarMode].voice` 優先套用與切回基準音色還原、將 `widget.onError` 擴展覆蓋所有子引擎錯誤（含未傳 `options.onToolError` 時的條件式 fallback），並於 `pipeline-stream.ts` 實作跨打包器安全之非生產環境 `console.warn`（搭配 `vite.iife.config.ts` 顯式 `define`）。
     - 完成 `TODO-8` 全 8 個 `CustomEnginesConfig` 插槽：`tts`/`stt` 薄轉接器傳入 `(options, widget)`、`ui` 調整啟動時序於第 4 參數傳入完整 `widget`、`i18n` 補上選填 `CustomI18nContext`（`{ getWidget }`）；並於 `docs/API_NAMING_CONVENTIONS.md` §5 補錄知識庫 3 組雙別名 ADR 與 `reasoning` 設定／輸出語意區隔。
+  - **正式版前協調器終檢、子引擎獨立運作與部分取代強化（2026-12-15 ✅）**：
+    - `llmMaxTokens` 正名為 `webLlmMaxTokens`；移除冗餘 `widget.setAiProviderHeaders()`（統一使用 `widget.aiProviderHeaders = ...`）；以三層同構 `FallbackResponseConfig`（`modes[mode].fallback` ➔ `assistantFallback`/`companionFallback` ➔ 通用 `fallback` ➔ 內建多語預設）搭配不重複抽取 `fallbackIndex` 與 `resetFallback()` 取代死參數 `*FallbackContext`；收緊 `widget.playGesture`、`widget.tap` 與 `AvatarBotStoreState.reasoning` 為必填。
+    - 確立情緒雙層分工：大腦全面收斂為領域中立的 `onSentimentChange`，頂層 `AvatarBotOptions` 補齊 `onEmotionChange`、`onInterrupt`、`onLlmChatting`、`onLlmStreamChatting`、`onAiProviderChatting` 與 `onAiProviderStreamChatting` 透傳。
+    - 補齊子引擎單獨運作（`initBrainEngine` 內建 `reasoning` 正規化與部分合併、`initDefaultTTSEngine` / `initSpeechEngine` 自動依 `(locale, gender)` 推導 `neuralVoice`、`setHistoryOpen`/`renderHistory` 容錯）與 `customEngines.*` 全插槽部分取代防護（Headless `ui`、精簡 `speech`、無 `subscribe` 之 `tts`、`tools`/`brain` 守衛，納入整合測試 Chain 7）。
+    - 抽離零依賴內部工具 `core/utils.ts`（`isNonProductionEnv()`），對 `NormalizedOptionsResult.options` 導入編譯期白名單 `KNOWN_AVATAR_BOT_OPTION_KEYS`（非生產環境輸出 `console.warn`）＋ `Object.freeze()`，移除 `core/orchestrator/types.ts` 重複常數值匯出，共用 `notifyWidgetError()` 並修復過期 `speechEngine` 捕獲競態。
 
 ### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
 - **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。
