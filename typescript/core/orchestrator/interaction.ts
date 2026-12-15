@@ -10,6 +10,12 @@ import type {
   SkinEngine
 } from './types';
 
+/**
+ * Default Live2D motion group name used as a fallback when tapping the avatar.
+ * Module-private constant; not exported as part of the public SDK API.
+ */
+const LIVE2D_DEFAULT_TAP_MOTION = 'Tap';
+
 export interface TapAvatarParams {
   widget?: AiAvatarWidget;
   getWidget?: () => AiAvatarWidget;
@@ -62,7 +68,7 @@ export function createTapAvatarHandler({
         { motion?: (name: string) => void } | undefined;
       if (typeof avatarModel?.motion === 'function') {
         try {
-          avatarModel.motion('Tap');
+          avatarModel.motion(LIVE2D_DEFAULT_TAP_MOTION);
         } catch (error) {
           console.warn('[AvatarBot] avatarModel.motion Tap failed:', error);
         }
@@ -86,14 +92,26 @@ export function createTapAvatarHandler({
       locale: currentLocale
     };
 
-    const modesRecord =
+    const brainModes =
+      typeof brainEngine?.modes === 'object' && brainEngine.modes !== null
+        ? (brainEngine.modes as Record<
+            string,
+            { greeting?: unknown } | undefined
+          >)
+        : null;
+    const stateModes = rootStore.getState().modes;
+    const optionModes =
       typeof options.modes === 'object' && options.modes !== null
-        ? (options.modes as Record<string, unknown>)
+        ? (options.modes as Record<string, { greeting?: unknown } | undefined>)
         : null;
     const currentModeConfig =
-      modesRecord !== null
-        ? (modesRecord[currentAvatarMode] as { greeting?: unknown } | undefined)
-        : undefined;
+      brainModes?.[currentAvatarMode] ??
+      (typeof stateModes === 'object' && stateModes !== null
+        ? (stateModes as Record<string, { greeting?: unknown } | undefined>)[
+            currentAvatarMode
+          ]
+        : undefined) ??
+      optionModes?.[currentAvatarMode];
 
     if (
       typeof currentModeConfig?.greeting !== 'undefined' &&

@@ -58,7 +58,7 @@ export async function initAvatarBot(
   });
 
   const {
-    rawOptions: options,
+    options,
     container,
     rootStore,
     i18nEngine,

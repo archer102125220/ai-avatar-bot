@@ -18,6 +18,7 @@ import {
   DEFAULT_AI_PROVIDER_MODEL,
   DEFAULT_AI_PROVIDER_MAX_TOKENS,
   DEFAULT_TTS_ENDPOINT,
+  DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   ENGINE_MODE_MAP,
   AI_PROVIDER_STATUS_MAP
 } from '@/core/constants';
@@ -29,7 +30,7 @@ import {
   applyHiddenFallback,
   type UiDom
 } from '@/core/ui';
-import { callOptionEvent } from './options';
+import { callOptionEvent, notifyWidgetError } from './options';
 import type {
   BrainEngine,
   BrainEngineOptions,
@@ -71,28 +72,10 @@ import type {
 import type { StreamPipeline } from './pipeline-stream';
 
 /**
- * Normalizes an arbitrary error value into an `Error` instance and forwards it to `widget.onError`.
+ * Event name emitted by `pixi-live2d-display` Live2DModel when a hit area is tapped.
+ * Module-private constant; not exported as part of the public SDK API.
  */
-function notifyWidgetError(
-  widget: AiAvatarWidget,
-  error: unknown,
-  fallbackMessage = ''
-): void {
-  if (typeof widget?.onError === 'function') {
-    const errObj =
-      error instanceof Error
-        ? error
-        : new Error(
-            typeof error === 'object' &&
-              error !== null &&
-              'message' in error &&
-              typeof (error as { message?: unknown }).message === 'string'
-              ? (error as { message: string }).message
-              : String(error || fallbackMessage)
-          );
-    widget.onError(errObj, widget);
-  }
-}
+const LIVE2D_HIT_EVENT = 'hit';
 
 export interface SetupI18nParams {
   options: AvatarBotOptions;
@@ -629,7 +612,6 @@ export async function setupBrainEngine({
       aiProvider?: unknown,
       ...args: unknown[]
     ) {
-      const { brainEngine, speechEngine } = getEngines();
       const uiDom = getUiDom();
       const isConnectionSuccessful =
         typeof response === 'object' &&
@@ -685,14 +667,16 @@ export async function setupBrainEngine({
       }
       if (isConnectionSuccessful === true) {
         setTimeout(() => {
-          if (speechEngine !== null && typeof speechEngine === 'object') {
-            speechEngine.spokenDisplayText =
+          const { brainEngine: currentBrain, speechEngine: currentSpeech } =
+            getEngines();
+          if (currentSpeech !== null && typeof currentSpeech === 'object') {
+            currentSpeech.spokenDisplayText =
               typeof i18nEngine?.t === 'function'
                 ? i18nEngine.t('brain.aiProvider.connectedMsg', {
-                    model: brainEngine?.aiProvider?.model
+                    model: currentBrain?.aiProvider?.model
                   })
                 : '已接上 AI 伺服器大腦（' +
-                  brainEngine?.aiProvider?.model +
+                  currentBrain?.aiProvider?.model +
                   '）🧠 問我問題吧！';
           }
         }, 1300);
@@ -1605,7 +1589,7 @@ export async function setupSkinEngine({
       const enableSkinModeToggle =
         typeof rootState.enableSkinModeToggle === 'boolean'
           ? rootState.enableSkinModeToggle
-          : true;
+          : DEFAULT_ENABLE_SKIN_MODE_TOGGLE;
 
       initSkinModeChangeButton(widget, {
         has2D: currentSkin?.has2D === true,
@@ -1699,7 +1683,7 @@ export async function setupSkinEngine({
       ...args: unknown[]
     ) {
       const uiDom = getUiDom();
-      const { skinEngine: currentSkin, speechEngine } = getEngines();
+      const { skinEngine: currentSkin } = getEngines();
       if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
         if (currentSkin?.engineMode === ENGINE_MODE_MAP.threeDimensional) {
           uiDom.skinModeButtonEl.textContent = '3D';
@@ -1713,8 +1697,13 @@ export async function setupSkinEngine({
         currentSkin.avatarModel !== null &&
         typeof currentSkin.avatarModel.on === 'function'
       ) {
-        currentSkin.avatarModel.on('hit', () => {
-          speechEngine?.triggerTap();
+        currentSkin.avatarModel.on(LIVE2D_HIT_EVENT, () => {
+          const { speechEngine } = getEngines();
+          if (typeof speechEngine?.triggerTap === 'function') {
+            speechEngine.triggerTap();
+          } else if (typeof widget?.tap === 'function') {
+            widget.tap();
+          }
         });
       }
       if (

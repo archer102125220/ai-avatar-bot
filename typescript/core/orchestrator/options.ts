@@ -1,3 +1,4 @@
+import { isNonProductionEnv } from '@/core/utils';
 import {
   initI18nEngine,
   type LocaleLabelInfo,
@@ -28,6 +29,7 @@ import {
   type AiProviderPingStrategy
 } from '@/core/constants';
 import type {
+  AiAvatarWidget,
   AvatarBotOptions,
   AvatarBotStore,
   AvatarBotStoreState,
@@ -56,8 +58,200 @@ export function callOptionEvent<T = unknown>(
   return undefined;
 }
 
+/**
+ * Normalizes an arbitrary error value into an `Error` instance and forwards it to `widget.onError`.
+ */
+export function notifyWidgetError(
+  widget: AiAvatarWidget | null | undefined,
+  error: unknown,
+  fallbackMessage = ''
+): void {
+  if (typeof widget?.onError === 'function') {
+    const errObj =
+      error instanceof Error
+        ? error
+        : new Error(
+            typeof error === 'object' &&
+              error !== null &&
+              'message' in error &&
+              typeof (error as { message?: unknown }).message === 'string'
+              ? (error as { message: string }).message
+              : String(error || fallbackMessage)
+          );
+    widget.onError(errObj, widget);
+  }
+}
+
+/**
+ * Compile-time enforced whitelist of all valid `AvatarBotOptions` keys.
+ * Adding, renaming, or removing any property on `AvatarBotOptions` requires
+ * keeping this table strictly in sync.
+ */
+const KNOWN_AVATAR_BOT_OPTION_KEYS: Record<keyof AvatarBotOptions, true> = {
+  container: true,
+  enableAiProvider: true,
+  aiProviderBaseUrl: true,
+  aiProviderModel: true,
+  aiProviderHeaders: true,
+  aiProviderCreateFetchOptions: true,
+  aiProviderCreateFetchPayload: true,
+  aiProviderResponseFormat: true,
+  aiProviderMaxTokens: true,
+  aiProviderIsStream: true,
+  aiProviderPingUrl: true,
+  aiProviderChatUrl: true,
+  aiProviderAutoPing: true,
+  aiProviderExtractToolCalls: true,
+  neuralVoice: true,
+  assistantKnowledgeUrl: true,
+  knowledgeUrl: true,
+  sharedKnowledgeUrl: true,
+  companionKnowledgeUrl: true,
+  assistantKnowledge: true,
+  knowledge: true,
+  sharedKnowledge: true,
+  companionKnowledge: true,
+  knowledgeLimit: true,
+  ragTopK: true,
+  knowledgeFilter: true,
+  live2dUrl: true,
+  ttsEndpoint: true,
+  webLlmModel: true,
+  webLlmFallbackModel: true,
+  enableOomFallback: true,
+  webLlmMaxTokens: true,
+  webLlmIsStream: true,
+  preloadWebLLM: true,
+  autoFallbackWebLLM: true,
+  enableAutoContinue: true,
+  maxAutoContinuations: true,
+  autoContinueMode: true,
+  autoContinuePrompt: true,
+  avatarMode: true,
+  isolateModeHistory: true,
+  enableMemory: true,
+  maxHistoryTurns: true,
+  memoryKey: true,
+  memoryAdapter: true,
+  modes: true,
+  startMode: true,
+  fitMode: true,
+  skin2d: true,
+  vrmUrl: true,
+  skin3d: true,
+  enableModelDrop: true,
+  enableSkinModeToggle: true,
+  gesture: true,
+  isMinimal: true,
+  isIframe: true,
+  locale: true,
+  i18nMessages: true,
+  localeLabels: true,
+  gender: true,
+  brainGender: true,
+  speechGender: true,
+  skinGender: true,
+  fallback: true,
+  assistantFallback: true,
+  companionFallback: true,
+  customEngines: true,
+  compression: true,
+  systemContextTemplate: true,
+  companionSystemContextTemplate: true,
+  ragTemplate: true,
+  customContext: true,
+  languageRule: true,
+  genderRule: true,
+  tools: true,
+  reasoning: true,
+  enableEmotionTools: true,
+  emotionToolsOptions: true,
+  enableGestureTools: true,
+  gestureToolsOptions: true,
+  confirmationTimeoutMs: true,
+  buildLLMMessages: true,
+  welcomeText: true,
+  companionWelcomeText: true,
+  assistantWelcomeText: true,
+  greeting: true,
+  companionGreeting: true,
+  assistantGreeting: true,
+  suggestedQuestions: true,
+  companionSuggestedQuestions: true,
+  assistantSuggestedQuestions: true,
+  suggestedTitle: true,
+  companionSuggestedTitle: true,
+  assistantSuggestedTitle: true,
+  onReady: true,
+  onMinimalTrigger: true,
+  onError: true,
+  onTapAvatar: true,
+  onLlmLoading: true,
+  onLlmLoadProgress: true,
+  onLlmLoaded: true,
+  onLlmLoadError: true,
+  onLlmOomFallback: true,
+  onLlmChatting: true,
+  onLlmStreamChatting: true,
+  onReasoningStart: true,
+  onReasoningChunk: true,
+  onReasoningEnd: true,
+  onAiProviderConnecting: true,
+  onAiProviderConnected: true,
+  onAiProviderError: true,
+  onAiProviderChatting: true,
+  onAiProviderStreamChatting: true,
+  onAddChatMessage: true,
+  onUpdateChatMessage: true,
+  onChatHistoryChange: true,
+  onSpokenDisplayTextChange: true,
+  onSpokenDisplayTextTimeout: true,
+  onMicStateChange: true,
+  onVoiceStatusChange: true,
+  onLocaleChange: true,
+  onSpeakStart: true,
+  onSpeaking: true,
+  onSpeakEnd: true,
+  onInterrupt: true,
+  onEmotionChange: true,
+  onStreamStart: true,
+  onStreamChunk: true,
+  onStreamEnd: true,
+  onAutoContinueStart: true,
+  onAutoContinueWait: true,
+  onAutoContinueResume: true,
+  onAutoContinueEnd: true,
+  onSummaryUpdate: true,
+  onSummarizingChange: true,
+  onBrainFallback: true,
+  onToolCall: true,
+  onToolOffer: true,
+  onToolInputRequired: true,
+  onToolAmbiguous: true,
+  onToolConfirm: true,
+  onToolCancel: true,
+  onToolExecute: true,
+  onToolResult: true,
+  onToolEvent: true,
+  onToolNotFound: true,
+  onToolError: true,
+  onSetHistoryOpen: true,
+  onRenderHistory: true,
+  onSpokenAudioPlayNow: true,
+  on3DError: true,
+  on2DError: true,
+  onVrmFileChangeFail: true,
+  onVrmFileChangeSuccess: true,
+  onGestureStart: true,
+  onGestureEnd: true,
+  onGestureError: true,
+  onModelChangeStart: true,
+  onModelChangeEnd: true,
+  onModelChangeError: true
+};
+
 export interface NormalizedOptionsResult {
-  rawOptions: AvatarBotOptions;
+  options: Readonly<AvatarBotOptions>;
   container: HTMLElement;
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
@@ -302,15 +496,36 @@ export function normalizeOptions(
     rawOptions.aiProviderHeaders
   );
 
-  const normalizedRawOptions: AvatarBotOptions = {
-    ...rawOptions,
+  const pickedKnownOptions: Record<string, unknown> = {};
+  const unknownOptionKeys: string[] = [];
+
+  for (const key of Object.keys(rawOptions)) {
+    if (
+      Object.prototype.hasOwnProperty.call(KNOWN_AVATAR_BOT_OPTION_KEYS, key)
+    ) {
+      pickedKnownOptions[key] = (rawOptions as Record<string, unknown>)[key];
+    } else {
+      unknownOptionKeys.push(key);
+    }
+  }
+
+  if (unknownOptionKeys.length > 0 && isNonProductionEnv() === true) {
+    console.warn(
+      `[AvatarBot] Unknown option key(s) ignored in initAvatarBot: ${unknownOptionKeys.join(', ')}`
+    );
+  }
+
+  // TODO: 日後評估將「呼叫端純原始輸入」與「SDK 正規化結果（reasoning / aiProviderAutoPing / aiProviderHeaders）」進一步分層，
+  // 讓開發者在 Console log 或逐步除錯檢閱時能一眼分辨各屬性來源。
+  const normalizedOptions: Readonly<AvatarBotOptions> = Object.freeze({
+    ...(pickedKnownOptions as AvatarBotOptions),
     reasoning: safeReasoning,
     aiProviderAutoPing: safeAiProviderAutoPing,
     aiProviderHeaders: safeAiProviderHeaders
-  };
+  });
 
   return {
-    rawOptions: normalizedRawOptions,
+    options: normalizedOptions,
     container,
     rootStore,
     i18nEngine,

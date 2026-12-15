@@ -112,10 +112,11 @@ describe('Orchestrator Options & Configuration', () => {
         mode: 'auto',
         showThinkingInBubble: true
       });
-      expect(normalized.rawOptions.reasoning).toEqual({
+      expect(normalized.options.reasoning).toEqual({
         mode: 'auto',
         showThinkingInBubble: true
       });
+      expect(Object.isFrozen(normalized.options)).toBe(true);
     });
 
     it('should sanitize and normalize reasoning options correctly', () => {
@@ -128,7 +129,7 @@ describe('Orchestrator Options & Configuration', () => {
           showThinkingInBubble: false
         }
       });
-      expect(normCustom.rawOptions.reasoning).toEqual({
+      expect(normCustom.options.reasoning).toEqual({
         mode: 'never',
         showThinkingInBubble: false
       });
@@ -144,7 +145,7 @@ describe('Orchestrator Options & Configuration', () => {
           showThinkingInBubble: true
         }
       });
-      expect(normInvalid.rawOptions.reasoning?.mode).toBe('auto');
+      expect(normInvalid.options.reasoning?.mode).toBe('auto');
 
       const normDirective = normalizeOptions({
         container,
@@ -153,7 +154,7 @@ describe('Orchestrator Options & Configuration', () => {
           promptDirective: 'Custom directive'
         }
       });
-      expect(normDirective.rawOptions.reasoning?.promptDirective).toBe(
+      expect(normDirective.options.reasoning?.promptDirective).toBe(
         'Custom directive'
       );
     });
@@ -337,7 +338,7 @@ describe('Orchestrator Options & Configuration', () => {
         customEngines: customEngines as unknown as CustomEnginesConfig
       });
 
-      expect(norm.rawOptions.customEngines).toBe(customEngines);
+      expect(norm.options.customEngines).toBe(customEngines);
     });
 
     it('should test preloadWebLLM, autoFallbackWebLLM, autoContinuePrompt function, and specific component gender overrides', () => {
@@ -379,7 +380,7 @@ describe('Orchestrator Options & Configuration', () => {
       expect(state.speechGender).toBe('male');
     });
 
-    it('should sanitize aiProviderHeaders in normalizedRawOptions and never store them in rootStore', () => {
+    it('should sanitize aiProviderHeaders in normalized options and never store them in rootStore', () => {
       const container = document.createElement('div');
       const dirtyHeaders: Record<string, unknown> = {
         Authorization: 'Bearer secret-bot-token',
@@ -392,11 +393,12 @@ describe('Orchestrator Options & Configuration', () => {
         aiProviderHeaders: dirtyHeaders as unknown as Record<string, string>
       });
 
-      // Valid headers sanitized into normalizedRawOptions
-      expect(norm.rawOptions.aiProviderHeaders).toEqual({
+      // Valid headers sanitized into frozen options snapshot
+      expect(norm.options.aiProviderHeaders).toEqual({
         Authorization: 'Bearer secret-bot-token',
         'X-Custom-Key': 'custom-val'
       });
+      expect(Object.isFrozen(norm.options)).toBe(true);
 
       // Security check: rootStore must NOT hold sensitive headers
       const state = norm.rootStore.getState();

@@ -57,11 +57,9 @@ import type {
   EmotionToolsPluginOptions,
   GestureToolsPluginOptions
 } from '@/core/plugins';
-import {
-  AI_PROVIDER_PING_STRATEGY_MAP,
-  AI_PROVIDER_STATUS_MAP,
-  type AiProviderPingStrategy,
-  type AiProviderStatus
+import type {
+  AiProviderPingStrategy,
+  AiProviderStatus
 } from '@/core/constants';
 import type {
   AvatarMode,
@@ -708,8 +706,8 @@ export interface AvatarBotOptions {
  * Controller instance returned after initializing the AI Avatar Bot widget.
  */
 export interface AiAvatarWidget {
-  /** Readonly initialization options snapshot. */
-  readonly options: AvatarBotOptions;
+  /** Readonly initialization options snapshot (frozen at runtime). */
+  readonly options: Readonly<AvatarBotOptions>;
   /** Available persona modes list. */
   readonly availableModes: string[];
   /** Whether the AI Provider has been successfully verified and is ready for inference. */
@@ -906,5 +904,3 @@ export type {
   AiProviderPingStrategy,
   AiProviderStatus
 };
-
-export { AI_PROVIDER_PING_STRATEGY_MAP, AI_PROVIDER_STATUS_MAP };

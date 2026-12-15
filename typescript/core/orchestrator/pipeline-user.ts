@@ -1,3 +1,4 @@
+import { notifyWidgetError } from './options';
 import type {
   AiAvatarWidget,
   AvatarBotStore,
@@ -193,13 +194,7 @@ export function createUserPipeline({
         currentSpeech.isProcessing = false;
       }
       const resolvedWidget = resolveWidget();
-      if (typeof resolvedWidget?.onError === 'function') {
-        const errObj =
-          error instanceof Error
-            ? error
-            : new Error(String(error || 'Answer pipeline error'));
-        resolvedWidget.onError(errObj, resolvedWidget);
-      }
+      notifyWidgetError(resolvedWidget, error, 'Answer pipeline error');
     };
 
     if (typeof brainEngine?.answerQuestion === 'function') {

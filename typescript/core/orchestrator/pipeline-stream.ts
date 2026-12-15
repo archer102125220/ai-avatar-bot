@@ -1,4 +1,5 @@
 import { drainSentences } from '@/core/speech';
+import { isNonProductionEnv } from '@/core/utils';
 import { callOptionEvent } from './options';
 import type { AiAvatarWidget, AvatarBotOptions, GetEnginesFn } from './types';
 import type {
@@ -9,22 +10,6 @@ import type {
   ReasoningChunkInfo,
   ReasoningEndInfo
 } from '@/core/types';
-
-declare const process: { env: { NODE_ENV?: string } };
-
-/**
- * Detects whether the code is running in a non-production environment.
- * Preserves the literal `process.env.NODE_ENV` expression so downstream bundlers
- * (Vite / Nuxt / Next / Webpack) can statically replace and tree-shake it, while
- * safely falling back to `false` in bundler-less browser ESM CDN runtimes.
- */
-function isNonProductionEnv(): boolean {
-  try {
-    return process.env.NODE_ENV !== 'production';
-  } catch {
-    return false;
-  }
-}
 
 export interface AutoContinueState {
   isActive: boolean;

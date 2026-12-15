@@ -51,12 +51,20 @@ export function setupStoreSubscribers({
       typeof newAvatarMode === 'string'
     ) {
       brainEngine.avatarMode = newAvatarMode;
+    }
 
-      // 1. 模式專屬語音角色 (voice) 連動切換與切回還原
-      const modeConfig =
-        typeof brainEngine.modes === 'object' && brainEngine.modes !== null
-          ? brainEngine.modes[newAvatarMode]
+    // 1. 模式專屬語音角色 (voice) 連動切換與切回還原（優先讀 brainEngine.modes，並退回 rootStore.modes 兼容自訂精簡大腦）
+    if (typeof newAvatarMode === 'string' && newAvatarMode !== '') {
+      const brainModes =
+        typeof brainEngine?.modes === 'object' && brainEngine.modes !== null
+          ? brainEngine.modes
           : null;
+      const stateModes = rootStore.getState().modes;
+      const modeConfig =
+        brainModes?.[newAvatarMode] ??
+        (typeof stateModes === 'object' && stateModes !== null
+          ? stateModes[newAvatarMode]
+          : undefined);
       const modeVoice =
         typeof modeConfig === 'object' &&
         modeConfig !== null &&
