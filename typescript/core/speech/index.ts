@@ -2,7 +2,12 @@ import { DEFAULT_TTS_ENDPOINT, GENDER_MAP } from '@/core/constants';
 import { createBaseStore } from '@/core/store';
 import type { Gender } from '@/core/types';
 import { getSttMessage, initDefaultSTTEngine, validateSTTEngine } from './stt';
-import { splitSentences, initDefaultTTSEngine, validateTTSEngine } from './tts';
+import {
+  splitSentences,
+  localeVoice,
+  initDefaultTTSEngine,
+  validateTTSEngine
+} from './tts';
 import type {
   SpeechEngine,
   SpeechEngineOptions,
@@ -179,6 +184,24 @@ export async function initSpeechEngine(
   let sttEngine: STTEngine | null = null;
   let ttsEngine: TTSEngine | null = null;
 
+  const resolvedGender: Gender =
+    typeof options.getGender === 'function'
+      ? options.getGender()
+      : options.gender === GENDER_MAP.male ||
+          options.gender === GENDER_MAP.female
+        ? options.gender
+        : GENDER_MAP.female;
+
+  const resolvedLocale =
+    typeof options.locale === 'string' && options.locale !== ''
+      ? options.locale
+      : 'zh-TW';
+
+  const resolvedNeuralVoice =
+    typeof neuralVoice === 'string' && neuralVoice !== ''
+      ? neuralVoice
+      : localeVoice(resolvedLocale, resolvedGender);
+
   const store = createBaseStore<InternalSpeechStoreState>({
     isSpeaking: false,
     isListening: false,
@@ -188,28 +211,19 @@ export async function initSpeechEngine(
       seq: 0,
       options: {}
     },
-    gender:
-      typeof options.getGender === 'function'
-        ? options.getGender()
-        : options.gender === GENDER_MAP.male ||
-            options.gender === GENDER_MAP.female
-          ? options.gender
-          : GENDER_MAP.female,
+    gender: resolvedGender,
     ttsEndpoint:
       typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
         ? ttsEndpoint
         : DEFAULT_TTS_ENDPOINT,
-    neuralVoice,
+    neuralVoice: resolvedNeuralVoice,
     speakSeq: 0,
     isMuted: false,
     playbackRate: 1.0,
     isContinuousSession: false,
     isProcessing: false,
     assistantSpeechStartedAt: 0,
-    locale:
-      typeof options.locale === 'string' && options.locale !== ''
-        ? options.locale
-        : 'zh-TW'
+    locale: resolvedLocale
   });
 
   const emitSpeakStart = (audioText: string): void => {
@@ -366,7 +380,7 @@ export async function initSpeechEngine(
       typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
         ? ttsEndpoint
         : DEFAULT_TTS_ENDPOINT,
-    neuralVoice: neuralVoice,
+    neuralVoice: resolvedNeuralVoice,
     gender: store.getState().gender,
     locale: store.getState().locale,
     onSpokenDisplayTextChange: (audioText?: string) => {
@@ -434,6 +448,7 @@ export async function initSpeechEngine(
   if (ttsEngine === null) {
     ttsEngine = initDefaultTTSEngine(ttsOptions);
   }
+  syncNeuralVoiceFromTts();
 
   if (typeof ttsEngine.subscribe === 'function') {
     ttsEngine.subscribe('isSpeaking', (isSpeakingState: boolean) => {
@@ -503,7 +518,7 @@ export async function initSpeechEngine(
           ? newRate
           : 1.0;
       store.setState({ playbackRate: safeRate });
-      if (ttsEngine !== null) {
+      if (ttsEngine !== null && ttsEngine.playbackRate !== safeRate) {
         ttsEngine.playbackRate = safeRate;
       }
     },

@@ -3,7 +3,10 @@ import {
   type LocaleLabelInfo,
   type TranslationDictionary
 } from '@/core/i18n';
-import { sanitizeAiProviderHeaders } from '@/core/brain';
+import {
+  sanitizeAiProviderHeaders,
+  normalizeReasoningOptions
+} from '@/core/brain';
 import { localeVoice } from '@/core/speech';
 import { createBaseStore } from '@/core/store';
 import {
@@ -19,8 +22,6 @@ import {
   DEFAULT_AUTO_CONTINUE_MODE,
   DEFAULT_ENABLE_MEMORY,
   DEFAULT_ISOLATE_MODE_HISTORY,
-  DEFAULT_REASONING_OPTIONS,
-  REASONING_MODE_MAP,
   DEFAULT_AI_PROVIDER_STATUS,
   AI_PROVIDER_PING_STRATEGY_MAP,
   DEFAULT_AI_PROVIDER_PING_STRATEGY,
@@ -31,10 +32,11 @@ import type {
   AvatarBotStore,
   AvatarBotStoreState,
   CustomI18nContext,
-  I18nEngine,
-  ReasoningOptions
+  I18nEngine
 } from './types';
-import type { AvatarMode, Gender, ReasoningMode } from '@/core/types';
+import type { AvatarMode, Gender } from '@/core/types';
+
+export { normalizeReasoningOptions };
 
 /**
  * Safely invokes a user-defined event callback function with optional context and arguments.
@@ -52,70 +54,6 @@ export function callOptionEvent<T = unknown>(
     }
   }
   return undefined;
-}
-
-/**
- * Normalizes and validates AI reasoning configuration options.
- * When `baseReasoning` is provided, omitted fields inherit from `baseReasoning` before falling back to defaults.
- */
-export function normalizeReasoningOptions(
-  rawReasoning?: ReasoningOptions | null,
-  baseReasoning?: ReasoningOptions | null
-): ReasoningOptions & {
-  mode: ReasoningMode;
-  showThinkingInBubble: boolean;
-} {
-  const rawObj =
-    typeof rawReasoning === 'object' && rawReasoning !== null
-      ? rawReasoning
-      : undefined;
-  const baseObj =
-    typeof baseReasoning === 'object' && baseReasoning !== null
-      ? baseReasoning
-      : undefined;
-
-  const isValidMode = (mode: unknown): mode is ReasoningMode =>
-    mode === REASONING_MODE_MAP.always ||
-    mode === REASONING_MODE_MAP.never ||
-    mode === REASONING_MODE_MAP.auto;
-
-  const resolvedMode: ReasoningMode = isValidMode(rawObj?.mode)
-    ? rawObj.mode
-    : isValidMode(baseObj?.mode)
-      ? baseObj.mode
-      : DEFAULT_REASONING_OPTIONS.mode;
-
-  const resolvedShowThinkingInBubble: boolean =
-    typeof rawObj?.showThinkingInBubble === 'boolean'
-      ? rawObj.showThinkingInBubble
-      : typeof baseObj?.showThinkingInBubble === 'boolean'
-        ? baseObj.showThinkingInBubble
-        : DEFAULT_REASONING_OPTIONS.showThinkingInBubble;
-
-  const isValidPromptDirective = (
-    directive: unknown
-  ): directive is ReasoningOptions['promptDirective'] =>
-    typeof directive === 'string' ||
-    typeof directive === 'function' ||
-    directive === false;
-
-  let promptDirectivePatch: Pick<ReasoningOptions, 'promptDirective'> = {};
-  if (rawObj !== undefined && 'promptDirective' in rawObj) {
-    if (isValidPromptDirective(rawObj.promptDirective)) {
-      promptDirectivePatch = { promptDirective: rawObj.promptDirective };
-    }
-  } else if (
-    baseObj !== undefined &&
-    isValidPromptDirective(baseObj.promptDirective)
-  ) {
-    promptDirectivePatch = { promptDirective: baseObj.promptDirective };
-  }
-
-  return {
-    mode: resolvedMode,
-    showThinkingInBubble: resolvedShowThinkingInBubble,
-    ...promptDirectivePatch
-  };
 }
 
 export interface NormalizedOptionsResult {

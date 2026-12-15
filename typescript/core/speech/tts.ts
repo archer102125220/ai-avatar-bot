@@ -339,9 +339,14 @@ export function initDefaultTTSEngine(
     onSpokenDisplayTextChange
   } = options;
 
+  const resolvedNeuralVoice =
+    typeof neuralVoice === 'string' && neuralVoice !== ''
+      ? neuralVoice
+      : localeVoice(locale, gender);
+
   const store = createBaseStore<InternalTTSEngineState>({
     ttsEndpoint,
-    neuralVoice,
+    neuralVoice: resolvedNeuralVoice,
     gender,
     locale,
     isSpeaking: false,

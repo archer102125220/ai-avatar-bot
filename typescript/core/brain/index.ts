@@ -18,13 +18,17 @@ import {
   DEFAULT_ENABLE_AUTO_CONTINUE,
   DEFAULT_MAX_AUTO_CONTINUATIONS,
   AUTO_CONTINUE_MODE_MAP,
-  DEFAULT_AUTO_CONTINUE_MODE
+  DEFAULT_AUTO_CONTINUE_MODE,
+  DEFAULT_REASONING_OPTIONS,
+  REASONING_MODE_MAP
 } from '@/core/constants';
 import { normalizeTool, type ToolDefinition } from '@/core/tools';
 import type {
   ReasoningStartInfo,
   ReasoningChunkInfo,
   ReasoningEndInfo,
+  ReasoningMode,
+  ReasoningOptions,
   LlmOomFallbackInfo
 } from '@/core/types';
 import type {
@@ -61,6 +65,70 @@ export * from './tool-calling';
 export * from './web-llm';
 export * from './ai-provider';
 export * from './stream-parser';
+
+/**
+ * Normalizes and validates AI reasoning configuration options.
+ * When `baseReasoning` is provided, omitted fields inherit from `baseReasoning` before falling back to defaults.
+ */
+export function normalizeReasoningOptions(
+  rawReasoning?: ReasoningOptions | null,
+  baseReasoning?: ReasoningOptions | null
+): ReasoningOptions & {
+  mode: ReasoningMode;
+  showThinkingInBubble: boolean;
+} {
+  const rawObj =
+    typeof rawReasoning === 'object' && rawReasoning !== null
+      ? rawReasoning
+      : undefined;
+  const baseObj =
+    typeof baseReasoning === 'object' && baseReasoning !== null
+      ? baseReasoning
+      : undefined;
+
+  const isValidMode = (mode: unknown): mode is ReasoningMode =>
+    mode === REASONING_MODE_MAP.always ||
+    mode === REASONING_MODE_MAP.never ||
+    mode === REASONING_MODE_MAP.auto;
+
+  const resolvedMode: ReasoningMode = isValidMode(rawObj?.mode)
+    ? rawObj.mode
+    : isValidMode(baseObj?.mode)
+      ? baseObj.mode
+      : DEFAULT_REASONING_OPTIONS.mode;
+
+  const resolvedShowThinkingInBubble: boolean =
+    typeof rawObj?.showThinkingInBubble === 'boolean'
+      ? rawObj.showThinkingInBubble
+      : typeof baseObj?.showThinkingInBubble === 'boolean'
+        ? baseObj.showThinkingInBubble
+        : DEFAULT_REASONING_OPTIONS.showThinkingInBubble;
+
+  const isValidPromptDirective = (
+    directive: unknown
+  ): directive is ReasoningOptions['promptDirective'] =>
+    typeof directive === 'string' ||
+    typeof directive === 'function' ||
+    directive === false;
+
+  let promptDirectivePatch: Pick<ReasoningOptions, 'promptDirective'> = {};
+  if (rawObj !== undefined && 'promptDirective' in rawObj) {
+    if (isValidPromptDirective(rawObj.promptDirective)) {
+      promptDirectivePatch = { promptDirective: rawObj.promptDirective };
+    }
+  } else if (
+    baseObj !== undefined &&
+    isValidPromptDirective(baseObj.promptDirective)
+  ) {
+    promptDirectivePatch = { promptDirective: baseObj.promptDirective };
+  }
+
+  return {
+    mode: resolvedMode,
+    showThinkingInBubble: resolvedShowThinkingInBubble,
+    ...promptDirectivePatch
+  };
+}
 
 /**
  * Creates and initializes the Brain cognitive engine instance (orchestrating AI Provider, WebLLM, RAG knowledge, and memory).
@@ -177,6 +245,8 @@ export async function initBrainEngine(
     onToolError = null,
     reasoning
   } = options;
+
+  let _reasoning = normalizeReasoningOptions(reasoning);
 
   const resolvedWebLlmModel =
     typeof webLlmModel === 'string' && webLlmModel !== ''
@@ -491,7 +561,14 @@ export async function initBrainEngine(
     webLlmFallbackModel: resolvedWebLlmFallbackModel,
     enableOomFallback:
       typeof enableOomFallback === 'boolean' ? enableOomFallback : true,
-    reasoning,
+    get reasoning(): ReasoningOptions {
+      return _reasoning;
+    },
+    set reasoning(newReasoning: ReasoningOptions | undefined) {
+      if (typeof newReasoning === 'object' && newReasoning !== null) {
+        _reasoning = normalizeReasoningOptions(newReasoning, _reasoning);
+      }
+    },
 
     enableAutoContinue:
       typeof enableAutoContinue === 'boolean'
@@ -1042,7 +1119,7 @@ export function getCompanionFallbackResponse(
         '그 부분은 아직 잘 모르지만, 더 자세히 이야기해 주실 수 있나요?',
       '네, 듣고 있어요. 그 다음엔 어떻게 되었나요?',
       '하하, 조금 어려운 질문이네요! 어떻게 생각하세요?',
-      '더自然스럽게 대화하도록 배우는 중이에요~ 🧠를 눌러 AI 브레인을 켜면 더 매끄럽게 이야기할 수 있어요.'
+      '더 자연스럽게 대화하도록 배우는 중이에요~ 🧠를 눌러 AI 브레인을 켜면 더 매끄럽게 이야기할 수 있어요.'
     ];
   }
 

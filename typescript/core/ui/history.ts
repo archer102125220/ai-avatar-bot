@@ -10,13 +10,17 @@ import type { ToolChatMessage, ToolRouteCandidate } from '@/core/tools';
  * Toggles the open/closed state of the conversation history panel and synchronizes aria attributes and related elements.
  */
 export function setHistoryOpen(context: UiContext, open: boolean): void {
-  const historyPanelEl = context.uiDom.historyPanelEl;
-  const historyButtonEl = context.uiDom.historyButtonEl;
-  const suggestionsEl = context.uiDom.suggestionsEl;
-  const bubbleEl = context.uiDom.bubbleEl;
+  const uiDom = context?.uiDom;
+  if (typeof uiDom !== 'object' || uiDom === null) {
+    return;
+  }
+  const historyPanelEl = uiDom.historyPanelEl;
+  const historyButtonEl = uiDom.historyButtonEl;
+  const suggestionsEl = uiDom.suggestionsEl;
+  const bubbleEl = uiDom.bubbleEl;
 
   const isOpen = open === true;
-  context.uiDom.isHistoryOpen = isOpen;
+  uiDom.isHistoryOpen = isOpen;
 
   if (historyPanelEl instanceof HTMLElement) {
     const hasOpenAttr = historyPanelEl.getAttribute('css-is-open') === 'true';
@@ -63,7 +67,7 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
  */
 export function renderHistory(context: UiContext): void {
   const historyListEl =
-    context.uiDom.historyPanelEl?.querySelector('#history-list');
+    context?.uiDom?.historyPanelEl?.querySelector('#history-list');
   if (historyListEl instanceof HTMLElement === false) {
     return;
   }
