@@ -19,7 +19,7 @@ import {
   type UiDom
 } from '@/core/ui';
 import type { I18nEngine } from '@/core/i18n';
-import type { BrainEngine, LLMMessage } from '@/core/brain';
+import type { BrainEngine, CustomModeConfig, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
 import type { SkinEngine, Skin2DConfig, Skin3DConfig } from '@/core/skin';
 import type { ToolsEngine } from '@/core/tools';
@@ -312,6 +312,14 @@ export function createAvatarWidget({
           rootStore.setState({ locale: newLocale });
         }
       }
+    },
+
+    get modes(): Readonly<Record<string, CustomModeConfig>> {
+      const brainModes = getEngines().brainEngine?.modes;
+      if (typeof brainModes === 'object' && brainModes !== null) {
+        return brainModes;
+      }
+      return rootStore.getState().modes || {};
     },
 
     get availableModes(): string[] {

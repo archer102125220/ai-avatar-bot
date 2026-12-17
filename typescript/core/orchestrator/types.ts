@@ -201,13 +201,22 @@ export interface AvatarBotOptions {
   aiProviderCreateFetchOptions?:
     | AiProviderFetchOptionsFactory
     | ((...args: unknown[]) => RequestInit)
-    | RequestInit;
+    | RequestInit
+    | null;
   /** Custom fetch payload object or factory for AI Provider. */
   aiProviderCreateFetchPayload?:
     | AiProviderFetchPayloadFactory
-    | ((...args: unknown[]) => Record<string, unknown> | BodyInit)
+    | ((
+        ...args: unknown[]
+      ) =>
+        | Promise<BodyInit | Record<string, unknown> | null | undefined>
+        | BodyInit
+        | Record<string, unknown>
+        | null
+        | undefined)
     | Record<string, unknown>
-    | BodyInit;
+    | BodyInit
+    | null;
   /** Custom response format ('sse', 'json', parser callback, or parsing config object). */
   aiProviderResponseFormat?:
     ((...args: unknown[]) => unknown) | string | Record<string, unknown> | null;
@@ -228,7 +237,10 @@ export interface AvatarBotOptions {
   aiProviderAutoPing?: AiProviderPingStrategy;
   /** Custom extractor for tool calls from AI Provider chunks. */
   aiProviderExtractToolCalls?:
-    AiProviderToolCallExtractor | ((chunk: string) => unknown);
+    | AiProviderToolCallExtractor
+    | ((chunk: string) => unknown)
+    | ((...args: unknown[]) => unknown)
+    | null;
   /** Neural voice model identifier for speech synthesis. */
   neuralVoice?: string;
   /** URL to knowledge base JSON for assistant persona. */
@@ -312,7 +324,7 @@ export interface AvatarBotOptions {
   /** Storage key for persistent memory in localStorage or custom adapter. */
   memoryKey?: string;
   /** Custom storage adapter for loading and persisting memory. */
-  memoryAdapter?: MemoryAdapter;
+  memoryAdapter?: MemoryAdapter | null;
   /** Declarative custom persona modes registry. */
   modes?: Record<string, CustomModeConfig>;
   /** Initial rendering start mode ('2d' | '3d'). */
@@ -366,7 +378,7 @@ export interface AvatarBotOptions {
   /** RAG reference material prompt template. */
   ragTemplate?: DynamicTextOrResolver;
   /** Custom context object appended to LLM prompt. */
-  customContext?: Record<string, unknown>;
+  customContext?: Record<string, unknown> | null;
   /** Multilingual response rule prompt. */
   languageRule?: DynamicTextOrResolver;
   /** Gender-specific prompt rule. */
@@ -587,56 +599,56 @@ export interface AvatarBotOptions {
   /** Callback fired when a tool is triggered for execution without an inline execute handler. */
   onToolCall?: (
     pendingToolData: Record<string, unknown>,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when a tool execution is offered. */
   onToolOffer?: (
     info: ToolOfferInfo,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when a tool requires missing parameter input from the user. */
   onToolInputRequired?: (
     info: ToolInputRequiredInfo,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when multiple candidate tools match ambiguously. */
   onToolAmbiguous?: (
     info: ToolAmbiguousInfo,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when a tool execution is confirmed by the user. */
   onToolConfirm?: (
     info: ToolConfirmInfo,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when a tool is cancelled or expires. */
   onToolCancel?: (
     info: ToolCancelInfo,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when a tool starts executing. */
   onToolExecute?: (
     info: ToolExecuteInfo,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when a tool execution completes or yields a result. */
   onToolResult?: (
     info: ToolResultData,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Unified callback fired for any tool lifecycle event in TOOL_EVENT_MAP. */
   onToolEvent?: (
     event: ToolEventName,
     payload: unknown,
-    widget?: AiAvatarWidget,
+    widget: AiAvatarWidget,
     ...args: unknown[]
   ) => void;
   /** Callback fired when AI requests an unregistered tool. */
@@ -708,6 +720,8 @@ export interface AvatarBotOptions {
 export interface AiAvatarWidget {
   /** Readonly initialization options snapshot (frozen at runtime). */
   readonly options: Readonly<AvatarBotOptions>;
+  /** Registered custom persona mode configurations (prefers `brainEngine.modes`, falls back to `rootStore.modes`). */
+  readonly modes: Readonly<Record<string, CustomModeConfig>>;
   /** Available persona modes list. */
   readonly availableModes: string[];
   /** Whether the AI Provider has been successfully verified and is ready for inference. */
@@ -775,7 +789,7 @@ export interface AiAvatarWidget {
   answerQuestion?: (question: string) => Promise<string | void>;
   /** Main handler for user input text (handles tools, LLM, and UI). */
   handleUser: (text?: string) => Promise<void> | void;
-  isIframe: boolean;
+  readonly isIframe: boolean;
   isMinimal: boolean;
   gender: Gender;
   brainGender: Gender | null;

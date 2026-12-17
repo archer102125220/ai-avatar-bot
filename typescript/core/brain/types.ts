@@ -878,7 +878,14 @@ export interface BrainEngineOptions {
     | null;
   aiProviderCreateFetchPayload?:
     | AiProviderFetchPayloadFactory
-    | ((...args: unknown[]) => Record<string, unknown> | BodyInit)
+    | ((
+        ...args: unknown[]
+      ) =>
+        | Promise<BodyInit | Record<string, unknown> | null | undefined>
+        | BodyInit
+        | Record<string, unknown>
+        | null
+        | undefined)
     | Record<string, unknown>
     | BodyInit
     | null;
