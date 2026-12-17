@@ -1591,11 +1591,14 @@ export async function setupSkinEngine({
           ? rootState.enableSkinModeToggle
           : DEFAULT_ENABLE_SKIN_MODE_TOGGLE;
 
-      initSkinModeChangeButton(widget, {
-        has2D: currentSkin?.has2D === true,
-        has3D: currentSkin?.has3D === true,
-        enableSkinModeToggle
-      });
+      const uiDom = getUiDom();
+      if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
+        initSkinModeChangeButton(widget, {
+          has2D: currentSkin?.has2D === true,
+          has3D: currentSkin?.has3D === true,
+          enableSkinModeToggle
+        });
+      }
 
       if (speechEngine !== null && typeof speechEngine === 'object') {
         speechEngine.spokenDisplayText = '換上你的角色了！🎭';

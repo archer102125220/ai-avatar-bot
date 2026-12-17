@@ -88,7 +88,9 @@ export function setupStoreSubscribers({
       }
     }
 
-    renderSuggestions(widget);
+    if (uiDom?.suggestionsEl instanceof HTMLElement) {
+      renderSuggestions(widget);
+    }
 
     // 2. 歷史紀錄面板即時刷新
     if (uiDom?.historyPanelEl?.getAttribute('css-is-open') === 'true') {
@@ -379,7 +381,9 @@ export function setupStoreSubscribers({
   ];
   suggestionStateKeys.forEach((key) => {
     rootStore.subscribe(key, () => {
-      renderSuggestions(widget);
+      if (getUiDom()?.suggestionsEl instanceof HTMLElement) {
+        renderSuggestions(widget);
+      }
     });
   });
 }
@@ -413,7 +417,9 @@ export function setupI18nSubscribers({
   ) {
     i18nEngine.subscribe('messages', () => {
       updateUIStrings(container, i18nEngine);
-      renderSuggestions(widget);
+      if (getUiDom()?.suggestionsEl instanceof HTMLElement) {
+        renderSuggestions(widget);
+      }
     });
 
     i18nEngine.subscribe('locale', (newLocale: string) => {
@@ -442,7 +448,9 @@ export function setupI18nSubscribers({
           i18nEngine
         });
       }
-      renderSuggestions(widget);
+      if (uiDom?.suggestionsEl instanceof HTMLElement) {
+        renderSuggestions(widget);
+      }
 
       const rawLabels = i18nEngine.labels as unknown;
       const labelsObj =
