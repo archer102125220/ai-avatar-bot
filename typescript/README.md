@@ -548,22 +548,24 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `aiProviderHeaders` | `Record<string, string>` | `undefined` | Custom HTTP headers sent with all AI Provider requests (e.g. `Authorization`, `x-api-key`, custom proxy tokens). |
 | `aiProviderIsStream` | `boolean` | `false` | Whether to enable SSE streaming for the **remote AI Provider** (defaults to `false` for compatibility with non-streaming custom proxies/JSON backends; distinct from `webLlmIsStream`). |
 | `aiProviderMaxTokens` | `number` | `2048` | Max response tokens for remote AI provider. |
-| `aiProviderCreateFetchOptions` | `AiProviderFetchOptionsFactory \| RequestInit` | `undefined` | Custom Fetch Header / RequestInit options factory function or object. |
-| `aiProviderCreateFetchPayload` | `AiProviderFetchPayloadFactory \| Record<string, unknown> \| BodyInit` | `undefined` | Custom JSON payload factory function or object. |
-| `aiProviderResponseFormat` | `string \| Record<string, unknown>` | `undefined` | Custom AI provider response format (`'sse'`, `'json'`, etc.). |
-| `aiProviderExtractToolCalls` | `AiProviderToolCallExtractor` | `undefined` | Custom parser callback for extracting tool calls from streaming chunks. |
+| `aiProviderTemperature` | `number \| false` | `0.4` (`DEFAULT_AI_PROVIDER_TEMPERATURE`) | Sampling temperature for remote AI provider (`0` supported). Set to `false` to explicitly omit `temperature` from the default request payload (for reasoning models that reject `temperature`). |
+| `aiProviderCreateFetchOptions` | `AiProviderFetchOptionsFactory \| RequestInit \| null` | `undefined` | Custom Fetch Header / RequestInit options factory function or object. |
+| `aiProviderCreateFetchPayload` | `AiProviderFetchPayloadFactory \| Record<string, unknown> \| BodyInit \| null` | `undefined` | Custom JSON payload factory function (sync or async) or object. |
+| `aiProviderResponseFormat` | `string \| Record<string, unknown> \| null` | `undefined` | Custom AI provider response format (`'sse'`, `'json'`, etc.). |
+| `aiProviderExtractToolCalls` | `AiProviderToolCallExtractor \| null` | `undefined` | Custom parser callback for extracting tool calls from streaming chunks. |
 | `webLlmModel` | `string` | `'Hermes-3-Llama-3.1-8B-q4f32_1-MLC'` | Primary in-browser WebLLM model name (flagship tool calling & reasoning). |
-| `webLlmFallbackModel` | `string \| null \| false` | `'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'` | Fallback WebLLM model when WebGPU encounters OOM. Set to `null` to disallow fallback. |
+| `webLlmFallbackModel` | `string \| null \| false` | `'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'` | Fallback WebLLM model when WebGPU encounters OOM. Set to `null` or `false` to disallow fallback. |
 | `enableOomFallback` | `boolean` | `true` | Whether to automatically fallback to lightweight model on WebGPU OOM errors. |
 | `reasoning` | `ReasoningOptions` | `{ mode: 'auto', showThinkingInBubble: true }` | ⚠️ **[Experimental]** AI reasoning/thinking options (`mode`: `'auto' \| 'always' \| 'never'`, `showThinkingInBubble`: `boolean`, `promptDirective?`: `string \| ((locale: string) => string) \| false`). Stability across models is currently under active validation. |
 | `webLlmMaxTokens` | `number` | `1024` | Maximum response tokens limit for in-browser WebLLM. |
+| `webLlmTemperature` | `number` | `0.6` (`DEFAULT_LLM_TEMPERATURE`) | Sampling temperature for in-browser WebLLM responses (`0` supported). |
 | `webLlmIsStream` | `boolean` | `true` | Whether the **in-browser WebLLM** engine uses streaming output (defaults to `true` for responsive local token-by-token subtitles and sentence-level TTS; distinct from `aiProviderIsStream` which controls remote AI Provider SSE streaming and defaults to `false`). |
 | `preloadWebLLM` | `boolean` | `false` | Whether to preload WebLLM weights immediately upon initialization. |
 | `autoFallbackWebLLM` | `boolean` | `true` | Whether to auto-fallback to WebLLM if remote AI Provider fails. |
 | `enableAutoContinue` | `boolean` | `false` | Whether to auto-continue generation when response reaches token limit (`finish_reason === 'length'`). |
 | `maxAutoContinuations` | `number` | `3` | Maximum consecutive auto-continuation turns limit. |
 | `autoContinueMode` | `AutoContinueMode` (`'stream' \| 'buffered'`) | `'stream'` | Output mode for auto-continuation. |
-| `autoContinuePrompt` | `AutoContinuePromptResolver \| null` | `null` | Custom continuation prompt string or dynamic resolver function. |
+| `autoContinuePrompt` | `AutoContinuePromptResolver \| null` | `null` | Custom continuation prompt string, multi-locale dictionary (`Record<string, string>`), or dynamic resolver function. |
 | `knowledge` / `sharedKnowledge` | `KnowledgeEntry[] \| Record<string, unknown> \| string \| null` | `null` | Preloaded cross-mode general knowledge entries (backward-compatible with `knowledge`, advanced alias `sharedKnowledge`). |
 | `knowledgeUrl` / `sharedKnowledgeUrl` | `string \| null` | `null` | Remote JSON knowledge base URL for general cross-mode knowledge. |
 | `assistantKnowledge` | `KnowledgeEntry[] \| Record<string, unknown> \| string \| null` | `null` | Preloaded knowledge base for assistant mode. |
@@ -583,7 +585,7 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `isolateModeHistory` | `boolean` | `false` | Whether to isolate conversation history and rolling summaries per mode (`CURRENT_MODE_MEMORY_VERSION = 1`). Smoothly inherits global history on first mode access; switching modes dynamically refreshes the UI history drawer. |
 | `maxHistoryTurns` | `number` | `6` | Maximum conversation turns retained (1 turn = 1 user msg + 1 AI reply). |
 | `memoryKey` | `string` | `'avatar-widget-memory'` | Key name for browser LocalStorage persistence. |
-| `memoryAdapter` | `MemoryAdapter` | `null` | Custom storage adapter instance implementing `MemoryAdapter`. |
+| `memoryAdapter` | `MemoryAdapter \| null` | `null` | Custom storage adapter instance implementing `MemoryAdapter`. |
 | `compression` | `BrainCompressionOptions` | `{}` | Context compression settings (`strategy`, `maxTurns`, `maxTotalChars`, `webLlm`, `aiProvider`, `customCompressor`). |
 | `systemContextTemplate` | `DynamicTextOrResolver` | `undefined` | System prompt template for assistant mode. |
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | System prompt template for companion mode. |
@@ -591,8 +593,8 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `languageRule` | `DynamicTextOrResolver` | `undefined` | Custom language constraint directive appended to system prompt. |
 | `genderRule` | `DynamicTextOrResolver` | `undefined` | Custom persona gender directive appended to system prompt. |
 | `buildLLMMessages` | `BuildLLMMessagesCallback` | `undefined` | Custom hook to fully override or post-process the `LLMMessage[]` array sent to the LLM. |
-| `customContext` | `Record<string, unknown>` | `undefined` | Custom context object appended to LLM prompt. |
-| `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). All 8 factory slots can access `widget`: `brain`/`speech`/`tools`/`skin`/`tts`/`stt` receive `(options, widget)`, `ui` receives `(container, stageEl, i18nEngine, widget)`, and `i18n` receives `(options, context?: CustomI18nContext)` (`context.getWidget()`). |
+| `customContext` | `Record<string, unknown> \| null` | `undefined` | Custom context object appended to LLM prompt. |
+| `customEngines` | `CustomEnginesConfig` | `{}` | Custom sub-engines injection (`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`). All 8 factory slots can access `widget`: `brain`/`speech`/`tools`/`skin`/`tts`/`stt` receive `(options, widget)`, `ui` receives `(container, stageEl, i18nEngine, widget)`, and `i18n` receives `(options, context?: CustomI18nContext)` (`context.getWidget()`). **Tip**: Pass a factory function `(options, widget) => engine` so the orchestrator can wire built-in lifecycle callbacks (`onReady`, `onStream*`, `onError`, etc.); passing a pre-built object instance replaces the engine directly without injecting orchestrator event hooks. |
 
 ### Speech & Skin Rendering
 
@@ -675,15 +677,15 @@ All configuration options are defined in the `AvatarBotOptions` interface:
 | `onMicStateChange` | `(isListening: boolean, isContinuousSession: boolean) => void` | Fired when microphone listening state changes. |
 | `onVoiceStatusChange` | `(isContinuousSession: boolean, text?: string, state?: string, level?: number) => void` | Fired when voice conversation status changes. |
 | `onLocaleChange` | `(locale: string, label?: string, shortLabel?: string) => void` | Fired when active locale changes. |
-| `onToolCall` | `(pendingToolData: Record<string, unknown>, widget?: AiAvatarWidget) => void` | Fired when a tool is triggered for execution without an inline execute handler. |
-| `onToolOffer` | `(info: ToolOfferInfo, widget?: AiAvatarWidget) => void` | Fired when a tool execution is offered to the user. |
-| `onToolInputRequired` | `(info: ToolInputRequiredInfo, widget?: AiAvatarWidget) => void` | Fired when a tool requires missing parameter input from the user. |
-| `onToolAmbiguous` | `(info: ToolAmbiguousInfo, widget?: AiAvatarWidget) => void` | Fired when multiple candidate tools match with ambiguous scores. |
-| `onToolConfirm` | `(info: ToolConfirmInfo, widget?: AiAvatarWidget) => void` | Fired when a pending tool is confirmed by the user. |
-| `onToolCancel` | `(info: ToolCancelInfo, widget?: AiAvatarWidget) => void` | Fired when a pending tool is cancelled or expires. |
-| `onToolExecute` | `(info: ToolExecuteInfo, widget?: AiAvatarWidget) => void` | Fired when a tool begins execution. |
-| `onToolResult` | `(info: ToolResultData, widget?: AiAvatarWidget) => void` | Fired when a tool execution completes or yields a result. |
-| `onToolEvent` | `(event: ToolEventName, payload: unknown, widget?: AiAvatarWidget) => void` | Unified callback fired for any tool lifecycle event in `TOOL_EVENT_MAP`. |
+| `onToolCall` | `(pendingToolData: Record<string, unknown>, widget: AiAvatarWidget) => void` | Fired when a tool is triggered for execution without an inline execute handler. |
+| `onToolOffer` | `(info: ToolOfferInfo, widget: AiAvatarWidget) => void` | Fired when a tool execution is offered to the user. |
+| `onToolInputRequired` | `(info: ToolInputRequiredInfo, widget: AiAvatarWidget) => void` | Fired when a tool requires missing parameter input from the user. |
+| `onToolAmbiguous` | `(info: ToolAmbiguousInfo, widget: AiAvatarWidget) => void` | Fired when multiple candidate tools match with ambiguous scores. |
+| `onToolConfirm` | `(info: ToolConfirmInfo, widget: AiAvatarWidget) => void` | Fired when a pending tool is confirmed by the user. |
+| `onToolCancel` | `(info: ToolCancelInfo, widget: AiAvatarWidget) => void` | Fired when a pending tool is cancelled or expires. |
+| `onToolExecute` | `(info: ToolExecuteInfo, widget: AiAvatarWidget) => void` | Fired when a tool begins execution. |
+| `onToolResult` | `(info: ToolResultData, widget: AiAvatarWidget) => void` | Fired when a tool execution completes or yields a result. |
+| `onToolEvent` | `(event: ToolEventName, payload: unknown, widget: AiAvatarWidget) => void` | Unified callback fired for any tool lifecycle event in `TOOL_EVENT_MAP`. |
 | `onToolNotFound` | `(info: ToolNotFoundErrorInfo, widget: AiAvatarWidget) => unknown` | Fired when AI calls an unregistered tool. |
 | `onToolError` | `(info: ToolErrorInfo, widget: AiAvatarWidget) => unknown` | Fired when tool execution fails. |
 | `onBrainFallback` | `(fromEngine: string, toEngine: string, error: unknown) => void` | Fired when brain engine falls back between tiers. |
@@ -1561,7 +1563,10 @@ The initialized controller implements `AiAvatarWidget`:
 
 ```typescript
 export interface AiAvatarWidget {
-  readonly options: AvatarBotOptions;
+  readonly options: Readonly<AvatarBotOptions>;
+  readonly modes: Readonly<Record<string, CustomModeConfig>>;
+  readonly availableModes: string[];
+  readonly isIframe: boolean;
   readonly container: HTMLElement;
   readonly uiDom: UiDom;
   readonly i18nEngine: I18nEngine;
@@ -1940,6 +1945,7 @@ To maintain stability and avoid scope creep ahead of the `v1.0.0` release, archi
     - Split emotion callbacks cleanly: migrated `BrainEngine` from `onEmotionChange` to domain-neutral `onSentimentChange`, and exposed top-level `AvatarBotOptions.onEmotionChange`, `onInterrupt`, `onLlmChatting`, `onLlmStreamChatting`, `onAiProviderChatting`, and `onAiProviderStreamChatting`.
     - Hardened standalone sub-engine usage (`initBrainEngine` built-in `reasoning` normalization/partial merge, `initDefaultTTSEngine` / `initSpeechEngine` automatic `neuralVoice` derivation from `(locale, gender)`, `setHistoryOpen` / `renderHistory` guards) and partial replacement (`customEngines.*` guards for Headless `ui`, minimal `speech` without `setMic`/`speakSeq`, minimal `tts` without `subscribe`, `tools`/`brain` guards, verified via integration Chain 7).
     - Extracted zero-dependency internal helper `core/utils.ts` (`isNonProductionEnv()`), enforced compile-time option key whitelisting (`KNOWN_AVATAR_BOT_OPTION_KEYS`) with non-production warnings & `Object.freeze` on `NormalizedOptionsResult.options`, removed duplicate runtime constant re-exports from `core/orchestrator/types.ts`, unified `notifyWidgetError()`, and fixed stale `speechEngine` capture races.
+    - **Second Safety-Net Follow-up (2026-12-17 ✅)**: Fixed silent dropping of multi-locale dictionary objects (`Record<string, string>`) in `autoContinuePrompt` and `welcomeText*` (both orchestrator and standalone `initBrainEngine()`); tightened `AiAvatarWidget.isIframe` (`readonly`) and 9 tool event callbacks (`widget: AiAvatarWidget`); exposed `AiAvatarWidget.readonly modes` and added dynamic Headless UI DOM guards in `subscribers.ts` & `onVrmFileChangeSuccess` (verified via integration Chain 8); added symmetric `webLlmTemperature` (`DEFAULT_LLM_TEMPERATURE = 0.6`) and `aiProviderTemperature?: number | false` (`DEFAULT_AI_PROVIDER_TEMPERATURE = 0.4`, `false` omits `temperature` from default payloads).
 
 ### 📌 Future Feature: Gesture-in-Progress Events & Playback State (`SkinEngine`)
 - **Background**: `onGestureStart` / `onGestureEnd` currently wrap gesture dispatch rather than tracking live playback frames or true animation completion.

@@ -246,7 +246,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
    - UI 介面表現層狀態：維持 **`isThinking`**（視覺面氣泡與動態動畫），由協調層負責事件銜接。
 7. **I18n 引擎實例注入參數命名與語系按鈕標籤對齊（詳見 [`TODO-6`](./TODO-6-I18N-DICTIONARY-SSOT-AND-LOCALE-SYNC.md)）**：
    - ~~**統一 `i18nEngine` 參數名**~~：*(已於 [`TODO-7` 階段六 (Phase 6D)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅：`VoiceStatusOptions.i18n` 與 `MicStateOptions.i18n` 已統一正名為 `i18nEngine`，同步更新 `dom.ts` 與 `orchestrator` 全部呼叫端，且 `UiVoiceLiveState.active` 亦已正名為 `isActive`)*。
-   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L1034-L1050`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1034-L1050) 的 `speechOptions.onLanguageChange` 重複寫入待協調層收網時一併移除)*。
+   - ~~**`langButtonEl` 顯示文字雙重覆寫衝突 (`ui.lang.buttonText` vs `LOCALE_LABELS.shortLabel`)**~~：*(已於 I18n Tier 1 移除四語系字典中的 `'ui.lang.buttonText'` 與 `dom.ts` 上的 `data-i18n="ui.lang.buttonText"`，統一以 `i18nEngine.labels.shortLabel` 為準 ✅；僅剩 [`engine-factory.ts#L1069-L1085`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1069-L1085) 的 `speechOptions.onLanguageChange` 重複寫入待協調層收網時一併移除)*。
    - **語言切換按鈕支援動態自訂語系輪詢**：[`core/ui/events.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L169) 的 `langButtonEl.onclick` 目前寫死輪詢靜態常數 `SUPPORTED_LOCALES`（4 語系），若開發者透過 `i18nEngine` 註冊了額外語系（如 `'zh-CN'`、`'fr-FR'`）將無法透過按鈕切換，應改由 `i18nEngine` 提供當前可用語系清單。
    - **`initUi` 初始化自動套用 `updateUIStrings`**：當獨立使用 `@ai-avatar-bot/sdk/ui` 的 `initUi(container, stageEl, i18nEngine)` 且傳入非 `zh-TW` 的 `i18nEngine` 時，應於 `initUi` 內部自動執行一次 `updateUIStrings(container, i18nEngine)`，避免初始 DOM 殘留寫死的繁中預設文字。
 
@@ -258,7 +258,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [x] 移除 `UiDom.onTapTimer` 100% 死屬性。
 - [x] 移除 `UiContext` 上的 `AVATAR_MODE_MAP`、`ENGINE_MODE_MAP`、`STATE_MAP` 靜態字典冗餘，改自 `@/core/constants` 引用，並消除 `dom.ts` 與 `events.ts` 內的 `AvatarMode` 寫死字串（Magic Strings）。
 - [x] 為 `updateVoiceStatus`、`updateMicState`、`updateBubble`、`initSkinModeChangeButton` 實作乾淨 Options 物件介面（依指示於 v1.0.0 前直接移除多參數位置舊簽名，不留舊多載）。
-- [x] *(2026-12-15 終檢補強)* 補齊 Headless `customEngines.ui`（無 `updateVoiceStatus`、無預設 DOM 元素、無 `toast`）之協調器與 UI 事件防護守衛，以及獨立呼叫 `setHistoryOpen` / `renderHistory` 在 `context.uiDom` 缺席時之容錯保護。
+- [x] *(2026-12-15 & 2026-12-17 終檢補強)* 補齊 Headless `customEngines.ui`（無 `updateVoiceStatus`、無預設 DOM 元素、無 `toast`）之協調器與 UI 事件防護守衛（含 `subscribers.ts` 4 處 `suggestionsEl` 與 `engine-factory.ts` `onVrmFileChangeSuccess` 的 `skinModeButtonEl` 動態 DOM 守衛，確保零 `console.warn/error`）、暴露 `AiAvatarWidget.readonly modes` 以支援精簡 `customEngines.brain` 下模式推薦題渲染（驗證於整合測試 Chain 8），以及獨立呼叫 `setHistoryOpen` / `renderHistory` 在 `context.uiDom` 缺席時之容錯保護。
 - [x] 將 `engineButtonEl` 重新命名為語意中立的 `skinModeButtonEl`，並配合 [`TODO-7` 階段一 (1.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 將 `DEFAULT_ENABLE_ENGINE_TOGGLE`、`enableEngineToggle` 與 `SkinModeToggleOptions.isSkinModeToggleEnabled` 全面統一收斂為 `DEFAULT_ENABLE_SKIN_MODE_TOGGLE` 與單一名稱 `enableSkinModeToggle`。
 - [x] 全專案 42 套測試檔、Typecheck、Lint、Build 全數綠燈通過。
 
@@ -274,7 +274,7 @@ export interface UiEngine extends SubscribableStore<UiEngineState> {
 - [ ] 配合 TODO 1，在大腦 `BrainStoreState`（[`core/brain/internal-store.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/internal-store.ts)）擴充雙軌屬性：
   - **`displayText`**（視覺顯示軌，含思考提示 `'讓我想想…'` 與串流逐字打字）➔ 由 `UIEngine` 監聽並更新 `bubbleText`。
   - **`spokenText`**（語音發聲軌，僅含需朗讀之完句，思考時不觸發）➔ 由 `SpeechEngine` 監聽並觸發 `speak()`。
-- [ ] 自 `speech/index.ts`、`speech/types.ts` 與 `orchestrator`（`engine-factory.ts`、`pipeline-stream.ts`、`pipeline-user.ts`）徹底移除 `spokenDisplayText`、`spokenAudioText` 與 `spokenDisplayTextTimer`（正式版前不留舊相容代理），移除 `pipeline-stream.ts` 的 `isMuted` 靜音特判 Hack，並將 [`engine-factory.ts#L956-L976`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L956-L976) 中 `onSpokenDisplayTextChange` / `onSpokenDisplayTextTimeout` 直接操作 `uiDom.bubbleEl`（繞過 `UiEngineStore`）的邏輯一併歸入 `displayText` ➔ `UiEngineStore` 訂閱。
+- [ ] 自 `speech/index.ts`、`speech/types.ts` 與 `orchestrator`（`engine-factory.ts`、`pipeline-stream.ts`、`pipeline-user.ts`）徹底移除 `spokenDisplayText`、`spokenAudioText` 與 `spokenDisplayTextTimer`（正式版前不留舊相容代理），移除 `pipeline-stream.ts` 的 `isMuted` 靜音特判 Hack，並將 [`engine-factory.ts#L991-L1011`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L991-L1011) 中 `onSpokenDisplayTextChange` / `onSpokenDisplayTextTimeout` 直接操作 `uiDom.bubbleEl`（繞過 `UiEngineStore`）的邏輯一併歸入 `displayText` ➔ `UiEngineStore` 訂閱。
 - [x] 配合 TODO 4 耦合項 06 與 [`TODO-7` 階段六 (Phase 6B & 6D)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md)，將 `events.ts`、`history.ts`、`dom.ts`、`store.ts` 與 `types.ts` 內的 `ttsMuted`、`convoOn` / `continuousMode`、`voiceLive.active` 與 `i18n` 全面遷移為標準命名（`isMuted`、`isContinuousSession`、`voiceLive.isActive`、`i18nEngine`）✅。
 - [ ] 配合 I18nEngine 整理，補齊 `events.ts` L257–L286 內部 5 處未國際化的大腦提示字串。
 

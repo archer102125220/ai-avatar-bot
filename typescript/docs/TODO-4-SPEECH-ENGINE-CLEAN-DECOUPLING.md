@@ -66,14 +66,15 @@
 
 - [x] **耦合項 04（Interaction 與 UI 化身點擊防抖移出）**：
   * **現狀**：
-    1. `core/orchestrator/interaction.ts` 中使用 `speechEngine.onTapTimer = true` 進行點擊化身手勢與發聲的防抖。
-    2. 盤點 `core/ui` 時確認：[`core/ui/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts)（`UiDom.onTapTimer: boolean`）與 [`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts)（`onTapTimer: false`）全專案無任何讀寫引用，為 100% 死程式碼（已於 UI Tier 1 移除）。
-  * **待收集規格**：當重構互動層與 UI 層時，將化身點擊防抖收斂至 interaction 模組自建閉包變數，從 `SpeechEngine` 徹底移除 `onTapTimer` 與 `triggerTap()`，並同步刪除 `UiDom.onTapTimer`。
-  * **收集進度**：✅ 已移除 `UiDom.onTapTimer` 死屬性；`SpeechEngine.onTapTimer` 排定於協調層收網時刪除。
+    1. [`core/orchestrator/interaction.ts#L49-L57`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L49-L57) 使用 `speechEngine.onTapTimer = true` 進行點擊化身手勢與發聲的防抖。
+    2. [`core/orchestrator/widget.ts#L205-L210`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/widget.ts#L205-L210)（`widget.tap()`）與 [`core/orchestrator/engine-factory.ts#L1711-L1730`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1711-L1730)（`onModelChangeEnd` 的 `hit` / `pointerdown`）目前仍依賴 `speechEngine.triggerTap()`；當使用者以僅符合 `validateSpeechEngine()` 最小契約（無 `triggerTap`）的 `customEngines.speech` 部分取代時，點擊化身會空轉（2026-12-17 覆檢確認直接歸入本 TODO 收網，不寫過渡碼）。
+    3. 盤點 `core/ui` 時確認：[`core/ui/types.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/types.ts)（`UiDom.onTapTimer: boolean`）與 [`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts)（`onTapTimer: false`）全專案無任何讀寫引用，為 100% 死程式碼（已於 UI Tier 1 移除）。
+  * **已收集規格**：收網時將化身點擊防抖收斂至 `interaction.ts` 自建閉包變數，從 `SpeechEngine` 徹底移除 `onTapTimer` 與 `triggerTap()`；`widget.ts` 的 `widget.tap()` 改直接呼叫 `onTapAvatar()`，`engine-factory.ts` 的 `onModelChangeEnd` 移除對 `speechEngine.triggerTap()` 依賴改一律呼叫 `widget.tap()`。
+  * **收集進度**：✅ 已移除 `UiDom.onTapTimer` 死屬性；其餘 `SpeechEngine.onTapTimer` / `triggerTap()`、`widget.tap()` 與 `onModelChangeEnd` 切斷作業排定於本 TODO 收網時一次落地。
 
 - [x] **耦合項 05（BrainEngine 發聲軌監聽與副作用賦值徹底消除）**：
-  * **現狀**：大腦輸出時，在 `engine-factory.ts`、`pipeline-user.ts` 透過 `speechEngine.spokenAudioText = text` 賦值（內部轉為 `spokenAudioState`）來觸發發聲。
-  * **已拍板規格**：與大腦 TODO 1 雙軌 Store 鏡像對齊。當大腦更新發聲軌 `spokenText`（觸發 `onSpokenTextChange(text)`）時，Orchestrator 監聽並直接執行 `speechEngine.speak(text)`，自 `SpeechEngine` 徹底移除 `spokenAudioText` 與 `spokenAudioState`。
+  * **現狀**：目前協調器仍有 4 處透過 `speechEngine.spokenAudioText = text` 賦值（內部轉為 `spokenAudioState`）來觸發發聲：[`core/orchestrator/interaction.ts#L202`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/interaction.ts#L202)（點擊問候語）、[`core/orchestrator/pipeline-user.ts#L98`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L98)（清除記憶回覆）、[`core/orchestrator/engine-factory.ts#L543`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L543)（WebLLM 載入完成提示）與 [`core/orchestrator/engine-factory.ts#L840`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L840)（`onSpokenAudioTextChange` 橋接）；若使用僅實作 `speak()` 的最小契約 `customEngines.speech`，這些賦值將不會觸發發聲（2026-12-17 覆檢確認不加過渡碼，直接歸入本 TODO 一次改完）。
+  * **已拍板規格**：與大腦 TODO 1 雙軌 Store 鏡像對齊。當大腦更新發聲軌 `spokenText`（觸發 `onSpokenTextChange(text)`）或上述 4 處需要發聲時，Orchestrator 統一改為直接執行 `speechEngine.speak(text)`，並自 `SpeechEngine` 徹底移除 `spokenAudioText` 與 `spokenAudioState`。
   * **收集進度**：✅ 已與 TODO 1 & TODO 5 完成雙軌規格對齊，待協調層整合時一併收網。
 
 - [x] **耦合項 06（RootStore / Widget 全域開關名稱收斂 — 已完成 ✅）**：
@@ -224,8 +225,8 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
 - [ ] `core/i18n/` 完整接管語音模組的所有提示訊息字典與語言顯示標籤。
 - [x] `core/ui/` 已建立 `UiEngineStore` 與自主 6 秒 `bubbleTimer`（`uiDom.toast()`）、移除 `UiDom.onTapTimer` 死屬性，並於 `events.ts` / `history.ts` 完成遷移 `playbackRate`、`consecutiveNoSpeechCount`、`isMuted` 與 `isContinuousSession` ✅。
 - [ ] `core/ui/` 搭配協調層接上大腦視覺軌 `displayText`，徹底切斷字幕氣泡對 `speechEngine.spokenDisplayText` 的最後依賴。
-- [ ] `core/orchestrator/interaction.ts` 自主維護點擊防抖，直接呼叫 `preloadAudio()` 與 `speak()`。
-- [ ] `core/orchestrator/pipeline-*.ts` 全面改用 `speechEngine.speak()` *(註：`isMuted` 與 `isContinuousSession` 已於 TODO-7 階段六 Phase 6B 遷移 ✅；`pipeline-stream.ts` 改用頂層純函式 `import { drainSentences } from '@/core/speech'` 與移除 `StreamSpeechState.buf` 已於階段四完成 ✅)*。
+- [ ] `core/orchestrator/interaction.ts`、`widget.ts`、`engine-factory.ts` 完成點擊防抖閉包化、`widget.tap()` 直接驅動 `onTapAvatar()`、`onModelChangeEnd` 改呼叫 `widget.tap()`，並於 `integration.test.ts`（Chain 7）補驗最小契約 `customEngines.speech` 的 `widget.tap()` 與 `speak()`。
+- [ ] `core/orchestrator/pipeline-*.ts`、`interaction.ts`、`engine-factory.ts` 全部 4 處 `spokenAudioText =` 全面改用 `speechEngine.speak()` *(註：`isMuted` 與 `isContinuousSession` 已於 TODO-7 階段六 Phase 6B 遷移 ✅；`pipeline-stream.ts` 改用頂層純函式 `import { drainSentences } from '@/core/speech'` 與移除 `StreamSpeechState.buf` 已於階段四完成 ✅)*。
 - [x] `core/speech/` 與 `core/orchestrator/`（`AvatarBotOptions`、`engine-factory.ts`）已完成模式 A 三段式語音生命週期（`onSpeakStart` 初次開口 1 次 ➔ `onSpeaking` 每句連續播報 ➔ `onSpeakEnd` 全部結束）與回呼正名（`onMicStateChange`、`onVoiceStatusChange`、`onLocaleChange`）✅。
 - [ ] 單元測試全數通過（`yarn test:unit`）且型別檢查零錯誤（`yarn test:typecheck`）。
 - [ ] `README_ZH.md` 狀態更新為 `✅ TODO 4 (Implemented)`。

@@ -54,9 +54,9 @@
    - `speech.requestPermission`：`'正在取得麥克風權限…'`
    - `speech.interrupted`：`'已停止回答，請繼續說…'`
    - `speech.recognizing`：`'正在辨識：{text}'`（另 L822 `'你：' + text + '…'` 直接復用既有 `'brain.userPrefix'`）
-3. **協調層外觀載入提示與啟動 Fallback（[`core/orchestrator/engine-factory.ts#L1518-L1570`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1518-L1570) & [`core/orchestrator/index.ts#L229-L258`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L229-L258)）**：
-   - `skin.error.2dInit`：`'2D 啟動失敗：{error}'`（`engine-factory.ts` L1518）
-   - `skin.vrmChanged`：`'換上你的角色了！🎭'`（`engine-factory.ts` L1570）
+3. **協調層外觀載入提示與啟動 Fallback（[`core/orchestrator/engine-factory.ts#L1539-L1613`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1539-L1613) & [`core/orchestrator/index.ts#L229-L266`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L229-L266)）**：
+   - `skin.error.2dInit`：`'2D 啟動失敗：{error}'`（`engine-factory.ts` L1553）
+   - `skin.vrmChanged`：`'換上你的角色了！🎭'`（`engine-factory.ts` L1608）
    - 註：`orchestrator/index.ts` L229（`'即時語音待命'`）與 L258（`'繁中'`）為 `i18nEngine` 未提供時的啟動安全 Fallback，收網時可一併對齊預設分片。
 4. **大腦背景滾動摘要提示詞與清除記憶指令（[`core/brain/compression.ts#L418-L460`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/compression.ts#L418-L460) & [`core/orchestrator/pipeline-user.ts#L92`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L92)，對齊 TODO 1）**：
    - 依 `locale` 分流 `generateRollingSummary` 的預設 System/User 摘要提示詞與 `'問'`/`'答'` 標籤。
@@ -71,7 +71,7 @@
 
 1. **消除頂層 `onLocaleChange` 三重觸發與 `setLocale` 雙重呼叫**：
    - **問題根源**：
-     1. [`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L301-L430) 中，`setupI18nSubscribers` 在 `i18nEngine` 語系變更時呼叫 `rootStore.setState({ locale: newLocale })`（同步觸發 `setupStoreSubscribers` L301–L313 的 `rootStore.subscribe('locale')` 呼叫第 1 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`），隨後 L425–L430 又手動呼叫第 2 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`。
+     1. [`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L302-L436) 中，`setupI18nSubscribers` 在 `i18nEngine` 語系變更時呼叫 `rootStore.setState({ locale: newLocale })`（同步觸發 `setupStoreSubscribers` L302–L314 的 `rootStore.subscribe('locale')` 呼叫第 1 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`），隨後 L430–L436 又手動呼叫第 2 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`。
      2. [`core/speech/index.ts#L709-L727`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L709-L727) 的 `speechEngine.setLocale()` 內部硬編碼了 `'英文 (English)'` 等標籤並經由 `engine-factory.ts` 的 `speechOptions.onLanguageChange` 轉發觸發頂層 `onLocaleChange`（共觸發 2 次），接著 `setupI18nSubscribers` L461–L468 又以 `i18nEngine.labels` 觸發第 3 次 `onLocaleChange`。
    - **收網方案**：
      - 自 `SpeechEngine` 移除硬編碼語言標籤推導與 `onLanguageChange` / `onLanguageChanged`（語音引擎的 `setLocale` 僅負責更新 STT `recognition.lang` 與 TTS 音色）。

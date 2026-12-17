@@ -1,6 +1,6 @@
 # 📐 API 命名與設計規範（API Naming Conventions & Design Decisions）
 
-> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-15 正式版前協調器終檢）  
+> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-17 協調器二次覆檢與雙引擎 `temperature` 對稱補齊）  
 > **適用範圍**：`package/typescript/core/*`（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`、`orchestrator`、`constants`、`types`）  
 > **維護目的**：固定本套件在 `v1.0.0` 正式版前的公開 API 命名準則與**刻意保留之邊界決策（ADR）**，避免未來開發者或 AI 模型迭代時因脈絡遺忘而重複搖擺或破壞一致性。
 
@@ -24,10 +24,10 @@
 ### 2.1 頂層領域前綴 vs 獨立子模組無前綴（Two-Tier Prefix Rule）
 
 - **頂層扁平選項（`AvatarBotOptions` / `BrainEngineOptions`）**：因同時涵蓋多引擎設定，必須加上**領域前綴**避免撞名：
-  - 遠端 AI 伺服器：`aiProvider*`（如 `aiProviderBaseUrl`、`aiProviderModel`、`aiProviderChatUrl`、`aiProviderIsStream`、`aiProviderCreateFetchOptions`）
-  - 瀏覽器內建 WebLLM：`webLlm*`（如 `webLlmModel`、`webLlmFallbackModel`、`webLlmMaxTokens`、`webLlmIsStream`；事件回呼則沿用 `onLlm*`）
+  - 遠端 AI 伺服器：`aiProvider*`（如 `aiProviderBaseUrl`、`aiProviderModel`、`aiProviderChatUrl`、`aiProviderMaxTokens`、`aiProviderTemperature`、`aiProviderIsStream`、`aiProviderCreateFetchOptions`）
+  - 瀏覽器內建 WebLLM：`webLlm*`（如 `webLlmModel`、`webLlmFallbackModel`、`webLlmMaxTokens`、`webLlmTemperature`、`webLlmIsStream`；事件回呼則沿用 `onLlm*`）
 - **獨立子模組選項（`AiProviderOptions` / `LLMEngineOptions`）**：已處於專屬子模組作用域內，一律採用**純淨無前綴單一主名**：
-  - `AiProviderOptions`：`enabled`、`baseUrl`、`pingUrl`、`autoPing`、`chatUrl`、`model`、`headers`、`createFetchOptions`、`createFetchPayload`、`responseFormat`、`extractToolCalls`、`maxTokens`、`isStream`、`reasoning`
+  - `AiProviderOptions`：`enabled`、`baseUrl`、`pingUrl`、`autoPing`、`chatUrl`、`model`、`headers`、`createFetchOptions`、`createFetchPayload`、`responseFormat`、`extractToolCalls`、`maxTokens`、`temperature`（`number | false`）、`isStream`、`reasoning`
   - `LLMEngineOptions`：`model`、`fallbackModel`、`enableOomFallback`、`maxTokens`、`isStream`、`temperature`、`reasoning`、`onOomFallback`
 - **嚴禁第三套中間前綴**：禁止再出現 `providerBaseUrl`、`providerModel`、`providerHeaders`、`providerEnabled` 等第三套雙重別名，避免解構預設值覆蓋 Bug 與文件心智負擔。
 
@@ -126,3 +126,7 @@
   - 索引與重設 API 通用化為 **`fallbackIndex`**（初始 `-1`）與 **`resetFallback()`**（重設為 `-1`），支援跨模式不重複抽取（長度 1 固定、長度 2 嚴格交替、長度 ≥ 3 隨機且避開前一輪索引）。
 - **單一存取介面原則（2026-12-15 終檢定案）**：
   - 凡已提供雙向響應式 Getter/Setter 的實例屬性（如 `widget.aiProviderHeaders`），不再重複提供對等 `set*` 方法（已移除冗餘之 `widget.setAiProviderHeaders()`）。
+- **`null` vs `false` 語意邊界（2026-12-17 二次覆檢定案）**：
+  - **`undefined`**：未指定，採用內建預設值。
+  - **`null`**：清除自訂覆寫／未提供自訂實作，退回內建預設行為（如 `brainGender: null`、`autoContinuePrompt: null`、`welcomeText: null`、`memoryAdapter: null`、`customContext: null`）。
+  - **`false`**：**顯式停用／省略不注入**（如 `aiProviderAutoPing: false` 停用自動探活、`reasoning.promptDirective: false` 停用思考指令注入、`aiProviderTemperature: false` 顯式省略預設請求 payload 中的 `temperature` 欄位以相容不收 temperature 之推理模型；特例 `webLlmFallbackModel` 同時相容 `null | false` 停用 OOM 降級）。

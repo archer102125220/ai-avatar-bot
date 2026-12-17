@@ -550,22 +550,24 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `aiProviderHeaders` | `Record<string, string>` | `undefined` | 隨所有 AI Provider 請求發送之自訂 HTTP 標頭（例如 `Authorization`、`x-api-key`、代理或租戶辨識標頭等）。 |
 | `aiProviderIsStream` | `boolean` | `false` | 是否啟用**遠端 AI Provider** 的 SSE 串流輸出模式（預設 `false` 以相容未開串流之企業代理或純 JSON 後端；與控制本地 WebLLM 的 `webLlmIsStream` 區隔）。 |
 | `aiProviderMaxTokens` | `number` | `2048` | 遠端 AI 單次生成 Token 最大上限。 |
-| `aiProviderCreateFetchOptions` | `AiProviderFetchOptionsFactory \| RequestInit` | `undefined` | 自訂 Fetch Header / RequestInit 選項工廠函式或設定物件。 |
-| `aiProviderCreateFetchPayload` | `AiProviderFetchPayloadFactory \| Record<string, unknown> \| BodyInit` | `undefined` | 自訂 JSON 請求負載生成工廠函式。 |
-| `aiProviderResponseFormat` | `string \| Record<string, unknown>` | `undefined` | 遠端 AI 回應解析格式（`'sse'`, `'json'` 或自訂解析物件）。 |
-| `aiProviderExtractToolCalls` | `AiProviderToolCallExtractor` | `undefined` | 自串流 Chunk 中抽取 Tool Call 的型別化解析勾子。 |
+| `aiProviderTemperature` | `number \| false` | `0.4` (`DEFAULT_AI_PROVIDER_TEMPERATURE`) | 遠端 AI 採樣溫度（支援 `0`）；設為 `false` 時會從預設請求 payload 顯式省略 `temperature` 欄位（方便相容不收 `temperature` 之推理模型）。 |
+| `aiProviderCreateFetchOptions` | `AiProviderFetchOptionsFactory \| RequestInit \| null` | `undefined` | 自訂 Fetch Header / RequestInit 選項工廠函式或設定物件。 |
+| `aiProviderCreateFetchPayload` | `AiProviderFetchPayloadFactory \| Record<string, unknown> \| BodyInit \| null` | `undefined` | 自訂 JSON 請求負載生成工廠函式（支援同步／非同步）或設定物件。 |
+| `aiProviderResponseFormat` | `string \| Record<string, unknown> \| null` | `undefined` | 遠端 AI 回應解析格式（`'sse'`, `'json'` 或自訂解析物件）。 |
+| `aiProviderExtractToolCalls` | `AiProviderToolCallExtractor \| null` | `undefined` | 自串流 Chunk 中抽取 Tool Call 的型別化解析勾子。 |
 | `webLlmModel` | `string` | `'Hermes-3-Llama-3.1-8B-q4f32_1-MLC'` | 瀏覽器端 WebLLM 主模型名稱（預設為旗艦 8B 模型）。 |
-| `webLlmFallbackModel` | `string \| null \| false` | `'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'` | WebGPU 記憶體不足（OOM）時的備選保底模型。設為 `null` 則關閉降級。 |
+| `webLlmFallbackModel` | `string \| null \| false` | `'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'` | WebGPU 記憶體不足（OOM）時的備選保底模型。設為 `null` 或 `false` 則關閉降級。 |
 | `enableOomFallback` | `boolean` | `true` | 是否啟用 WebGPU 顯存不足時的自動降級機制。 |
 | `reasoning` | `ReasoningOptions` | `{ mode: 'auto', showThinkingInBubble: true }` | ⚠️ **[實驗性 Experimental]** AI 模型推論思考過程設定（`mode`: `'auto' \| 'always' \| 'never'`, `showThinkingInBubble`: `boolean`, `promptDirective?`: `string \| ((locale: string) => string) \| false`）。推論輸出穩定度目前尚在驗證中。 |
 | `webLlmMaxTokens` | `number` | `1024` | WebLLM 模型單次回應 Token 最大限制。 |
+| `webLlmTemperature` | `number` | `0.6` (`DEFAULT_LLM_TEMPERATURE`) | 瀏覽器端 WebLLM 採樣溫度（支援 `0`）。 |
 | `webLlmIsStream` | `boolean` | `true` | 是否啟用**瀏覽器內建 WebLLM** 串流輸出模式（預設 `true`，於端側生成時即時顯示逐字字幕並逐句播放語音；與控制遠端 AI 伺服器、預設 `false` 的 `aiProviderIsStream` 明確區隔）。 |
 | `preloadWebLLM` | `boolean` | `false` | 是否在初始化時即刻預載 WebLLM 權重。 |
 | `autoFallbackWebLLM` | `boolean` | `true` | 當遠端 AI 失敗時是否自動降級至本地 WebLLM。 |
 | `enableAutoContinue` | `boolean` | `false` | 是否在回答被 Token 截斷時自動接續生成。 |
 | `maxAutoContinuations` | `number` | `3` | 最大自動接續回合次數（防止無限迴圈）。 |
 | `autoContinueMode` | `AutoContinueMode` (`'stream' \| 'buffered'`) | `'stream'` | 接續輸出模式（串流邊講邊播或緩衝全收）。 |
-| `autoContinuePrompt` | `AutoContinuePromptResolver \| null` | `null` | 自訂接續提示詞字串或動態解析函式。 |
+| `autoContinuePrompt` | `AutoContinuePromptResolver \| null` | `null` | 自訂接續提示詞字串、多語系字典（`Record<string, string>`）或動態解析函式。 |
 | `knowledge` / `sharedKnowledge` | `KnowledgeEntry[] \| Record<string, unknown> \| string \| null` | `null` | 跨模式通用知識庫陣列（相容舊稱 `knowledge`，進階別名 `sharedKnowledge`）。 |
 | `knowledgeUrl` / `sharedKnowledgeUrl` | `string \| null` | `null` | 跨模式通用知識庫遠端 JSON 下載網址。 |
 | `assistantKnowledge` | `KnowledgeEntry[] \| Record<string, unknown> \| string \| null` | `null` | 助理模式專屬預載知識庫陣列。 |
@@ -585,7 +587,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `isolateModeHistory` | `boolean` | `false` | 是否開啟各模式記憶與滾動摘要獨立隔離（`CURRENT_MODE_MEMORY_VERSION = 1`）。首次切換存取模式時自動自全域歷史平滑繼承；切換模式時動態刷新 UI 歷史面板。 |
 | `maxHistoryTurns` | `number` | `6` | 保留之歷史對話輪數上限（1 輪 = 1 使用者訊息 + 1 AI 回應）。 |
 | `memoryKey` | `string` | `'avatar-widget-memory'` | 本地端儲存鍵名。 |
-| `memoryAdapter` | `MemoryAdapter` | `null` | 實作 `MemoryAdapter` 介面的自訂儲存轉接器實例。 |
+| `memoryAdapter` | `MemoryAdapter \| null` | `null` | 實作 `MemoryAdapter` 介面的自訂儲存轉接器實例。 |
 | `compression` | `BrainCompressionOptions` | `{}` | 上下文壓縮策略配置（`strategy`, `maxTurns`, `maxTotalChars`, `webLlm`, `aiProvider`）。 |
 | `systemContextTemplate` | `DynamicTextOrResolver` | `undefined` | 助理模式系統提示詞範本或動態解析器。 |
 | `companionSystemContextTemplate` | `DynamicTextOrResolver` | `undefined` | 陪伴模式系統提示詞範本或動態解析器。 |
@@ -593,8 +595,8 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `languageRule` | `DynamicTextOrResolver` | `undefined` | 附加至系統提示詞的自訂語系約束規則。 |
 | `genderRule` | `DynamicTextOrResolver` | `undefined` | 附加至系統提示詞的自訂性別人設規則。 |
 | `buildLLMMessages` | `BuildLLMMessagesCallback` | `undefined` | 自訂覆寫或後處理送往 LLM 之 `LLMMessage[]` 對話陣列勾子。 |
-| `customContext` | `Record<string, unknown>` | `undefined` | 附加注入至提示詞的自訂上下文物件。 |
-| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；全 8 個插槽皆可取得 `widget`：`brain`/`speech`/`tools`/`skin`/`tts`/`stt` 接收 `(options, widget)`，`ui` 接收 `(container, stageEl, i18nEngine, widget)`，`i18n` 接收 `(options, context?: CustomI18nContext)`（透過 `context.getWidget()` 延遲取得）。 |
+| `customContext` | `Record<string, unknown> \| null` | `undefined` | 附加注入至提示詞的自訂上下文物件。 |
+| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；全 8 個插槽皆可取得 `widget`：`brain`/`speech`/`tools`/`skin`/`tts`/`stt` 接收 `(options, widget)`，`ui` 接收 `(container, stageEl, i18nEngine, widget)`，`i18n` 接收 `(options, context?: CustomI18nContext)`（透過 `context.getWidget()` 延遲取得）。**提示**：建議傳入工廠函式 `(options, widget) => engine` 以享有完整協調器事件橋接（`onReady`、`onStream*`、`onError` 等）；若直接傳入已建構好的物件實例，協調器僅直接接管該實例而不額外注入內部回呼。 |
 
 ### 語音與外觀渲染
 
@@ -677,15 +679,15 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `onMicStateChange` | `(isListening: boolean, isContinuousSession: boolean) => void` | 麥克風錄音狀態切換時觸發。 |
 | `onVoiceStatusChange` | `(isContinuousSession: boolean, text?: string, state?: string, level?: number) => void` | 即時語音對話狀態切換時觸發。 |
 | `onLocaleChange` | `(locale: string, label?: string, shortLabel?: string) => void` | 目前啟用語系變更時觸發。 |
-| `onToolCall` | `(pendingToolData: Record<string, unknown>, widget?: AiAvatarWidget) => void` | 當工具觸發執行且未提供內聯 execute 處理函式時觸發。 |
-| `onToolOffer` | `(info: ToolOfferInfo, widget?: AiAvatarWidget) => void` | 向使用者提出工具執行提議（需確認或直接執行）時觸發。 |
-| `onToolInputRequired` | `(info: ToolInputRequiredInfo, widget?: AiAvatarWidget) => void` | 工具缺少必填參數需使用者補充輸入時觸發。 |
-| `onToolAmbiguous` | `(info: ToolAmbiguousInfo, widget?: AiAvatarWidget) => void` | 多個候選工具評分相近、呈現多選一選項時觸發。 |
-| `onToolConfirm` | `(info: ToolConfirmInfo, widget?: AiAvatarWidget) => void` | 使用者確認執行暫存工具時觸發。 |
-| `onToolCancel` | `(info: ToolCancelInfo, widget?: AiAvatarWidget) => void` | 暫存工具遭取消、超時或被新輸入覆蓋時觸發。 |
-| `onToolExecute` | `(info: ToolExecuteInfo, widget?: AiAvatarWidget) => void` | 工具正式開始執行回呼時觸發。 |
-| `onToolResult` | `(info: ToolResultData, widget?: AiAvatarWidget) => void` | 工具執行完成並產生結果資料時觸發。 |
-| `onToolEvent` | `(event: ToolEventName, payload: unknown, widget?: AiAvatarWidget) => void` | 任何 `TOOL_EVENT_MAP` 生命週期事件發生時之統一回呼。 |
+| `onToolCall` | `(pendingToolData: Record<string, unknown>, widget: AiAvatarWidget) => void` | 當工具觸發執行且未提供內聯 execute 處理函式時觸發。 |
+| `onToolOffer` | `(info: ToolOfferInfo, widget: AiAvatarWidget) => void` | 向使用者提出工具執行提議（需確認或直接執行）時觸發。 |
+| `onToolInputRequired` | `(info: ToolInputRequiredInfo, widget: AiAvatarWidget) => void` | 工具缺少必填參數需使用者補充輸入時觸發。 |
+| `onToolAmbiguous` | `(info: ToolAmbiguousInfo, widget: AiAvatarWidget) => void` | 多個候選工具評分相近、呈現多選一選項時觸發。 |
+| `onToolConfirm` | `(info: ToolConfirmInfo, widget: AiAvatarWidget) => void` | 使用者確認執行暫存工具時觸發。 |
+| `onToolCancel` | `(info: ToolCancelInfo, widget: AiAvatarWidget) => void` | 暫存工具遭取消、超時或被新輸入覆蓋時觸發。 |
+| `onToolExecute` | `(info: ToolExecuteInfo, widget: AiAvatarWidget) => void` | 工具正式開始執行回呼時觸發。 |
+| `onToolResult` | `(info: ToolResultData, widget: AiAvatarWidget) => void` | 工具執行完成並產生結果資料時觸發。 |
+| `onToolEvent` | `(event: ToolEventName, payload: unknown, widget: AiAvatarWidget) => void` | 任何 `TOOL_EVENT_MAP` 生命週期事件發生時之統一回呼。 |
 | `onToolNotFound` | `(info: ToolNotFoundErrorInfo, widget: AiAvatarWidget) => unknown` | 模型調用未註冊工具時觸發（可回傳自訂訊息給模型）。 |
 | `onToolError` | `(info: ToolErrorInfo, widget: AiAvatarWidget) => unknown` | 工具執行發生例外時觸發（可回傳自訂錯誤給模型）。 |
 | `onBrainFallback` | `(fromEngine: string, toEngine: string, error: unknown) => void` | 大腦引擎在層級之間降級切換時觸發。 |
@@ -1563,7 +1565,10 @@ widget.speechEngine?.subscribe('isSpeaking', (speaking: boolean) => {
 
 ```typescript
 export interface AiAvatarWidget {
-  readonly options: AvatarBotOptions;
+  readonly options: Readonly<AvatarBotOptions>;
+  readonly modes: Readonly<Record<string, CustomModeConfig>>;
+  readonly availableModes: string[];
+  readonly isIframe: boolean;
   readonly container: HTMLElement;
   readonly uiDom: UiDom;
   readonly i18nEngine: I18nEngine;
@@ -1942,6 +1947,7 @@ yarn test:smoke
     - 確立情緒雙層分工：大腦全面收斂為領域中立的 `onSentimentChange`，頂層 `AvatarBotOptions` 補齊 `onEmotionChange`、`onInterrupt`、`onLlmChatting`、`onLlmStreamChatting`、`onAiProviderChatting` 與 `onAiProviderStreamChatting` 透傳。
     - 補齊子引擎單獨運作（`initBrainEngine` 內建 `reasoning` 正規化與部分合併、`initDefaultTTSEngine` / `initSpeechEngine` 自動依 `(locale, gender)` 推導 `neuralVoice`、`setHistoryOpen`/`renderHistory` 容錯）與 `customEngines.*` 全插槽部分取代防護（Headless `ui`、精簡 `speech`、無 `subscribe` 之 `tts`、`tools`/`brain` 守衛，納入整合測試 Chain 7）。
     - 抽離零依賴內部工具 `core/utils.ts`（`isNonProductionEnv()`），對 `NormalizedOptionsResult.options` 導入編譯期白名單 `KNOWN_AVATAR_BOT_OPTION_KEYS`（非生產環境輸出 `console.warn`）＋ `Object.freeze()`，移除 `core/orchestrator/types.ts` 重複常數值匯出，共用 `notifyWidgetError()` 並修復過期 `speechEngine` 捕獲競態。
+    - **二次安全網覆檢補完（2026-12-17 ✅）**：修復 `autoContinuePrompt` 與 `welcomeText*`（含獨立 `initBrainEngine()`）傳入多語系字典物件被靜默丟棄之 Bug；收緊 `AiAvatarWidget.isIframe`（`readonly`）與 9 個工具事件回呼（`widget: AiAvatarWidget`）；暴露 `AiAvatarWidget.readonly modes` 並補齊 `subscribers.ts` 與 `onVrmFileChangeSuccess` 之 Headless UI 動態 DOM 守衛（納入整合測試 Chain 8）；對稱新增 `webLlmTemperature`（`DEFAULT_LLM_TEMPERATURE = 0.6`）與 `aiProviderTemperature?: number | false`（`DEFAULT_AI_PROVIDER_TEMPERATURE = 0.4`，`false` 顯式省略 payload 中 `temperature` 欄位）。
 
 ### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
 - **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。
