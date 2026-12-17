@@ -576,7 +576,13 @@ export async function initSpeechEngine(
       if (ttsEngine !== null) {
         ttsEngine.speak(text, speakOptions);
         if (typeof ttsEngine.getState === 'function') {
-          speechEngine.speakSeq = ttsEngine.getState().speakSeq;
+          const ttsSpeakSeq = ttsEngine.getState()?.speakSeq;
+          if (
+            typeof ttsSpeakSeq === 'number' &&
+            Number.isFinite(ttsSpeakSeq) === true
+          ) {
+            speechEngine.speakSeq = ttsSpeakSeq;
+          }
         }
       }
     },

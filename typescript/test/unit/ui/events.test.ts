@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { bindTyping, bindUiEvent } from '@/core/ui/events';
 import { initUi } from '@/core/ui/dom';
+import { setHistoryOpen } from '@/core/ui/history';
 import { initI18nEngine } from '@/core/i18n';
 import { STATE_MAP, AVATAR_MODE_MAP } from '@/core/constants';
 import type { I18nEngine } from '@core';
@@ -487,6 +488,55 @@ describe('UI Events Binding', () => {
 
       // LLM button with null brainEngine
       expect(() => uiDom.llmButtonEl.click()).not.toThrow();
+    });
+
+    it('should sync uiDom.isMinimal and DOM attributes in standalone initUi() + bindUiEvent() and guard frozen uiDom safely', () => {
+      const standaloneContainer = document.createElement('div');
+      const standaloneUiDom = initUi(standaloneContainer)!;
+      const plainContext = { uiDom: standaloneUiDom } as UiContext;
+
+      bindUiEvent(plainContext);
+
+      expect(standaloneUiDom.isMinimal).toBe(false);
+      expect(standaloneContainer.getAttribute('css-is-minimal')).toBe('false');
+
+      standaloneUiDom.closeButtonEl.click();
+      expect(plainContext.isMinimal).toBe(true);
+      expect(standaloneUiDom.isMinimal).toBe(true);
+      expect(standaloneContainer.getAttribute('css-is-minimal')).toBe('true');
+
+      standaloneUiDom.minimalEl.click();
+      expect(plainContext.isMinimal).toBe(false);
+      expect(standaloneUiDom.isMinimal).toBe(false);
+      expect(standaloneContainer.getAttribute('css-is-minimal')).toBe('false');
+
+      // Frozen / read-only Headless uiDom must not throw in setHistoryOpen or bindUiEvent
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const frozenUiDom = Object.freeze({
+          isMinimal: false,
+          isHistoryOpen: false,
+          closeButtonEl: document.createElement('button'),
+          minimalEl: document.createElement('button'),
+          historyPanelEl: document.createElement('section'),
+          historyButtonEl: document.createElement('button')
+        }) as unknown as UiDom;
+        const frozenContext = { uiDom: frozenUiDom } as UiContext;
+
+        bindUiEvent(frozenContext);
+        expect(() => frozenUiDom.closeButtonEl.click()).not.toThrow();
+        expect(() => setHistoryOpen(frozenContext, true)).not.toThrow();
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('Property "isMinimal" on uiDom is read-only')
+        );
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'Property "isHistoryOpen" on uiDom is read-only'
+          )
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
   });
 });

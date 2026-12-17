@@ -234,7 +234,7 @@ export async function initBrainEngine(
     executeTool,
     buildLLMMessages,
     i18nEngine = null,
-    locale = 'zh-TW',
+    locale,
     systemContextTemplate,
     companionSystemContextTemplate,
     ragTemplate,
@@ -249,6 +249,13 @@ export async function initBrainEngine(
   } = options;
 
   let _reasoning = normalizeReasoningOptions(reasoning);
+
+  const resolvedLocale =
+    typeof locale === 'string' && locale !== ''
+      ? locale
+      : typeof i18nEngine?.locale === 'string' && i18nEngine.locale !== ''
+        ? i18nEngine.locale
+        : 'zh-TW';
 
   const resolvedWebLlmModel =
     typeof webLlmModel === 'string' && webLlmModel !== ''
@@ -592,7 +599,7 @@ export async function initBrainEngine(
     },
 
     i18nEngine: i18nEngine || null,
-    locale,
+    locale: resolvedLocale,
     systemContextTemplate,
     companionSystemContextTemplate,
     ragTemplate,

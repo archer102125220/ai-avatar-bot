@@ -15,6 +15,7 @@ import {
   BRAIN_ENGINE_TYPE_MAP,
   COMPRESSION_STRATEGY_MAP
 } from '@/core/constants';
+import { initI18nEngine } from '@/core/i18n';
 import type { BrainEngine, AiProviderEngine, KnowledgeEntry } from '@core';
 import type { ToolExecutePayload } from '@/core/tools';
 
@@ -1238,6 +1239,19 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       // Dual-engine temperatures are forwarded properly
       expect(brainEngine.llm?.temperature).toBe(0.25);
       expect(brainEngine.aiProvider?.temperature).toBe(false);
+    });
+
+    it('should inherit locale from i18nEngine in standalone initBrainEngine() when locale option is omitted', async () => {
+      const enI18n = initI18nEngine({ locale: 'en-US' });
+      const inheritedBrain = await initBrainEngine({ i18nEngine: enI18n });
+      expect(inheritedBrain.locale).toBe('en-US');
+
+      // Explicit locale option still overrides i18nEngine.locale
+      const explicitBrain = await initBrainEngine({
+        i18nEngine: enI18n,
+        locale: 'ja-JP'
+      });
+      expect(explicitBrain.locale).toBe('ja-JP');
     });
   });
 });

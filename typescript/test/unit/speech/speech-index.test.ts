@@ -887,5 +887,46 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
       expect(speakingHistory).toEqual([true, false, true, false]);
     });
+
+    it('should guard speakSeq against undefined/NaN when customEngines.tts.getState() omits speakSeq', async () => {
+      const customTtsWithoutSpeakSeq = {
+        speak: vi.fn(),
+        stop: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        setGender: vi.fn(),
+        setLocale: vi.fn(),
+        isSpeaking: false,
+        isMuted: false,
+        getState: vi.fn(() => ({}))
+      };
+
+      const speechEngine = await initSpeechEngine({
+        locale: 'zh-TW',
+        gender: GENDER_MAP.female,
+        customEngines: {
+          tts: customTtsWithoutSpeakSeq as unknown as NonNullable<
+            NonNullable<Parameters<typeof initSpeechEngine>[0]>['customEngines']
+          >['tts']
+        }
+      });
+
+      const initialSeq = speechEngine.speakSeq;
+      expect(Number.isFinite(initialSeq)).toBe(true);
+
+      speechEngine.speak('測試語音序號保護');
+      expect(typeof speechEngine.speakSeq).toBe('number');
+      expect(Number.isFinite(speechEngine.speakSeq)).toBe(true);
+
+      const streamId = speechEngine.beginSpeech();
+      expect(typeof streamId).toBe('number');
+      expect(Number.isFinite(streamId)).toBe(true);
+      expect(streamId).toBeGreaterThan(initialSeq);
+
+      speechEngine.pushSpeech(streamId, '第一句。');
+      expect(customTtsWithoutSpeakSeq.speak).toHaveBeenCalledWith(
+        '第一句。',
+        {}
+      );
+    });
   });
 });

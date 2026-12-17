@@ -1,3 +1,4 @@
+import { assignPropertySafely } from '@/core/utils';
 import {
   copyText,
   applyHiddenFallback,
@@ -20,7 +21,7 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
   const bubbleEl = uiDom.bubbleEl;
 
   const isOpen = open === true;
-  uiDom.isHistoryOpen = isOpen;
+  assignPropertySafely(uiDom, 'isHistoryOpen', isOpen, 'uiDom');
 
   if (historyPanelEl instanceof HTMLElement) {
     const hasOpenAttr = historyPanelEl.getAttribute('css-is-open') === 'true';

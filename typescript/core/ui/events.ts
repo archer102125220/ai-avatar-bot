@@ -1,5 +1,6 @@
 import { SUPPORTED_LOCALES } from '@/core/i18n';
 import { STATE_MAP, AVATAR_MODE_MAP } from '@/core/constants';
+import { assignPropertySafely } from '@/core/utils';
 import { setHistoryOpen, renderHistory } from './history';
 import type { UiContext } from './types';
 
@@ -55,6 +56,9 @@ export function bindUiEvent(context: UiContext | null = null): void {
   if (uiDom.minimalEl instanceof HTMLElement) {
     uiDom.minimalEl.onclick = function () {
       context.isMinimal = false;
+      if ('isMinimal' in uiDom && uiDom.isMinimal !== false) {
+        assignPropertySafely(uiDom, 'isMinimal', false, 'uiDom');
+      }
     };
   }
 
@@ -67,6 +71,9 @@ export function bindUiEvent(context: UiContext | null = null): void {
         }
       } else {
         context.isMinimal = true;
+        if ('isMinimal' in uiDom && uiDom.isMinimal !== true) {
+          assignPropertySafely(uiDom, 'isMinimal', true, 'uiDom');
+        }
       }
     };
   }
