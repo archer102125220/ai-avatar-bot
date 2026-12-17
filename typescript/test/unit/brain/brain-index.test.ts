@@ -1196,5 +1196,48 @@ describe('Unit Test: core/brain/index.js (Brain Engine Deep Branch Coverage)', (
       expect(secondDefault).not.toBe('');
       expect(secondDefault).not.toBe(firstDefault);
     });
+
+    it('should preserve multi-locale dictionary objects for welcomeText* and forward dual-engine temperatures in standalone initBrainEngine()', async () => {
+      const brainEngine: BrainEngine = await initBrainEngine({
+        locale: 'en-US',
+        avatarMode: 'assistant',
+        webLlmTemperature: 0.25,
+        aiProviderTemperature: false,
+        welcomeText: {
+          'zh-TW': '通用中文歡迎詞',
+          'en-US': 'Universal English Welcome'
+        },
+        companionWelcomeText: {
+          'zh-TW': '陪伴中文歡迎詞',
+          'en-US': 'Companion English Welcome'
+        },
+        assistantWelcomeText: {
+          'zh-TW': '助理中文歡迎詞',
+          'en-US': 'Assistant English Welcome'
+        }
+      });
+
+      expect(await brainEngine.getWelcomeText()).toBe(
+        'Universal English Welcome'
+      );
+      brainEngine.setLocale('zh-TW');
+      expect(await brainEngine.getWelcomeText()).toBe('通用中文歡迎詞');
+
+      // Clearing universal welcomeText falls back to mode-specific localized dictionaries
+      brainEngine.welcomeText = null;
+      expect(await brainEngine.getWelcomeText()).toBe('助理中文歡迎詞');
+      brainEngine.setLocale('en-US');
+      expect(await brainEngine.getWelcomeText()).toBe(
+        'Assistant English Welcome'
+      );
+      brainEngine.avatarMode = 'companion';
+      expect(await brainEngine.getWelcomeText()).toBe(
+        'Companion English Welcome'
+      );
+
+      // Dual-engine temperatures are forwarded properly
+      expect(brainEngine.llm?.temperature).toBe(0.25);
+      expect(brainEngine.aiProvider?.temperature).toBe(false);
+    });
   });
 });

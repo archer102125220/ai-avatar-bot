@@ -772,5 +772,34 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       localStore.setState({ avatarMode: 'assistant' });
       expect(localSpeech.neuralVoice).toBe('zh-TW-HsiaoChenNeural');
     });
+
+    it('should synchronize multi-locale autoContinuePrompt object from rootStore to brainEngine', () => {
+      const localStore = createTestRootStore({
+        autoContinuePrompt: null
+      });
+      const localBrain = {
+        ...mockEngines.brainEngine,
+        autoContinuePrompt: null as unknown
+      };
+
+      setupStoreSubscribers({
+        widget: mockWidget,
+        rootStore: localStore,
+        i18nEngine,
+        getUiDom,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            brainEngine: localBrain
+          }) as unknown as ReturnType<typeof getEngines>
+      });
+
+      const localizedPrompt = { 'zh-TW': '請繼續說', 'en-US': 'Keep going' };
+      localStore.setState({ autoContinuePrompt: localizedPrompt });
+      expect(localBrain.autoContinuePrompt).toBe(localizedPrompt);
+
+      localStore.setState({ autoContinuePrompt: null });
+      expect(localBrain.autoContinuePrompt).toBeNull();
+    });
   });
 });

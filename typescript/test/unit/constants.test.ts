@@ -58,6 +58,8 @@ import {
   TOOL_CANCEL_REASON_MAP,
   isWebLLMFunctionCallingSupported,
   DEFAULT_LLM_MODEL,
+  DEFAULT_LLM_TEMPERATURE,
+  DEFAULT_AI_PROVIDER_TEMPERATURE,
   DEFAULT_LLM_FALLBACK_MODEL,
   DEFAULT_AI_PROVIDER_MODEL,
   REASONING_START_TAG,
@@ -309,6 +311,8 @@ describe('Unit Test: core/constants.js (TypeScript)', () => {
         'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'
       );
       expect(DEFAULT_AI_PROVIDER_MODEL).toBe('hermes3:latest');
+      expect(DEFAULT_LLM_TEMPERATURE).toBe(0.6);
+      expect(DEFAULT_AI_PROVIDER_TEMPERATURE).toBe(0.4);
       expect(REASONING_START_TAG).toBe('<think>');
       expect(REASONING_END_TAG).toBe('</think>');
       expect(REASONING_ALT_START_TAG).toBe('<thought>');

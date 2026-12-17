@@ -2575,5 +2575,47 @@ describe('Orchestrator Engine Factory', () => {
       expect(sttFactory).toHaveBeenCalledTimes(1);
       expect(sttFactory.mock.calls[0][1]).toBe(mockWidget);
     });
+
+    it('should forward webLlmTemperature and aiProviderTemperature (including 0 and false) from setupBrainEngine', async () => {
+      const capturedBrainOptions: Array<Record<string, unknown>> = [];
+      const customBrainFactory = vi.fn((brainOpts: Record<string, unknown>) => {
+        capturedBrainOptions.push(brainOpts);
+        return {
+          addChatMessage: vi.fn(),
+          updateChatMessage: vi.fn(),
+          answerQuestion: vi.fn(),
+          getWelcomeText: vi.fn(() => ''),
+          buildLLMMessages: vi.fn(() => []),
+          classifyEmotion: vi.fn(() => 'neutral'),
+          applyEmotionFromText: vi.fn(),
+          memory: { enabled: false },
+          llm: {},
+          aiProvider: {},
+          chatLog: []
+        };
+      });
+
+      await setupBrainEngine({
+        options: {
+          webLlmTemperature: 0,
+          aiProviderTemperature: false,
+          customEngines: {
+            brain: customBrainFactory as unknown as NonNullable<
+              Parameters<typeof setupBrainEngine>[0]['options']['customEngines']
+            >['brain']
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+      });
+
+      expect(capturedBrainOptions).toHaveLength(1);
+      expect(capturedBrainOptions[0]?.webLlmTemperature).toBe(0);
+      expect(capturedBrainOptions[0]?.aiProviderTemperature).toBe(false);
+    });
   });
 });

@@ -1050,7 +1050,8 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
           ui: () =>
             ({
               stageEl: document.createElement('div')
-            }) as unknown as ReturnType<typeof initUi> & Record<string, unknown>,
+            }) as unknown as ReturnType<typeof initUi> &
+              Record<string, unknown>,
           tts: (ttsOpts) => {
             capturedTtsCallbacks = ttsOpts as {
               onSpeakStart?: (text?: string) => void;
@@ -1163,6 +1164,114 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
         await waitForCondition(() => endSpeechSpy.mock.calls.length > 0);
         expect(pushedChunks.join('')).toContain('哈囉，這是自訂語音測試！');
         expect(endSpeechSpy).toHaveBeenCalledWith(1);
+      } finally {
+        containerB.remove();
+      }
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('Chain 8: renders mode-specific suggestions with minimal customEngines.brain (no .modes), keeps Headless customEngines.ui warning-free across dynamic state changes, and propagates dual-engine temperatures', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      // 8A: Minimal customEngines.brain (omits `.modes`) + default UI -> widget.modes feeds renderSuggestions
+      const customBrain = {
+        addChatMessage: vi.fn(() => 'msg-1'),
+        updateChatMessage: vi.fn(),
+        answerQuestion: vi.fn(async () => 'ok'),
+        getWelcomeText: vi.fn(async () => 'hello'),
+        buildLLMMessages: vi.fn(() => []),
+        classifyEmotion: vi.fn(() => 'neutral'),
+        applyEmotionFromText: vi.fn(),
+        memory: { enabled: false },
+        llm: {},
+        aiProvider: {},
+        chatLog: []
+      };
+
+      const widgetA = await initAvatarBot({
+        container,
+        enableAiProvider: false,
+        preloadWebLLM: false,
+        autoFallbackWebLLM: false,
+        avatarMode: 'assistant',
+        modes: {
+          concierge: {
+            name: '禮賓專員',
+            suggestedTitle: '🏨 禮賓服務：',
+            suggestedQuestions: ['預約接駁車', '查詢早餐時間']
+          }
+        },
+        customEngines: {
+          brain: () =>
+            customBrain as unknown as NonNullable<
+              AiAvatarWidget['brainEngine']
+            >,
+          skin: (skinOpts) =>
+            createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+        }
+      });
+
+      expect(widgetA).toBeDefined();
+      expect(widgetA?.modes.concierge?.name).toBe('禮賓專員');
+
+      widgetA!.avatarMode = 'concierge';
+      expect(widgetA?.uiDom.suggestionsEl.textContent).toContain(
+        '🏨 禮賓服務：'
+      );
+      expect(widgetA?.uiDom.suggestionsEl.textContent).toContain('預約接駁車');
+      expect(widgetA?.uiDom.suggestionsEl.textContent).toContain(
+        '查詢早餐時間'
+      );
+
+      // 8B: Headless customEngines.ui (no suggestionsEl, no skinModeButtonEl) stays silent during dynamic updates & VRM swap
+      let capturedOnVrmSuccess: ((vrmUrl?: string) => void) | undefined;
+      const containerB = document.createElement('div');
+      document.body.appendChild(containerB);
+      try {
+        const headlessWidget = await initAvatarBot({
+          container: containerB,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          webLlmTemperature: 0.2,
+          aiProviderTemperature: false,
+          modes: {
+            guide: { name: '導覽' }
+          },
+          customEngines: {
+            ui: () =>
+              ({
+                stageEl: document.createElement('div')
+              }) as unknown as ReturnType<typeof initUi> &
+                Record<string, unknown>,
+            skin: (skinOpts) => {
+              capturedOnVrmSuccess = skinOpts.onVrmFileChangeSuccess;
+              return createSpySkinEngine(skinOpts.stageEl, skinOpts.gender);
+            }
+          }
+        });
+
+        expect(headlessWidget).toBeDefined();
+        expect(headlessWidget?.brainEngine?.llm?.temperature).toBe(0.2);
+        expect(headlessWidget?.brainEngine?.aiProvider?.temperature).toBe(
+          false
+        );
+
+        headlessWidget!.avatarMode = 'guide';
+        headlessWidget!.suggestedQuestions = ['問題一'];
+        headlessWidget!.locale = 'en-US';
+        headlessWidget!.i18nEngine.addMessages('en-US', {
+          customNotice: 'Updated'
+        });
+        capturedOnVrmSuccess?.('blob:custom.vrm');
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(warnSpy).not.toHaveBeenCalled();
       } finally {
         containerB.remove();
       }

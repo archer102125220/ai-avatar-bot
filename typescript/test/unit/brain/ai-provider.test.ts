@@ -1244,5 +1244,66 @@ describe('Unit Test: core/brain/ai-provider.js', () => {
         showThinkingInBubble: false
       });
     });
+
+    it('should support numeric temperature (including 0) and omit temperature when set to false', async () => {
+      const capturedBodies: Array<Record<string, unknown>> = [];
+      global.fetch = vi.fn(
+        async (_url: RequestInfo | URL, init?: RequestInit) => {
+          if (typeof init?.body === 'string') {
+            capturedBodies.push(
+              JSON.parse(init.body) as Record<string, unknown>
+            );
+          }
+          return {
+            ok: true,
+            json: async () => ({
+              choices: [
+                {
+                  message: { role: 'assistant', content: 'ok' },
+                  finish_reason: 'stop'
+                }
+              ]
+            })
+          } as unknown as Response;
+        }
+      );
+
+      // 1. Default temperature (0.4)
+      const defaultProvider = await initAiProvider({
+        baseUrl: 'https://api.example.com',
+        autoPing: false,
+        isStream: false
+      });
+      expect(defaultProvider.temperature).toBe(0.4);
+      await defaultProvider.chat([{ role: 'user', content: 'hi' }]);
+      expect(capturedBodies[0]?.temperature).toBe(0.4);
+
+      // 2. Custom numeric temperature including 0
+      const zeroTempProvider = await initAiProvider({
+        baseUrl: 'https://api.example.com',
+        autoPing: false,
+        isStream: false,
+        temperature: 0
+      });
+      expect(zeroTempProvider.temperature).toBe(0);
+      await zeroTempProvider.chat([{ role: 'user', content: 'hi' }]);
+      expect(capturedBodies[1]?.temperature).toBe(0);
+
+      // 3. Explicit false omits temperature key completely from default payload
+      const omittedTempProvider = await initAiProvider({
+        baseUrl: 'https://api.example.com',
+        autoPing: false,
+        isStream: false,
+        temperature: false
+      });
+      expect(omittedTempProvider.temperature).toBe(false);
+      await omittedTempProvider.chat([{ role: 'user', content: 'hi' }]);
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          capturedBodies[2] ?? {},
+          'temperature'
+        )
+      ).toBe(false);
+    });
   });
 });

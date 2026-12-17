@@ -1462,4 +1462,80 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       window.AudioContext = originalAudioContext;
     }
   });
+
+  it('should accept multi-locale autoContinuePrompt object on setter and expose readonly modes with brainEngine/rootStore fallback', () => {
+    const modeConfig = {
+      sales: {
+        name: '導購',
+        suggestedQuestions: ['推薦商品']
+      }
+    };
+    const localStore = createBaseStore<AvatarBotStoreState>({
+      gender: 'female',
+      brainGender: null,
+      speechGender: null,
+      skinGender: null,
+      avatarMode: 'assistant',
+      enableMemory: true,
+      isolateModeHistory: false,
+      enableAiProvider: false,
+      preloadWebLLM: false,
+      autoFallbackWebLLM: true,
+      enableAutoContinue: false,
+      maxAutoContinuations: 3,
+      autoContinueMode: 'stream',
+      autoContinuePrompt: null,
+      aiProviderStatus: 'idle',
+      aiProviderError: null,
+      modes: modeConfig,
+      locale: 'zh-TW',
+      isMinimal: false,
+      enableModelDrop: true,
+      enableSkinModeToggle: true,
+      reasoning: { mode: 'auto', showThinkingInBubble: true }
+    });
+
+    const brainModes = {
+      sales: { name: '大腦同步導購' }
+    };
+    let activeBrain: Record<string, unknown> | null = {
+      autoContinuePrompt: null
+    };
+
+    const localWidget = createAvatarWidget({
+      options: { modes: modeConfig },
+      container,
+      rootStore: localStore,
+      i18nEngine,
+      getUiDom: () => mockUiDom as unknown as UiDom,
+      getEngines: () =>
+        ({
+          brainEngine: activeBrain,
+          speechEngine: null,
+          skinEngine: null,
+          toolsEngine: null
+        }) as unknown as ReturnType<
+          Parameters<typeof createAvatarWidget>[0]['getEngines']
+        >,
+      handleUser: vi.fn()
+    });
+
+    // 1. Minimal custom brain without `.modes` falls back to rootStore.modes
+    expect(localWidget.modes).toBe(modeConfig);
+
+    // 2. When brainEngine.modes is present, widget.modes prefers it
+    activeBrain = { autoContinuePrompt: null, modes: brainModes };
+    expect(localWidget.modes).toBe(brainModes);
+
+    // 3. Multi-locale dictionary object is accepted by autoContinuePrompt setter
+    const localizedPrompt = { 'zh-TW': '請繼續', 'en-US': 'Continue' };
+    localWidget.autoContinuePrompt = localizedPrompt;
+    expect(localStore.getState().autoContinuePrompt).toBe(localizedPrompt);
+
+    // Invalid array is ignored
+    localWidget.autoContinuePrompt = [
+      'invalid'
+    ] as unknown as typeof localizedPrompt;
+    expect(localStore.getState().autoContinuePrompt).toBe(localizedPrompt);
+  });
 });

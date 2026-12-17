@@ -553,5 +553,44 @@ describe('Orchestrator Options & Configuration', () => {
         warnSpy.mockRestore();
       }
     });
+
+    it('should preserve multi-locale autoContinuePrompt dictionary and accept dual-engine temperature options without unknown-key warnings', () => {
+      const container = document.createElement('div');
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const prevNodeEnv = process.env.NODE_ENV;
+      const localizedPrompt = {
+        'zh-TW': '請繼續往下說',
+        'en-US': 'Please continue'
+      };
+
+      try {
+        process.env.NODE_ENV = 'development';
+        const norm = normalizeOptions({
+          container,
+          autoContinuePrompt: localizedPrompt,
+          webLlmTemperature: 0.75,
+          aiProviderTemperature: false
+        });
+
+        expect(norm.rootStore.getState().autoContinuePrompt).toBe(
+          localizedPrompt
+        );
+        expect(norm.options.webLlmTemperature).toBe(0.75);
+        expect(norm.options.aiProviderTemperature).toBe(false);
+        expect(warnSpy).not.toHaveBeenCalled();
+
+        // Invalid non-record values (e.g., array or number) are rejected to null
+        const normInvalid = normalizeOptions({
+          container,
+          autoContinuePrompt: [
+            'bad-array'
+          ] as unknown as AvatarBotOptions['autoContinuePrompt']
+        });
+        expect(normInvalid.rootStore.getState().autoContinuePrompt).toBeNull();
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+        warnSpy.mockRestore();
+      }
+    });
   });
 });
