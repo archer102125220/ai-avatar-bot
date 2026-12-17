@@ -2,6 +2,7 @@ import {
   CHAT_ROLE_MAP,
   DEFAULT_AI_PROVIDER_MODEL,
   DEFAULT_AI_PROVIDER_MAX_TOKENS,
+  DEFAULT_AI_PROVIDER_TEMPERATURE,
   LLM_FINISH_REASON_MAP,
   BRAIN_ENGINE_TYPE_MAP,
   AUTO_CONTINUE_MODE_MAP,
@@ -148,6 +149,7 @@ export async function initAiProvider(
     responseFormat = null,
     extractToolCalls = null,
     maxTokens,
+    temperature,
     isStream,
 
     onConnecting = null,
@@ -189,6 +191,14 @@ export async function initAiProvider(
     maxTokens > 0
       ? maxTokens
       : DEFAULT_AI_PROVIDER_MAX_TOKENS;
+  const resolvedTemperature: number | false =
+    temperature === false
+      ? false
+      : typeof temperature === 'number' &&
+          Number.isFinite(temperature) === true &&
+          temperature >= 0
+        ? temperature
+        : DEFAULT_AI_PROVIDER_TEMPERATURE;
   const resolvedIsStream = typeof isStream === 'boolean' ? isStream : false;
 
   const isEnabled: boolean =
@@ -217,6 +227,9 @@ export async function initAiProvider(
     },
     get maxTokens() {
       return resolvedMaxTokens;
+    },
+    get temperature() {
+      return resolvedTemperature;
     },
     get isStream() {
       return resolvedIsStream;
@@ -470,7 +483,11 @@ export async function initAiProvider(
         const defaultPayload: Record<string, unknown> = {
           model: this.model,
           messages: sanitizedMessages,
-          temperature: 0.4,
+          ...(typeof this.temperature === 'number' &&
+          Number.isFinite(this.temperature) === true &&
+          this.temperature >= 0
+            ? { temperature: this.temperature }
+            : {}),
           max_tokens: this.maxTokens,
           stream: this.isStream,
           ...(this.reasoning?.mode === REASONING_MODE_MAP.never

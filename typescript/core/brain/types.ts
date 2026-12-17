@@ -494,6 +494,14 @@ export interface AiProviderOptions {
     AiProviderToolCallExtractor | ((...args: unknown[]) => unknown) | null;
   /** Maximum output tokens per completion request. */
   maxTokens?: number;
+  /**
+   * Sampling temperature for AI Provider responses (`number | false`).
+   * - `undefined` (default): uses `DEFAULT_AI_PROVIDER_TEMPERATURE` (`0.4`).
+   * - `number`: sends the specified numeric temperature (including `0`).
+   * - `false`: explicitly omits `temperature` from the default request payload
+   *   (useful for reasoning models that reject the `temperature` parameter).
+   */
+  temperature?: number | false;
   /** Whether AI Provider uses streaming SSE response (default false). */
   isStream?: boolean;
   /**
@@ -555,6 +563,8 @@ export interface AiProviderEngine {
     | null
     | unknown;
   readonly maxTokens: number;
+  /** Configured sampling temperature (`number`) or `false` when explicitly omitted from default payloads. */
+  readonly temperature: number | false;
   readonly isStream: boolean;
   readonly onConnecting: (...args: unknown[]) => void;
   readonly onConnected: (...args: unknown[]) => void;
@@ -797,6 +807,8 @@ export interface BrainEngineOptions {
     | null;
   /** Maximum token limit for in-browser WebLLM responses. */
   webLlmMaxTokens?: number;
+  /** Sampling temperature for in-browser WebLLM responses (default `0.6`). */
+  webLlmTemperature?: number;
   /**
    * Whether the in-browser WebLLM engine uses streaming output (default `true`).
    * Distinct from `aiProviderIsStream` (which controls remote AI Provider SSE streaming and defaults to `false`).
@@ -895,6 +907,13 @@ export interface BrainEngineOptions {
   aiProviderAutoPing?: AiProviderPingStrategy;
   aiProviderChatUrl?: string;
   aiProviderMaxTokens?: number;
+  /**
+   * Sampling temperature for remote AI Provider responses (`number | false`).
+   * - `undefined` (default): uses `DEFAULT_AI_PROVIDER_TEMPERATURE` (`0.4`).
+   * - `number`: sends the specified numeric temperature (including `0`).
+   * - `false`: explicitly omits `temperature` from the default request payload.
+   */
+  aiProviderTemperature?: number | false;
   aiProviderIsStream?: boolean;
   aiProviderExtractToolCalls?:
     | AiProviderToolCallExtractor

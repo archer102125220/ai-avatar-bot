@@ -322,9 +322,19 @@ export const DATA_FENCE_TAG_MAP = {
 export const DEFAULT_LLM_MAX_TOKENS = 1024;
 
 /**
+ * Default sampling temperature for in-browser WebLLM engine.
+ */
+export const DEFAULT_LLM_TEMPERATURE = 0.6;
+
+/**
  * Default maximum generated tokens for cloud AI Provider engine.
  */
 export const DEFAULT_AI_PROVIDER_MAX_TOKENS = 2048;
+
+/**
+ * Default sampling temperature for cloud AI Provider engine.
+ */
+export const DEFAULT_AI_PROVIDER_TEMPERATURE = 0.4;
 
 /**
  * Default flag indicating whether auto-continuation is enabled when response is truncated by token limits.

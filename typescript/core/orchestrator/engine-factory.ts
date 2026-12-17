@@ -212,6 +212,7 @@ export async function setupBrainEngine({
     webLlmFallbackModel,
     enableOomFallback,
     webLlmMaxTokens,
+    webLlmTemperature,
     webLlmIsStream,
     maxHistoryTurns,
     memoryKey,
@@ -240,6 +241,7 @@ export async function setupBrainEngine({
     aiProviderAutoPing,
     aiProviderChatUrl,
     aiProviderMaxTokens,
+    aiProviderTemperature,
     aiProviderIsStream,
     customEngines = {},
     compression = {},
@@ -279,6 +281,7 @@ export async function setupBrainEngine({
       );
     },
     webLlmMaxTokens: resolvedWebLlmMaxTokens,
+    webLlmTemperature,
     webLlmIsStream,
     preloadWebLLM: rootStore.getState().preloadWebLLM,
     autoFallbackWebLLM: rootStore.getState().autoFallbackWebLLM,
@@ -339,6 +342,7 @@ export async function setupBrainEngine({
       aiProviderMaxTokens > 0
         ? aiProviderMaxTokens
         : DEFAULT_AI_PROVIDER_MAX_TOKENS,
+    aiProviderTemperature,
     aiProviderIsStream,
     aiProviderExtractToolCalls: options.aiProviderExtractToolCalls,
     getTools: () => {

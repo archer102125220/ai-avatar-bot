@@ -4,6 +4,7 @@ import {
   DEFAULT_LLM_MODEL,
   DEFAULT_LLM_FALLBACK_MODEL,
   DEFAULT_LLM_MAX_TOKENS,
+  DEFAULT_LLM_TEMPERATURE,
   LLM_FINISH_REASON_MAP,
   BRAIN_ENGINE_TYPE_MAP,
   DEFAULT_MAX_AUTO_CONTINUATIONS,
@@ -121,9 +122,11 @@ export function initWebLLM(
     typeof model === 'string' && model !== '' ? model : DEFAULT_LLM_MODEL;
 
   const resolvedTemperature =
-    typeof temperature === 'number' && Number.isFinite(temperature) === true
+    typeof temperature === 'number' &&
+    Number.isFinite(temperature) === true &&
+    temperature >= 0
       ? temperature
-      : 0.6;
+      : DEFAULT_LLM_TEMPERATURE;
 
   const isFallbackExplicitlyDisabled =
     enableOomFallback === false ||
@@ -383,9 +386,10 @@ export function initWebLLM(
         messages,
         temperature:
           typeof this.temperature === 'number' &&
-          Number.isFinite(this.temperature) === true
+          Number.isFinite(this.temperature) === true &&
+          this.temperature >= 0
             ? this.temperature
-            : 0.6,
+            : DEFAULT_LLM_TEMPERATURE,
         repetition_penalty: 1.15,
         frequency_penalty: 0.25,
         presence_penalty: 0.15,

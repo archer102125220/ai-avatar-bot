@@ -222,6 +222,14 @@ export interface AvatarBotOptions {
     ((...args: unknown[]) => unknown) | string | Record<string, unknown> | null;
   /** Maximum token limit for AI Provider responses. */
   aiProviderMaxTokens?: number;
+  /**
+   * Sampling temperature for remote AI Provider responses (`number | false`).
+   * - `undefined` (default): uses `DEFAULT_AI_PROVIDER_TEMPERATURE` (`0.4`).
+   * - `number`: sends the specified numeric temperature (including `0`).
+   * - `false`: explicitly omits `temperature` from the default request payload
+   *   (useful for reasoning models that reject the `temperature` parameter).
+   */
+  aiProviderTemperature?: number | false;
   /** Whether AI Provider should use streaming response. */
   aiProviderIsStream?: boolean;
   /** Custom ping URL endpoint to verify AI Provider connectivity. */
@@ -292,6 +300,8 @@ export interface AvatarBotOptions {
   enableOomFallback?: boolean;
   /** Maximum token limit for in-browser WebLLM responses. */
   webLlmMaxTokens?: number;
+  /** Sampling temperature for in-browser WebLLM responses (default `0.6`). */
+  webLlmTemperature?: number;
   /**
    * Whether the in-browser WebLLM engine uses streaming output (default `true`).
    * Distinct from `aiProviderIsStream` (which controls remote AI Provider SSE streaming and defaults to `false`).

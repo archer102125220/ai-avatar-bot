@@ -180,6 +180,7 @@ export async function initBrainEngine(
     webLlmFallbackModel,
     enableOomFallback = true,
     webLlmMaxTokens,
+    webLlmTemperature,
     webLlmIsStream,
     onLlmLoading,
     onLlmLoadProgress,
@@ -222,6 +223,7 @@ export async function initBrainEngine(
     aiProviderAutoPing,
     aiProviderChatUrl,
     aiProviderMaxTokens,
+    aiProviderTemperature,
     aiProviderIsStream,
     aiProviderExtractToolCalls,
     aiProviderHeaders,
@@ -828,6 +830,7 @@ export async function initBrainEngine(
       fallbackModel: resolvedWebLlmFallbackModel,
       enableOomFallback: brainEngine.enableOomFallback,
       maxTokens: resolvedWebLlmMaxTokens,
+      temperature: webLlmTemperature,
       isStream: webLlmIsStream,
       onLoading: (...args: unknown[]) => {
         return brainEngine.onLlmLoading?.(...args);
@@ -904,6 +907,7 @@ export async function initBrainEngine(
       autoPing: aiProviderAutoPing,
       chatUrl: aiProviderChatUrl,
       maxTokens: aiProviderMaxTokens,
+      temperature: aiProviderTemperature,
       isStream: aiProviderIsStream,
       extractToolCalls: aiProviderExtractToolCalls,
 
