@@ -413,6 +413,10 @@ export function createStreamPipeline({
       } else if (widgetInstance?.uiDom?.bubbleEl instanceof HTMLElement) {
         widgetInstance.uiDom.bubbleEl.removeAttribute('css-is-thinking');
       }
+      // Defensive inference-cancellation hook for voice barge-in interrupts.
+      // Currently takes effect when a custom `brainEngine` exposes `llm.controller` (AbortController-like).
+      // TODO 1: Wire up built-in Brain inference cancellation (`aiProvider` AbortController,
+      // `WebLLM` `interruptGenerate()`, and a unified `brainEngine.abort()` facade).
       const llmObj = brainEngine?.llm as Record<string, unknown> | undefined;
       const controller = llmObj?.controller as
         { abort?: () => void } | undefined;
