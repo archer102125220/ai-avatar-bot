@@ -6,7 +6,9 @@ import {
 } from '@/core/i18n';
 import {
   sanitizeAiProviderHeaders,
-  normalizeReasoningOptions
+  normalizeReasoningOptions,
+  validateBrainEngine,
+  type CustomModeConfig
 } from '@/core/brain';
 import { localeVoice } from '@/core/speech';
 import { createBaseStore } from '@/core/store';
@@ -325,16 +327,49 @@ export function normalizeOptions(
     throw new Error('container must be an HTMLElement');
   }
 
+  const validPrebuiltBrain =
+    typeof customEngines?.brain === 'object' &&
+    customEngines.brain !== null &&
+    validateBrainEngine(customEngines.brain).isValid === true
+      ? customEngines.brain
+      : null;
+
+  const prebuiltBrainModes: Record<string, CustomModeConfig> | null =
+    validPrebuiltBrain !== null &&
+    typeof validPrebuiltBrain.modes === 'object' &&
+    validPrebuiltBrain.modes !== null
+      ? validPrebuiltBrain.modes
+      : null;
+
   const customModeKeys =
     typeof modes === 'object' && modes !== null ? Object.keys(modes) : [];
+  const prebuiltBrainModeKeys =
+    prebuiltBrainModes !== null ? Object.keys(prebuiltBrainModes) : [];
   const initialAvailableModes = Array.from(
-    new Set([...Object.values(AVATAR_MODE_MAP), ...customModeKeys])
+    new Set([
+      ...Object.values(AVATAR_MODE_MAP),
+      ...customModeKeys,
+      ...prebuiltBrainModeKeys
+    ])
   );
 
-  const resolvedAvatarMode: AvatarMode =
-    typeof avatarMode === 'string' && avatarMode !== ''
-      ? avatarMode
-      : DEFAULT_AVATAR_MODE;
+  const hasExplicitAvatarMode =
+    typeof rawOptions.avatarMode === 'string' && rawOptions.avatarMode !== '';
+  const prebuiltBrainAvatarMode =
+    validPrebuiltBrain !== null &&
+    typeof validPrebuiltBrain.avatarMode === 'string' &&
+    validPrebuiltBrain.avatarMode !== ''
+      ? validPrebuiltBrain.avatarMode
+      : '';
+
+  const resolvedAvatarMode: AvatarMode = hasExplicitAvatarMode
+    ? (rawOptions.avatarMode as AvatarMode)
+    : prebuiltBrainAvatarMode !== '' &&
+        initialAvailableModes.includes(prebuiltBrainAvatarMode) === true
+      ? prebuiltBrainAvatarMode
+      : typeof avatarMode === 'string' && avatarMode !== ''
+        ? avatarMode
+        : DEFAULT_AVATAR_MODE;
   if (initialAvailableModes.includes(resolvedAvatarMode) === false) {
     throw new TypeError(
       `[ai-avatar-bot] Invalid avatarMode "${resolvedAvatarMode}". Expected one of: [${initialAvailableModes.join(', ')}].`
@@ -413,9 +448,12 @@ export function normalizeOptions(
   }
 
   const initialModeConfig =
-    typeof modes === 'object' && modes !== null
+    (typeof modes === 'object' && modes !== null
       ? modes[resolvedAvatarMode]
-      : undefined;
+      : undefined) ??
+    (prebuiltBrainModes !== null
+      ? prebuiltBrainModes[resolvedAvatarMode]
+      : undefined);
   const initialModeVoice =
     typeof initialModeConfig === 'object' &&
     initialModeConfig !== null &&

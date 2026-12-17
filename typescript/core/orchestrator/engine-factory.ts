@@ -1,4 +1,5 @@
 import { initBrainEngine, validateBrainEngine } from '@/core/brain';
+import { assignPropertySafely } from '@/core/utils';
 import { initSpeechEngine, validateSpeechEngine } from '@/core/speech';
 import { initToolsEngine, validateToolsEngine } from '@/core/tools';
 import { initSkinEngine, validateSkinEngine } from '@/core/skin';
@@ -480,7 +481,9 @@ export async function setupBrainEngine({
       typeof i18nEngine?.locale === 'string' && i18nEngine.locale !== ''
         ? i18nEngine.locale
         : rootStore.getState().locale,
-    gender: rootStore.getState().brainGender || rootStore.getState().gender,
+    get gender() {
+      return rootStore.getState().brainGender || rootStore.getState().gender;
+    },
     systemContextTemplate,
     companionSystemContextTemplate,
     ragTemplate,
@@ -899,16 +902,19 @@ export async function setupBrainEngine({
 
   let brainEngine: BrainEngine | null = null;
   let useCustomBrainEngine = false;
+  const customBrain = customEngines.brain;
+  const isPrebuiltCustomBrain =
+    typeof customBrain === 'object' && customBrain !== null;
 
   if (
-    typeof customEngines.brain === 'function' ||
-    (typeof customEngines.brain === 'object' && customEngines.brain !== null)
+    typeof customBrain === 'function' ||
+    (typeof customBrain === 'object' && customBrain !== null)
   ) {
     try {
       const customInstance =
-        typeof customEngines.brain === 'function'
-          ? await customEngines.brain(brainOptions, widget)
-          : customEngines.brain;
+        typeof customBrain === 'function'
+          ? await customBrain(brainOptions, widget)
+          : customBrain;
 
       const validation = validateBrainEngine(customInstance);
       if (validation.isValid === true) {
@@ -930,6 +936,21 @@ export async function setupBrainEngine({
 
   if (useCustomBrainEngine === false) {
     brainEngine = await initBrainEngine(brainOptions);
+  } else if (
+    isPrebuiltCustomBrain === true &&
+    brainEngine !== null &&
+    typeof options.avatarMode === 'string' &&
+    options.avatarMode !== ''
+  ) {
+    const targetAvatarMode = rootStore.getState().avatarMode;
+    if (brainEngine.avatarMode !== targetAvatarMode) {
+      assignPropertySafely(
+        brainEngine,
+        'avatarMode',
+        targetAvatarMode,
+        'brainEngine'
+      );
+    }
   }
 
   return brainEngine;
@@ -985,7 +1006,7 @@ export async function setupSpeechEngine({
         : DEFAULT_TTS_ENDPOINT,
     neuralVoice,
     locale: rootStore.getState().locale,
-    getGender: () => {
+    get gender() {
       return rootStore.getState().speechGender || rootStore.getState().gender;
     },
     onSpokenDisplayTextChange(newSpeakingLabel: string) {

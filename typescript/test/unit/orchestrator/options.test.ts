@@ -592,5 +592,67 @@ describe('Orchestrator Options & Configuration', () => {
         warnSpy.mockRestore();
       }
     });
+
+    it('should validate prebuilt customEngines.brain modes, inherit avatarMode when omitted, and reject invalid brain objects', () => {
+      const container = document.createElement('div');
+      const validPrebuiltBrain = {
+        addChatMessage: vi.fn(),
+        updateChatMessage: vi.fn(),
+        answerQuestion: vi.fn(),
+        getWelcomeText: vi.fn(),
+        buildLLMMessages: vi.fn(),
+        classifyEmotion: vi.fn(),
+        applyEmotionFromText: vi.fn(),
+        memory: {},
+        llm: {},
+        aiProvider: {},
+        chatLog: [],
+        avatarMode: 'tutor',
+        modes: {
+          tutor: {
+            name: '家教',
+            voice: 'zh-TW-YunJheNeural'
+          }
+        }
+      };
+
+      // 1. Inherits prebuilt brain avatarMode and voice when rawOptions.avatarMode is omitted
+      const inherited = normalizeOptions({
+        container,
+        customEngines: {
+          brain: validPrebuiltBrain as unknown as CustomEnginesConfig['brain']
+        }
+      });
+      expect(inherited.avatarMode).toBe('tutor');
+      expect(inherited.rootStore.getState().avatarMode).toBe('tutor');
+      expect(inherited.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+      // 2. Accepts explicit avatarMode defined only on prebuilt brain
+      const explicit = normalizeOptions({
+        container,
+        avatarMode: 'tutor',
+        customEngines: {
+          brain: {
+            ...validPrebuiltBrain,
+            avatarMode: 'assistant'
+          } as unknown as CustomEnginesConfig['brain']
+        }
+      });
+      expect(explicit.avatarMode).toBe('tutor');
+      expect(explicit.neuralVoice).toBe('zh-TW-YunJheNeural');
+
+      // 3. Rejects modes from an invalid prebuilt brain object that fails validateBrainEngine
+      expect(() =>
+        normalizeOptions({
+          container,
+          avatarMode: 'fake_mode',
+          customEngines: {
+            brain: {
+              modes: { fake_mode: { name: 'Fake' } }
+            } as unknown as CustomEnginesConfig['brain']
+          }
+        })
+      ).toThrowError(/Invalid avatarMode "fake_mode"/);
+    });
   });
 });

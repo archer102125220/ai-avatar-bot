@@ -315,19 +315,32 @@ export function createAvatarWidget({
     },
 
     get modes(): Readonly<Record<string, CustomModeConfig>> {
+      const stateModes = rootStore.getState().modes || {};
       const brainModes = getEngines().brainEngine?.modes;
-      if (typeof brainModes === 'object' && brainModes !== null) {
+      if (typeof brainModes !== 'object' || brainModes === null) {
+        return stateModes;
+      }
+      const hasMissingStateMode = Object.keys(stateModes).some(
+        (key) => Object.prototype.hasOwnProperty.call(brainModes, key) === false
+      );
+      if (hasMissingStateMode === false) {
         return brainModes;
       }
-      return rootStore.getState().modes || {};
+      return { ...stateModes, ...brainModes };
     },
 
     get availableModes(): string[] {
-      const currentModes = rootStore.getState().modes || {};
+      const stateModes = rootStore.getState().modes || {};
+      const brainModes = getEngines().brainEngine?.modes;
+      const brainModeKeys =
+        typeof brainModes === 'object' && brainModes !== null
+          ? Object.keys(brainModes)
+          : [];
       return Array.from(
         new Set([
           ...Object.values(AVATAR_MODE_MAP),
-          ...Object.keys(currentModes)
+          ...Object.keys(stateModes),
+          ...brainModeKeys
         ])
       );
     },

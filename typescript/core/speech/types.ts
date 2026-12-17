@@ -318,8 +318,6 @@ export interface SpeechEngineOptions {
   locale?: string;
   /** Initial speech voice gender ('female' | 'male'). */
   gender?: Gender;
-  /** Function to get current avatar gender. */
-  getGender?: () => Gender;
   /** Callback fired when voice recognition / conversation status changes. */
   onVoiceStatusChange?: (
     isContinuousSession: boolean,

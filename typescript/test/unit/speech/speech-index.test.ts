@@ -103,7 +103,7 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       const onVoiceStatusChange = vi.fn();
 
       const engine: SpeechEngine = await initSpeechEngine({
-        getGender: () => GENDER_MAP.male,
+        gender: GENDER_MAP.male,
         locale: 'zh-TW',
         onSpeaking,
         onLanguageChange,

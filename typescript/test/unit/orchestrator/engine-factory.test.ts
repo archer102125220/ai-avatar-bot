@@ -76,7 +76,7 @@ interface MockCapturedSpeechOptions {
   onTapAvatar: () => void;
   onInterrupt: () => void;
   onSpeechWait: (id: string) => void;
-  getGender: () => string;
+  gender: string;
   [key: string]: unknown;
 }
 
@@ -1179,7 +1179,11 @@ describe('Orchestrator Engine Factory', () => {
         neuralVoice: 'zh-TW-HsiaoChenNeural'
       });
 
-      expect(typeof capturedSpeechOptions.getGender()).toBe('string');
+      expect(capturedSpeechOptions.gender).toBe('female');
+      rootStore.setState({ speechGender: 'male' });
+      expect(capturedSpeechOptions.gender).toBe('male');
+      rootStore.setState({ speechGender: null });
+      expect(capturedSpeechOptions.gender).toBe('female');
 
       // onSpokenDisplayTextChange
       capturedSpeechOptions.onSpokenDisplayTextChange('Hello bubble');

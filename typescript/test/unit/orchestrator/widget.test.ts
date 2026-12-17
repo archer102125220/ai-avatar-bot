@@ -1523,9 +1523,26 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     // 1. Minimal custom brain without `.modes` falls back to rootStore.modes
     expect(localWidget.modes).toBe(modeConfig);
 
-    // 2. When brainEngine.modes is present, widget.modes prefers it
+    // 2. When brainEngine.modes covers all rootStore.modes keys, widget.modes preserves exact brainModes reference
     activeBrain = { autoContinuePrompt: null, modes: brainModes };
     expect(localWidget.modes).toBe(brainModes);
+    expect(localWidget.availableModes).toContain('sales');
+
+    // 2b. When brainEngine.modes adds extra keys or omits rootStore keys, modes merges on demand & availableModes includes both
+    activeBrain = {
+      autoContinuePrompt: null,
+      modes: { tutor: { name: '家教' } }
+    };
+    expect(localWidget.modes).toEqual({
+      sales: modeConfig.sales,
+      tutor: { name: '家教' }
+    });
+    expect(localWidget.availableModes).toContain('sales');
+    expect(localWidget.availableModes).toContain('tutor');
+    expect(() => {
+      localWidget.avatarMode = 'tutor';
+    }).not.toThrow();
+    expect(localWidget.avatarMode).toBe('tutor');
 
     // 3. Multi-locale dictionary object is accepted by autoContinuePrompt setter
     const localizedPrompt = { 'zh-TW': '請繼續', 'en-US': 'Continue' };

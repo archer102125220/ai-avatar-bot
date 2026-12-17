@@ -185,12 +185,9 @@ export async function initSpeechEngine(
   let ttsEngine: TTSEngine | null = null;
 
   const resolvedGender: Gender =
-    typeof options.getGender === 'function'
-      ? options.getGender()
-      : options.gender === GENDER_MAP.male ||
-          options.gender === GENDER_MAP.female
-        ? options.gender
-        : GENDER_MAP.female;
+    options.gender === GENDER_MAP.male || options.gender === GENDER_MAP.female
+      ? options.gender
+      : GENDER_MAP.female;
 
   const resolvedLocale =
     typeof options.locale === 'string' && options.locale !== ''
