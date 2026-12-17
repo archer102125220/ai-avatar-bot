@@ -4,7 +4,7 @@ import {
   renderHistory,
   updateUIStrings
 } from '@/core/ui';
-import { callOptionEvent } from './options';
+import { callOptionEvent, isValidAutoContinuePromptValue } from './options';
 import type {
   AiAvatarWidget,
   AvatarBotOptions,
@@ -206,9 +206,8 @@ export function setupStoreSubscribers({
     if (
       typeof brainEngine === 'object' &&
       brainEngine !== null &&
-      (typeof newAutoContinuePrompt === 'string' ||
-        typeof newAutoContinuePrompt === 'function' ||
-        newAutoContinuePrompt === null) &&
+      (newAutoContinuePrompt === null ||
+        isValidAutoContinuePromptValue(newAutoContinuePrompt) === true) &&
       brainEngine.autoContinuePrompt !== newAutoContinuePrompt
     ) {
       brainEngine.autoContinuePrompt = newAutoContinuePrompt;

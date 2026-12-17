@@ -379,11 +379,9 @@ export async function initBrainEngine(
     });
   }
 
-  let _welcomeText: string | ((context: unknown) => string) | null = null;
-  let _companionWelcomeText: string | ((context: unknown) => string) | null =
-    null;
-  let _assistantWelcomeText: string | ((context: unknown) => string) | null =
-    null;
+  let _welcomeText: BrainEngine['welcomeText'] = null;
+  let _companionWelcomeText: BrainEngine['companionWelcomeText'] = null;
+  let _assistantWelcomeText: BrainEngine['assistantWelcomeText'] = null;
 
   let _knowledge: KnowledgeEntry[] = safeKnowledge;
   let _assistantKnowledge: KnowledgeEntry[] | undefined =
@@ -616,9 +614,7 @@ export async function initBrainEngine(
     get welcomeText() {
       return _welcomeText;
     },
-    set welcomeText(
-      newWelcomeText: string | ((context: unknown) => string) | null
-    ) {
+    set welcomeText(newWelcomeText: BrainEngine['welcomeText']) {
       _welcomeText = newWelcomeText;
     },
 
@@ -626,7 +622,7 @@ export async function initBrainEngine(
       return _companionWelcomeText;
     },
     set companionWelcomeText(
-      newCompanionWelcomeText: string | ((context: unknown) => string) | null
+      newCompanionWelcomeText: BrainEngine['companionWelcomeText']
     ) {
       _companionWelcomeText = newCompanionWelcomeText;
     },
@@ -635,7 +631,7 @@ export async function initBrainEngine(
       return _assistantWelcomeText;
     },
     set assistantWelcomeText(
-      newAssistantWelcomeText: string | ((context: unknown) => string) | null
+      newAssistantWelcomeText: BrainEngine['assistantWelcomeText']
     ) {
       _assistantWelcomeText = newAssistantWelcomeText;
     },
@@ -763,19 +759,22 @@ export async function initBrainEngine(
 
   registerBrainStore(brainEngine, brainStore);
 
-  if (typeof welcomeText === 'function' || typeof welcomeText === 'string') {
+  const isValidWelcomeTextValue = (
+    value: unknown
+  ): value is NonNullable<BrainEngine['welcomeText']> =>
+    typeof value === 'string' ||
+    typeof value === 'function' ||
+    (typeof value === 'object' &&
+      value !== null &&
+      Array.isArray(value) === false);
+
+  if (isValidWelcomeTextValue(welcomeText) === true) {
     brainEngine.welcomeText = welcomeText;
   }
-  if (
-    typeof companionWelcomeText === 'function' ||
-    typeof companionWelcomeText === 'string'
-  ) {
+  if (isValidWelcomeTextValue(companionWelcomeText) === true) {
     brainEngine.companionWelcomeText = companionWelcomeText;
   }
-  if (
-    typeof assistantWelcomeText === 'function' ||
-    typeof assistantWelcomeText === 'string'
-  ) {
+  if (isValidWelcomeTextValue(assistantWelcomeText) === true) {
     brainEngine.assistantWelcomeText = assistantWelcomeText;
   }
 

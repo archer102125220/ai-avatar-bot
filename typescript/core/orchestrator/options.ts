@@ -36,9 +36,29 @@ import type {
   CustomI18nContext,
   I18nEngine
 } from './types';
-import type { AvatarMode, Gender } from '@/core/types';
+import type {
+  AutoContinuePromptResolver,
+  AvatarMode,
+  Gender
+} from '@/core/types';
 
 export { normalizeReasoningOptions };
+
+/**
+ * Checks whether a candidate value is a valid `AutoContinuePromptResolver`
+ * (string, resolver function, or non-array multi-locale dictionary object).
+ */
+export function isValidAutoContinuePromptValue(
+  value: unknown
+): value is AutoContinuePromptResolver {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'function' ||
+    (typeof value === 'object' &&
+      value !== null &&
+      Array.isArray(value) === false)
+  );
+}
 
 /**
  * Safely invokes a user-defined event callback function with optional context and arguments.
@@ -461,11 +481,9 @@ export function normalizeOptions(
       ) === true
         ? autoContinueMode
         : DEFAULT_AUTO_CONTINUE_MODE,
-    autoContinuePrompt:
-      typeof autoContinuePrompt === 'string' ||
-      typeof autoContinuePrompt === 'function'
-        ? autoContinuePrompt
-        : null,
+    autoContinuePrompt: isValidAutoContinuePromptValue(autoContinuePrompt)
+      ? autoContinuePrompt
+      : null,
     modes: typeof modes === 'object' && modes !== null ? modes : {},
     locale: resolvedLocale,
     isMinimal: resolvedMinimal,

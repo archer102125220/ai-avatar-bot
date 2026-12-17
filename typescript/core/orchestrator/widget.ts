@@ -23,7 +23,10 @@ import type { BrainEngine, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
 import type { SkinEngine, Skin2DConfig, Skin3DConfig } from '@/core/skin';
 import type { ToolsEngine } from '@/core/tools';
-import { normalizeReasoningOptions } from './options';
+import {
+  isValidAutoContinuePromptValue,
+  normalizeReasoningOptions
+} from './options';
 import type {
   AiAvatarWidget,
   AvatarBotOptions,
@@ -553,9 +556,8 @@ export function createAvatarWidget({
     },
     set autoContinuePrompt(newPrompt: AutoContinuePromptResolver | null) {
       if (
-        typeof newPrompt === 'string' ||
-        typeof newPrompt === 'function' ||
-        newPrompt === null
+        newPrompt === null ||
+        isValidAutoContinuePromptValue(newPrompt) === true
       ) {
         const prevValue = rootStore.getState().autoContinuePrompt;
         rootStore.setState({ autoContinuePrompt: newPrompt });
