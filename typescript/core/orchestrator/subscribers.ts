@@ -4,6 +4,7 @@ import {
   renderHistory,
   updateUIStrings
 } from '@/core/ui';
+import { assignPropertySafely } from '@/core/utils';
 import { callOptionEvent, isValidAutoContinuePromptValue } from './options';
 import type {
   AiAvatarWidget,
@@ -347,7 +348,7 @@ export function setupStoreSubscribers({
       uiDom !== null &&
       uiDom.isMinimal !== newIsMinimal
     ) {
-      uiDom.isMinimal = newIsMinimal;
+      assignPropertySafely(uiDom, 'isMinimal', newIsMinimal, 'uiDom');
     }
     if (newIsMinimal === true) {
       widget.showMinimalEl();

@@ -5,6 +5,7 @@ import {
   initSkinModeChangeButton,
   updateUIStrings
 } from '@/core/ui';
+import { assignPropertySafely } from '@/core/utils';
 import { normalizeOptions } from './options';
 import { createAvatarWidget } from './widget';
 import { setupStoreSubscribers, setupI18nSubscribers } from './subscribers';
@@ -274,7 +275,7 @@ export async function initAvatarBot(
 
   if (aiAvatarWidget.isIframe === true) {
     if (uiDom.isMinimal !== false) {
-      uiDom.isMinimal = false;
+      assignPropertySafely(uiDom, 'isMinimal', false, 'uiDom');
     }
     if (typeof aiAvatarWidget.onMinimalTrigger === 'function') {
       aiAvatarWidget.onMinimalTrigger(
@@ -285,7 +286,7 @@ export async function initAvatarBot(
     aiAvatarWidget.hideMinimalEl();
   } else {
     if (uiDom.isMinimal !== isMinimal) {
-      uiDom.isMinimal = isMinimal;
+      assignPropertySafely(uiDom, 'isMinimal', isMinimal, 'uiDom');
     }
     if (isMinimal === true) {
       aiAvatarWidget.showMinimalEl();
@@ -294,6 +295,30 @@ export async function initAvatarBot(
     }
     if (typeof aiAvatarWidget.onMinimalTrigger === 'function') {
       aiAvatarWidget.onMinimalTrigger(isMinimal, aiAvatarWidget);
+    }
+  }
+
+  const isPrebuiltCustomSkin =
+    typeof options.customEngines?.skin === 'object' &&
+    options.customEngines.skin !== null &&
+    skinEngine === options.customEngines.skin;
+
+  if (isPrebuiltCustomSkin === true) {
+    if (
+      typeof speechEngine === 'object' &&
+      speechEngine !== null &&
+      typeof brainEngine?.getWelcomeText === 'function'
+    ) {
+      const welcomeMsg = await brainEngine.getWelcomeText();
+      assignPropertySafely(
+        speechEngine,
+        'spokenDisplayText',
+        typeof welcomeMsg === 'string' ? welcomeMsg : '',
+        'speechEngine'
+      );
+    }
+    if (typeof aiAvatarWidget.onReady === 'function') {
+      aiAvatarWidget.onReady(aiAvatarWidget);
     }
   }
 

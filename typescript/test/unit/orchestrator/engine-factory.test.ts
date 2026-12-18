@@ -2733,5 +2733,264 @@ describe('Orchestrator Engine Factory', () => {
       expect(capturedBrainOptions[0]?.webLlmTemperature).toBe(0);
       expect(capturedBrainOptions[0]?.aiProviderTemperature).toBe(false);
     });
+
+    it('should fallback getTools and getToolByName to toolsEngine.tools with client-tool filtering and normalization (A2)', async () => {
+      let capturedBrainOptions: Record<string, unknown> = {};
+      const minimalToolsEngine = {
+        tools: [
+          {
+            name: 'client_only_tool',
+            description: 'Client only',
+            routingMode: 'client',
+            execute: vi.fn()
+          },
+          {
+            name: 'ai_weather_tool',
+            description: 'Fetch weather',
+            routingMode: 'both',
+            execute: vi.fn()
+          }
+        ]
+      } as unknown as ToolsEngine;
+
+      await setupBrainEngine({
+        options: {
+          customEngines: {
+            brain: (brainOpts) => {
+              capturedBrainOptions = brainOpts as unknown as Record<
+                string,
+                unknown
+              >;
+              return {
+                addChatMessage: vi.fn(),
+                updateChatMessage: vi.fn(),
+                answerQuestion: vi.fn(),
+                getWelcomeText: vi.fn(() => ''),
+                buildLLMMessages: vi.fn(() => []),
+                classifyEmotion: vi.fn(() => 'neutral'),
+                applyEmotionFromText: vi.fn(),
+                memory: { enabled: false },
+                llm: {},
+                aiProvider: {},
+                chatLog: []
+              } as unknown as BrainEngine;
+            }
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines: () => ({
+          ...getEngines(),
+          toolsEngine: minimalToolsEngine
+        }),
+        getUiDom: () => mockUiDom as unknown as UiDom,
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+      });
+
+      const getToolsFn = capturedBrainOptions.getTools as () => Array<{
+        name: string;
+        routingMode?: string;
+      }>;
+      const getToolByNameFn = capturedBrainOptions.getToolByName as (
+        name: string
+      ) => { name: string; inputSchema?: unknown } | null;
+
+      const available = getToolsFn();
+      expect(available.map((t) => t.name)).toEqual(['ai_weather_tool']);
+
+      const normalized = getToolByNameFn(' ai_weather_tool ');
+      expect(normalized).not.toBeNull();
+      expect(normalized?.name).toBe('ai_weather_tool');
+      expect(normalized?.inputSchema).toBeDefined();
+      expect(getToolByNameFn('nonexistent_tool')).toBeNull();
+    });
+
+    it('should guard frozen custom toolsEngine.tools safely with assignPropertySafely (A2/A8)', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const baseToolsMethods = {
+        routeTool: vi.fn(),
+        prepareTool: vi.fn(),
+        continueToolInput: vi.fn(),
+        offerToolChoices: vi.fn(),
+        continueToolChoice: vi.fn(),
+        chooseTool: vi.fn(),
+        offerTool: vi.fn(),
+        executePendingTool: vi.fn(),
+        cancelPendingTool: vi.fn(),
+        continueToolConfirmation: vi.fn(),
+        handleToolResult: vi.fn()
+      };
+
+      // 1. Frozen tools engine missing an initial tool -> warns without throwing
+      const frozenMissingTools = Object.freeze({
+        ...baseToolsMethods,
+        tools: [{ name: 'existing_tool' }]
+      }) as unknown as ToolsEngine;
+
+      const res1 = await setupToolsEngine({
+        options: {
+          tools: [{ name: 'extra_tool' }],
+          enableEmotionTools: false,
+          enableGestureTools: false,
+          customEngines: { tools: frozenMissingTools }
+        },
+        widget: mockWidget,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom
+      });
+      expect(res1).toBe(frozenMissingTools);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+
+      // 2. Frozen tools engine already containing all initialTools -> zero warnings
+      warnSpy.mockClear();
+      const frozenCompleteTools = Object.freeze({
+        ...baseToolsMethods,
+        tools: [{ name: 'extra_tool' }]
+      }) as unknown as ToolsEngine;
+
+      const res2 = await setupToolsEngine({
+        options: {
+          tools: [{ name: 'extra_tool' }],
+          enableEmotionTools: false,
+          enableGestureTools: false,
+          customEngines: { tools: frozenCompleteTools }
+        },
+        widget: mockWidget,
+        getEngines,
+        getUiDom: () => mockUiDom as unknown as UiDom
+      });
+      expect(res2).toBe(frozenCompleteTools);
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      warnSpy.mockRestore();
+    });
+
+    it('should prefer uiDom.updateBubble over raw bubbleEl in setupSpeechEngine (A5)', async () => {
+      let capturedSpeechOptions: Record<string, (...args: unknown[]) => void> =
+        {};
+      const updateBubbleSpy = vi.fn();
+      const headlessUiDom = {
+        stageEl: document.createElement('div'),
+        updateBubble: updateBubbleSpy
+      } as unknown as UiDom;
+
+      await setupSpeechEngine({
+        options: {
+          customEngines: {
+            speech: (opts) => {
+              capturedSpeechOptions = opts as unknown as Record<
+                string,
+                (...args: unknown[]) => void
+              >;
+              return {
+                speak: vi.fn(),
+                stopSpeaking: vi.fn(),
+                computeMouth: vi.fn(() => 0),
+                beginSpeech: vi.fn(() => 1),
+                pushSpeech: vi.fn(),
+                endSpeech: vi.fn(),
+                setLocale: vi.fn(),
+                setGender: vi.fn(),
+                isSpeaking: false,
+                isListening: false
+              } as unknown as SpeechEngine;
+            }
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom: () => headlessUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
+      });
+
+      capturedSpeechOptions.onSpokenDisplayTextChange('你好世界');
+      expect(updateBubbleSpy).toHaveBeenLastCalledWith('你好世界', {
+        show: true,
+        isThinking: false
+      });
+
+      capturedSpeechOptions.onSpokenDisplayTextChange('');
+      expect(updateBubbleSpy).toHaveBeenLastCalledWith(undefined, {
+        show: false,
+        isThinking: false
+      });
+
+      capturedSpeechOptions.onSpokenDisplayTextTimeout();
+      expect(updateBubbleSpy).toHaveBeenLastCalledWith(undefined, {
+        show: false
+      });
+    });
+
+    it('should support any HTMLElement directWarnEl on 2D error and synchronous onModelChangeEnd before skinEngine is assigned (A6)', async () => {
+      const spanWarnEl = document.createElement('span');
+      const skinModeButtonEl = document.createElement('button');
+      const customUiDom = {
+        stageEl: document.createElement('div'),
+        directWarnEl: spanWarnEl,
+        skinModeButtonEl
+      } as unknown as UiDom;
+
+      const hitOnSpy = vi.fn();
+      const canvasAddEventSpy = vi.fn();
+      const mockRenderer = {
+        avatarModel: { on: hitOnSpy },
+        canvas: { addEventListener: canvasAddEventSpy }
+      };
+
+      const stageEl = document.createElement('div');
+
+      await setupSkinEngine({
+        options: {
+          customEngines: {
+            skin: (skinOpts) => {
+              // Trigger onModelChangeEnd synchronously BEFORE skinEngine is assigned in orchestrator
+              skinOpts.onModelChangeEnd?.(
+                mockRenderer as unknown as Parameters<
+                  NonNullable<typeof skinOpts.onModelChangeEnd>
+                >[0],
+                '3d'
+              );
+              skinOpts.on2DError?.(new Error('2D boot boom'));
+              return {
+                stageEl,
+                engineMode: '3d',
+                has2D: false,
+                has3D: true,
+                setEmotion: vi.fn(),
+                setIsSpeaking: vi.fn(),
+                setGender: vi.fn(),
+                loadVRMFile: vi.fn(),
+                switchMode: vi.fn(),
+                playGesture: vi.fn(),
+                destroy: vi.fn()
+              } as unknown as SkinEngine;
+            }
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        getEngines: () => ({
+          ...getEngines(),
+          skinEngine: null
+        }),
+        getUiDom: () => customUiDom,
+        stageEl
+      });
+
+      expect(skinModeButtonEl.textContent).toBe('3D');
+      expect(hitOnSpy).toHaveBeenCalledWith('hit', expect.any(Function));
+      expect(canvasAddEventSpy).toHaveBeenCalledWith(
+        'pointerdown',
+        expect.any(Function)
+      );
+      expect(spanWarnEl.textContent).toContain('2D 啟動失敗：2D boot boom');
+      expect(spanWarnEl.getAttribute('css-is-show')).toBe('true');
+    });
   });
 });

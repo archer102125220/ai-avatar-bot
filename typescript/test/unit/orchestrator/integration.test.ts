@@ -1280,4 +1280,202 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
       warnSpy.mockRestore();
     }
   });
+
+  it('Chain 9: verifies Class/pre-built brain, minimal/frozen tools, Headless/strict-Proxy UI, pre-built & sync skin, and minimal tts speakSeq safety', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      // 9A: Class-instance pre-built brain + minimal frozen tools + pre-built skin (onReady + welcome) + Headless UI with updateBubble
+      class PrebuiltClassBrain {
+        public avatarMode = 'concierge';
+        public emotion = 'neutral';
+        public chatLog: unknown[] = [];
+        public modes = {
+          concierge: {
+            name: 'VIP 禮賓',
+            voice: 'en-US-AriaNeural'
+          }
+        };
+        public memory = { enabled: false };
+        public llm = {};
+        public aiProvider = {
+          enabled: true,
+          isReady: true,
+          headers: { 'X-Custom-Brain': 'ready' },
+          ping: vi.fn(async () => true)
+        };
+        private readonly tag = 'vip-cls';
+
+        addChatMessage = vi.fn(() => 'msg-cls-1');
+        updateChatMessage = vi.fn();
+        buildLLMMessages = vi.fn(() => []);
+
+        async getWelcomeText(): Promise<string> {
+          return `${this.tag}:歡迎光臨`;
+        }
+
+        classifyEmotion(text: string): string {
+          return `${this.tag}:${text}`;
+        }
+
+        applyEmotionFromText(text: string): void {
+          this.emotion = `${this.tag}:${text}`;
+        }
+
+        async answerQuestion(q: string): Promise<string> {
+          return `${this.tag}:ans:${q}`;
+        }
+      }
+
+      const prebuiltBrain = new PrebuiltClassBrain();
+      const prebuiltSkin = createSpySkinEngine(
+        document.createElement('div'),
+        'female'
+      );
+      const onReadySpy = vi.fn();
+      const updateBubbleSpy = vi.fn();
+
+      const minimalFrozenTools = Object.freeze({
+        tools: [
+          { name: 'client_tool', routingMode: 'client' },
+          { name: 'ai_lookup', routingMode: 'both' }
+        ],
+        routeTool: vi.fn(() => ({ matched: false })),
+        prepareTool: vi.fn(),
+        continueToolInput: vi.fn(),
+        offerToolChoices: vi.fn(),
+        continueToolChoice: vi.fn(),
+        chooseTool: vi.fn(),
+        offerTool: vi.fn(),
+        executePendingTool: vi.fn(),
+        cancelPendingTool: vi.fn(),
+        continueToolConfirmation: vi.fn(),
+        handleToolResult: vi.fn()
+      });
+
+      const widgetA = await initAvatarBot({
+        container,
+        enableAiProvider: false,
+        preloadWebLLM: false,
+        autoFallbackWebLLM: false,
+        enableEmotionTools: false,
+        enableGestureTools: false,
+        onReady: onReadySpy,
+        customEngines: {
+          brain: prebuiltBrain as unknown as NonNullable<
+            AiAvatarWidget['brainEngine']
+          >,
+          tools: minimalFrozenTools as unknown as NonNullable<
+            AiAvatarWidget['toolsEngine']
+          >,
+          skin: prebuiltSkin as unknown as NonNullable<
+            AiAvatarWidget['skinEngine']
+          >,
+          ui: () =>
+            ({
+              stageEl: document.createElement('div'),
+              updateBubble: updateBubbleSpy
+            }) as unknown as ReturnType<typeof initUi> & Record<string, unknown>
+        }
+      });
+
+      expect(widgetA).toBeDefined();
+      // Inherited pre-built brain avatarMode & voice & availableModes
+      expect(widgetA?.avatarMode).toBe('concierge');
+      expect(widgetA?.availableModes).toContain('concierge');
+      expect(widgetA?.speechEngine?.neuralVoice).toBe('en-US-AriaNeural');
+      // Synced pre-built brain aiProvider.isReady -> rootStore.aiProviderStatus
+      expect(widgetA?.isAiProviderReady).toBe(true);
+      expect(widgetA?.aiProviderHeaders).toEqual({
+        'X-Custom-Brain': 'ready'
+      });
+      // Preserved `this` binding on class-instance brain methods
+      const classify = widgetA?.classifyEmotion;
+      expect(classify?.('happy')).toBe('vip-cls:happy');
+      // Pre-built skin triggered onReady + welcome message propagated to Headless ui.updateBubble
+      expect(onReadySpy).toHaveBeenCalledTimes(1);
+      expect(onReadySpy).toHaveBeenCalledWith(widgetA);
+      expect(updateBubbleSpy).toHaveBeenCalledWith('vip-cls:歡迎光臨', {
+        show: true,
+        isThinking: false
+      });
+
+      // 9B: Strict Proxy UI (set => false) + sync onModelChangeEnd skin + minimal tts (no speakSeq in getState)
+      const containerB = document.createElement('div');
+      document.body.appendChild(containerB);
+      const skinModeButtonEl = document.createElement('button');
+      const syncHitSpy = vi.fn();
+
+      const rawUiTarget = {
+        stageEl: document.createElement('div'),
+        skinModeButtonEl
+      };
+      const strictProxyUi = new Proxy(rawUiTarget, {
+        set() {
+          return false;
+        }
+      });
+
+      try {
+        warnSpy.mockClear();
+        const widgetB = await initAvatarBot({
+          container: containerB,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            ui: () =>
+              strictProxyUi as unknown as ReturnType<typeof initUi> &
+                Record<string, unknown>,
+            tts: () =>
+              ({
+                speak: vi.fn(),
+                stop: vi.fn(),
+                computeMouth: vi.fn(() => 0),
+                setGender: vi.fn(),
+                setLocale: vi.fn(),
+                isSpeaking: false,
+                isMuted: false,
+                getState: () => ({})
+              }) as unknown as TTSEngine,
+            skin: (skinOpts) => {
+              skinOpts.onModelChangeEnd?.(
+                {
+                  avatarModel: { on: syncHitSpy },
+                  canvas: { addEventListener: vi.fn() }
+                } as unknown as Parameters<
+                  NonNullable<typeof skinOpts.onModelChangeEnd>
+                >[0],
+                '3d'
+              );
+              return createSpySkinEngine(skinOpts.stageEl, skinOpts.gender);
+            }
+          }
+        });
+
+        expect(widgetB).toBeDefined();
+        // Strict Proxy rejected isMinimal write -> non-prod warning emitted, zero crash
+        expect(warnSpy).toHaveBeenCalled();
+        expect(() => {
+          widgetB!.isMinimal = true;
+        }).not.toThrow();
+
+        // Sync onModelChangeEnd updated button & bound hit event
+        expect(skinModeButtonEl.textContent).toBe('3D');
+        expect(syncHitSpy).toHaveBeenCalledWith('hit', expect.any(Function));
+
+        // Minimal TTS returning `{}` from getState() never corrupts speechEngine.speakSeq into NaN
+        widgetB?.speechEngine?.speak('測試序號保護');
+        const nextSeq = widgetB?.speechEngine?.beginSpeech();
+        expect(typeof nextSeq).toBe('number');
+        expect(Number.isFinite(nextSeq)).toBe(true);
+      } finally {
+        containerB.remove();
+      }
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
 });

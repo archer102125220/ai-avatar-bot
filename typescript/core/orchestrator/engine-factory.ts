@@ -1,7 +1,12 @@
 import { initBrainEngine, validateBrainEngine } from '@/core/brain';
 import { assignPropertySafely } from '@/core/utils';
 import { initSpeechEngine, validateSpeechEngine } from '@/core/speech';
-import { initToolsEngine, validateToolsEngine } from '@/core/tools';
+import {
+  initToolsEngine,
+  validateToolsEngine,
+  getAiAvailableTools,
+  normalizeTool
+} from '@/core/tools';
 import { initSkinEngine, validateSkinEngine } from '@/core/skin';
 import {
   initI18nEngine,
@@ -348,23 +353,39 @@ export async function setupBrainEngine({
     aiProviderExtractToolCalls: options.aiProviderExtractToolCalls,
     getTools: () => {
       const { toolsEngine } = getEngines();
-      if (
-        typeof toolsEngine === 'object' &&
-        toolsEngine !== null &&
-        typeof toolsEngine.getAiAvailableTools === 'function'
-      ) {
-        return toolsEngine.getAiAvailableTools();
+      if (typeof toolsEngine === 'object' && toolsEngine !== null) {
+        if (typeof toolsEngine.getAiAvailableTools === 'function') {
+          return toolsEngine.getAiAvailableTools();
+        }
+        if (Array.isArray(toolsEngine.tools) === true) {
+          return getAiAvailableTools(toolsEngine.tools);
+        }
       }
       return [];
     },
     getToolByName: (toolName: string) => {
       const { toolsEngine } = getEngines();
-      if (
-        typeof toolsEngine === 'object' &&
-        toolsEngine !== null &&
-        typeof toolsEngine.getToolByName === 'function'
-      ) {
-        return toolsEngine.getToolByName(toolName);
+      if (typeof toolsEngine === 'object' && toolsEngine !== null) {
+        if (typeof toolsEngine.getToolByName === 'function') {
+          return toolsEngine.getToolByName(toolName);
+        }
+        if (
+          typeof toolName === 'string' &&
+          toolName.trim() !== '' &&
+          Array.isArray(toolsEngine.tools) === true
+        ) {
+          const targetName = toolName.trim();
+          const matchedTool = toolsEngine.tools.find(
+            (toolItem) =>
+              typeof toolItem === 'object' &&
+              toolItem !== null &&
+              (toolItem.name === targetName ||
+                normalizeTool(toolItem).name === targetName)
+          );
+          if (typeof matchedTool === 'object' && matchedTool !== null) {
+            return normalizeTool(matchedTool);
+          }
+        }
       }
       return null;
     },
@@ -1021,9 +1042,24 @@ export async function setupSpeechEngine({
     },
     onSpokenDisplayTextChange(newSpeakingLabel: string) {
       const uiDom = getUiDom();
-      if (uiDom?.bubbleEl instanceof HTMLElement) {
+      const hasText =
+        typeof newSpeakingLabel === 'string' && newSpeakingLabel !== '';
+      if (typeof uiDom?.updateBubble === 'function') {
+        if (hasText === true) {
+          uiDom.updateBubble(newSpeakingLabel, {
+            show: true,
+            isThinking: false
+          });
+        } else {
+          uiDom.updateBubble(undefined, { show: false, isThinking: false });
+        }
+      } else if (uiDom?.bubbleEl instanceof HTMLElement) {
         uiDom.bubbleEl.textContent = newSpeakingLabel;
-        uiDom.bubbleEl.setAttribute('css-is-show', 'true');
+        if (hasText === true) {
+          uiDom.bubbleEl.setAttribute('css-is-show', 'true');
+        } else {
+          uiDom.bubbleEl.removeAttribute('css-is-show');
+        }
         uiDom.bubbleEl.removeAttribute('css-is-thinking');
       }
       callOptionEvent(
@@ -1035,7 +1071,9 @@ export async function setupSpeechEngine({
     },
     onSpokenDisplayTextTimeout() {
       const uiDom = getUiDom();
-      if (uiDom?.bubbleEl instanceof HTMLElement) {
+      if (typeof uiDom?.updateBubble === 'function') {
+        uiDom.updateBubble(undefined, { show: false });
+      } else if (uiDom?.bubbleEl instanceof HTMLElement) {
         uiDom.bubbleEl.removeAttribute('css-is-show');
       }
       callOptionEvent(options, widget, 'onSpokenDisplayTextTimeout');
@@ -1391,7 +1429,7 @@ export async function setupToolsEngine({
       const nextOpen = isOpen === true;
       const uiDom = getUiDom();
       if (typeof uiDom === 'object' && uiDom !== null) {
-        uiDom.isHistoryOpen = nextOpen;
+        assignPropertySafely(uiDom, 'isHistoryOpen', nextOpen, 'uiDom');
       }
       if (uiDom?.historyPanelEl instanceof HTMLElement) {
         const hasOpenAttr =
@@ -1495,7 +1533,14 @@ export async function setupToolsEngine({
       const existingTools = toolsEngine.tools;
       const existingNames = new Set(existingTools.map((t) => t.name));
       const toolsToAdd = initialTools.filter((t) => !existingNames.has(t.name));
-      toolsEngine.tools = [...existingTools, ...toolsToAdd];
+      if (toolsToAdd.length > 0) {
+        assignPropertySafely(
+          toolsEngine,
+          'tools',
+          [...existingTools, ...toolsToAdd],
+          'toolsEngine'
+        );
+      }
     }
   }
 
@@ -1577,10 +1622,7 @@ export async function setupSkinEngine({
           : String(error || '');
       const uiDom = getUiDom();
       const directWarnEl = uiDom?.directWarnEl;
-      if (
-        directWarnEl instanceof HTMLParagraphElement ||
-        directWarnEl instanceof HTMLDivElement
-      ) {
+      if (directWarnEl instanceof HTMLElement) {
         directWarnEl.textContent = '2D 啟動失敗：' + errorMsg;
         directWarnEl.setAttribute('css-is-show', 'true');
         applyHiddenFallback(directWarnEl, false);
@@ -1722,20 +1764,30 @@ export async function setupSkinEngine({
     ) {
       const uiDom = getUiDom();
       const { skinEngine: currentSkin } = getEngines();
+      const resolvedMode = newMode ?? currentSkin?.engineMode;
       if (uiDom?.skinModeButtonEl instanceof HTMLElement) {
-        if (currentSkin?.engineMode === ENGINE_MODE_MAP.threeDimensional) {
+        if (resolvedMode === ENGINE_MODE_MAP.threeDimensional) {
           uiDom.skinModeButtonEl.textContent = '3D';
         } else {
           uiDom.skinModeButtonEl.textContent = '2D';
         }
       }
 
-      if (
+      const resolvedAvatarModel = (
         typeof currentSkin?.avatarModel === 'object' &&
-        currentSkin.avatarModel !== null &&
-        typeof currentSkin.avatarModel.on === 'function'
+        currentSkin.avatarModel !== null
+          ? currentSkin.avatarModel
+          : (renderer as Partial<Renderer2D> | null | undefined)?.avatarModel
+      ) as
+        | { on?: (event: string, listener: () => void) => void }
+        | null
+        | undefined;
+      if (
+        typeof resolvedAvatarModel === 'object' &&
+        resolvedAvatarModel !== null &&
+        typeof resolvedAvatarModel.on === 'function'
       ) {
-        currentSkin.avatarModel.on(LIVE2D_HIT_EVENT, () => {
+        resolvedAvatarModel.on(LIVE2D_HIT_EVENT, () => {
           const { speechEngine } = getEngines();
           if (typeof speechEngine?.triggerTap === 'function') {
             speechEngine.triggerTap();
@@ -1744,10 +1796,10 @@ export async function setupSkinEngine({
           }
         });
       }
-      if (
-        typeof currentSkin?.renderer?.canvas?.addEventListener === 'function'
-      ) {
-        currentSkin.renderer.canvas.addEventListener('pointerdown', () => {
+      const resolvedCanvas =
+        currentSkin?.renderer?.canvas ?? renderer?.canvas ?? null;
+      if (typeof resolvedCanvas?.addEventListener === 'function') {
+        resolvedCanvas.addEventListener('pointerdown', () => {
           const { speechEngine } = getEngines();
           if (typeof speechEngine?.triggerTap === 'function') {
             speechEngine.triggerTap();
