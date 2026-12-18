@@ -1,6 +1,6 @@
 # 📐 API 命名與設計規範（API Naming Conventions & Design Decisions）
 
-> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-17 協調器二次覆檢與雙引擎 `temperature` 對稱補齊）  
+> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-18 三輪覆檢統一三引擎 `gender` 選項與 `aiProviderStatus` SSOT 契約）  
 > **適用範圍**：`package/typescript/core/*`（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`、`orchestrator`、`constants`、`types`）  
 > **維護目的**：固定本套件在 `v1.0.0` 正式版前的公開 API 命名準則與**刻意保留之邊界決策（ADR）**，避免未來開發者或 AI 模型迭代時因脈絡遺忘而重複搖擺或破壞一致性。
 
@@ -130,3 +130,6 @@
   - **`undefined`**：未指定，採用內建預設值。
   - **`null`**：清除自訂覆寫／未提供自訂實作，退回內建預設行為（如 `brainGender: null`、`autoContinuePrompt: null`、`welcomeText: null`、`memoryAdapter: null`、`customContext: null`）。
   - **`false`**：**顯式停用／省略不注入**（如 `aiProviderAutoPing: false` 停用自動探活、`reasoning.promptDirective: false` 停用思考指令注入、`aiProviderTemperature: false` 顯式省略預設請求 payload 中的 `temperature` 欄位以相容不收 temperature 之推理模型；特例 `webLlmFallbackModel` 同時相容 `null | false` 停用 OOM 降級）。
+- **三引擎 `gender` 選項對稱統一與 `aiProviderStatus` SSOT 契約（2026-12-18 三輪覆檢定案）**：
+  - `BrainEngineOptions`、`SpeechEngineOptions`、`SkinEngineOptions` 三引擎統一採單一 `gender?: Gender` 初始化選項（協調器端皆以動態 `get gender()` 傳遞），已移除歷史遺留的 `SpeechEngineOptions.getGender` 以維持零對稱例外。
+  - `AiAvatarWidget.isAiProviderReady` 嚴格唯讀 `rootStore.aiProviderStatus === 'connected'` 作為單一事實來源（SSOT）；自訂／預建 `customEngines.brain` 負有主動同步 `rootStore.aiProviderStatus` 之契約責任。

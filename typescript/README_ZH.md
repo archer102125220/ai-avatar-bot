@@ -596,7 +596,7 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 | `genderRule` | `DynamicTextOrResolver` | `undefined` | 附加至系統提示詞的自訂性別人設規則。 |
 | `buildLLMMessages` | `BuildLLMMessagesCallback` | `undefined` | 自訂覆寫或後處理送往 LLM 之 `LLMMessage[]` 對話陣列勾子。 |
 | `customContext` | `Record<string, unknown> \| null` | `undefined` | 附加注入至提示詞的自訂上下文物件。 |
-| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；全 8 個插槽皆可取得 `widget`：`brain`/`speech`/`tools`/`skin`/`tts`/`stt` 接收 `(options, widget)`，`ui` 接收 `(container, stageEl, i18nEngine, widget)`，`i18n` 接收 `(options, context?: CustomI18nContext)`（透過 `context.getWidget()` 延遲取得）。**提示**：建議傳入工廠函式 `(options, widget) => engine` 以享有完整協調器事件橋接（`onReady`、`onStream*`、`onError` 等）；若直接傳入已建構好的物件實例，協調器僅直接接管該實例而不額外注入內部回呼。 |
+| `customEngines` | `CustomEnginesConfig` | `{}` | 自訂子引擎依賴注入字典（`{ skin?, tools?, brain?, speech?, stt?, tts?, i18n?, ui? }`）；全 8 個插槽皆可取得 `widget`：`brain`/`speech`/`tools`/`skin`/`tts`/`stt` 接收 `(options, widget)`，`ui` 接收 `(container, stageEl, i18nEngine, widget)`，`i18n` 接收 `(options, context?: CustomI18nContext)`（透過 `context.getWidget()` 延遲取得）。**提示**：建議傳入工廠函式 `(options, widget) => engine` 以享有完整協調器事件橋接（`onReady`、`onStream*`、`onError`、`onAiProvider*` 等）；預建 `skin` 實例亦會於啟動收尾補寫歡迎詞並觸發 `onReady`，Headless `ui` 可透過 `updateBubble()` 接收語音氣泡，且凍結／唯讀物件於非生產環境會改以 `console.warn` 警告而不崩潰。 |
 
 ### 語音與外觀渲染
 
@@ -775,6 +775,8 @@ SDK 採用 **模式 A（方法調用 + Store 響應式廣播）** 架構，具�
 - **智慧端點推導**：若未特別指定 `aiProviderPingUrl`，系統會依 `baseUrl` 自動推導（Ollama 自動使用 `/api/tags`，OpenAI 相容端點自動使用 `/models`）。
 - **響應式狀態訂閱**：透過 `widget.store.subscribe('aiProviderStatus', callback)` 訂閱狀態變更，即時驅動前端 UI 燈號或狀態文字。
 - **手動探活 / 重試**：調用 `await widget.pingAiProvider()` 即可發起探活並同步 Store。
+
+> **⚠️ 自訂大腦引擎（`customEngines.brain`）必填同步義務（SSOT 契約）**：`widget.isAiProviderReady` 嚴格以 `widget.store.getState().aiProviderStatus === 'connected'` 作為唯一事實來源（Single Source of Truth）。使用自訂或預建 `customEngines.brain` 時，**不論子引擎內部是否自行維護了 `aiProvider.isReady` 或連線狀態**，開發者都必須透過工廠函式透傳 `brainOptions.onAiProviderConnecting` / `onAiProviderConnected` / `onAiProviderError` 回呼，或於連線狀態變更時主動呼叫 `widget.store.setState({ aiProviderStatus, aiProviderError })`（亦可使用 `widget.pingAiProvider()`）；否則協調器的 `widget.isAiProviderReady` 與 `aiProviderStatus` 訂閱偵測將會停擺。
 
 ```typescript
 import { 
@@ -1948,6 +1950,7 @@ yarn test:smoke
     - 補齊子引擎單獨運作（`initBrainEngine` 內建 `reasoning` 正規化與部分合併、`initDefaultTTSEngine` / `initSpeechEngine` 自動依 `(locale, gender)` 推導 `neuralVoice`、`setHistoryOpen`/`renderHistory` 容錯）與 `customEngines.*` 全插槽部分取代防護（Headless `ui`、精簡 `speech`、無 `subscribe` 之 `tts`、`tools`/`brain` 守衛，納入整合測試 Chain 7）。
     - 抽離零依賴內部工具 `core/utils.ts`（`isNonProductionEnv()`），對 `NormalizedOptionsResult.options` 導入編譯期白名單 `KNOWN_AVATAR_BOT_OPTION_KEYS`（非生產環境輸出 `console.warn`）＋ `Object.freeze()`，移除 `core/orchestrator/types.ts` 重複常數值匯出，共用 `notifyWidgetError()` 並修復過期 `speechEngine` 捕獲競態。
     - **二次安全網覆檢補完（2026-12-17 ✅）**：修復 `autoContinuePrompt` 與 `welcomeText*`（含獨立 `initBrainEngine()`）傳入多語系字典物件被靜默丟棄之 Bug；收緊 `AiAvatarWidget.isIframe`（`readonly`）與 9 個工具事件回呼（`widget: AiAvatarWidget`）；暴露 `AiAvatarWidget.readonly modes` 並補齊 `subscribers.ts` 與 `onVrmFileChangeSuccess` 之 Headless UI 動態 DOM 守衛（納入整合測試 Chain 8）；對稱新增 `webLlmTemperature`（`DEFAULT_LLM_TEMPERATURE = 0.6`）與 `aiProviderTemperature?: number | false`（`DEFAULT_AI_PROVIDER_TEMPERATURE = 0.4`，`false` 顯式省略 payload 中 `temperature` 欄位）。
+    - **三輪安全網深度覆檢與部分取代邊界強化（2026-12-18 ✅）**：三引擎（`Brain` / `Speech` / `Skin`）統一收斂為單一 `gender` 選項（移除歷史 `SpeechEngineOptions.getGender`）；對齊 `widget.modes`（按需合併保留原參考）、`widget.availableModes` 與預建大腦 `avatarMode` 雙向承接；保護 Class 實例型自訂大腦方法之 `this` 綁定（`classifyEmotion`/`applyEmotionFromText`/`answerQuestion`）；強化 `rootStore.aiProviderStatus` SSOT 交接同步與 `pingAiProvider()` 三態（停用歸位 `idle` 不誤寫 `error`）及 `aiProviderHeaders` fallback；補齊 `toolsEngine.tools` 過濾正規化退回、`setupSpeechEngine` 優先呼叫 `uiDom.updateBubble()`、同步 `onModelChangeEnd` 與預建 `skin` `onReady` 收尾、`ttsEngine.getState()?.speakSeq` 有限數字防護、獨立 `bindUiEvent` `isMinimal` 同步、獨立 `initBrainEngine({ i18nEngine })` 語系繼承，以及基於 ES6 `Reflect.set` 之 `assignPropertySafely()` 保護凍結／嚴格 Proxy 物件（納入整合測試 Chain 9；**44 / 44** 測試檔、**795 / 795** 單元測試全綠通過）。
 
 ### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
 - **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。
