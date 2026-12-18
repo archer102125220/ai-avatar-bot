@@ -1555,4 +1555,162 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     ] as unknown as typeof localizedPrompt;
     expect(localStore.getState().autoContinuePrompt).toBe(localizedPrompt);
   });
+
+  it('should preserve `this` binding on class-instance custom brain methods (classifyEmotion, applyEmotionFromText, answerQuestion)', async () => {
+    class CustomClassBrain {
+      private readonly prefix: string;
+      public lastAppliedText = '';
+
+      constructor(prefix: string) {
+        this.prefix = prefix;
+      }
+
+      classifyEmotion(text: string): string {
+        return `${this.prefix}:${text}`;
+      }
+
+      applyEmotionFromText(text: string): void {
+        this.lastAppliedText = `${this.prefix}:${text}`;
+      }
+
+      async answerQuestion(question: string): Promise<string> {
+        return `${this.prefix}:answer:${question}`;
+      }
+    }
+
+    const classBrain = new CustomClassBrain('cls');
+    const localWidget = createAvatarWidget({
+      options: {},
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines: () =>
+        ({
+          ...mockEngines,
+          brainEngine: classBrain
+        }) as unknown as ReturnType<
+          Parameters<typeof createAvatarWidget>[0]['getEngines']
+        >,
+      handleUser: mockHandleUser
+    });
+
+    const classify = localWidget.classifyEmotion;
+    const applyEmotion = localWidget.applyEmotionFromText;
+    const answer = localWidget.answerQuestion;
+
+    expect(classify?.('happy')).toBe('cls:happy');
+    applyEmotion?.('excited');
+    expect(classBrain.lastAppliedText).toBe('cls:excited');
+    await expect(answer?.('hello')).resolves.toBe('cls:answer:hello');
+  });
+
+  it('should fallback pingAiProvider to brain.aiProvider.ping and sync rootStore.aiProviderStatus across connected / disabled-idle / error states', async () => {
+    const pingMock = vi.fn<() => Promise<boolean>>();
+    const aiProviderStub: { enabled: boolean; ping: typeof pingMock } = {
+      enabled: true,
+      ping: pingMock
+    };
+    let activeBrain: Record<string, unknown> | null = {
+      aiProvider: aiProviderStub
+    };
+
+    const localWidget = createAvatarWidget({
+      options: {},
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines: () =>
+        ({
+          ...mockEngines,
+          brainEngine: activeBrain
+        }) as unknown as ReturnType<
+          Parameters<typeof createAvatarWidget>[0]['getEngines']
+        >,
+      handleUser: mockHandleUser
+    });
+
+    // 1. Success -> connected
+    pingMock.mockResolvedValueOnce(true);
+    const reqInit: RequestInit = { method: 'HEAD' };
+    await expect(localWidget.pingAiProvider(reqInit)).resolves.toBe(true);
+    expect(pingMock).toHaveBeenCalledWith(reqInit);
+    expect(rootStore.getState().aiProviderStatus).toBe('connected');
+    expect(rootStore.getState().aiProviderError).toBeNull();
+    expect(localWidget.isAiProviderReady).toBe(true);
+
+    // 2. Failure while aiProvider.enabled === false -> reset to idle (NOT error)
+    aiProviderStub.enabled = false;
+    pingMock.mockResolvedValueOnce(false);
+    await expect(localWidget.pingAiProvider()).resolves.toBe(false);
+    expect(rootStore.getState().aiProviderStatus).toBe('idle');
+    expect(rootStore.getState().aiProviderError).toBeNull();
+    expect(localWidget.isAiProviderReady).toBe(false);
+
+    // 3. Failure while aiProvider.enabled === true -> error
+    aiProviderStub.enabled = true;
+    pingMock.mockResolvedValueOnce(false);
+    await expect(localWidget.pingAiProvider()).resolves.toBe(false);
+    expect(rootStore.getState().aiProviderStatus).toBe('error');
+    expect(rootStore.getState().aiProviderError).toBe(
+      'AI Provider connection failed'
+    );
+    expect(localWidget.isAiProviderReady).toBe(false);
+
+    // 4. Brain without pingAiProvider or aiProvider.ping -> returns false without mutating store
+    rootStore.setState({ aiProviderStatus: 'idle', aiProviderError: null });
+    activeBrain = {};
+    await expect(localWidget.pingAiProvider()).resolves.toBe(false);
+    expect(rootStore.getState().aiProviderStatus).toBe('idle');
+  });
+
+  it('should fallback aiProviderHeaders getter/setter to brain.aiProvider.headers and guard read-only objects safely', () => {
+    const aiProviderStub: { headers: Record<string, string> } = {
+      headers: { Authorization: 'Bearer init' }
+    };
+    let activeBrain: Record<string, unknown> = {
+      aiProvider: aiProviderStub
+    };
+
+    const localWidget = createAvatarWidget({
+      options: {},
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines: () =>
+        ({
+          ...mockEngines,
+          brainEngine: activeBrain
+        }) as unknown as ReturnType<
+          Parameters<typeof createAvatarWidget>[0]['getEngines']
+        >,
+      handleUser: mockHandleUser
+    });
+
+    // Read fallback from brain.aiProvider.headers
+    expect(localWidget.aiProviderHeaders).toEqual({
+      Authorization: 'Bearer init'
+    });
+
+    // Write fallback to brain.aiProvider.headers when aiProviderHeaders key is absent
+    localWidget.aiProviderHeaders = { Authorization: 'Bearer next' };
+    expect(aiProviderStub.headers).toEqual({ Authorization: 'Bearer next' });
+    expect(localWidget.aiProviderHeaders).toEqual({
+      Authorization: 'Bearer next'
+    });
+
+    // Read-only frozen aiProvider warns in non-production without throwing
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    activeBrain = {
+      aiProvider: Object.freeze({ headers: { 'X-Frozen': '1' } })
+    };
+    expect(() => {
+      localWidget.aiProviderHeaders = { 'X-Frozen': '2' };
+    }).not.toThrow();
+    expect(warnSpy).toHaveBeenCalled();
+    expect(localWidget.aiProviderHeaders).toEqual({ 'X-Frozen': '1' });
+    warnSpy.mockRestore();
+  });
 });

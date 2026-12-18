@@ -989,6 +989,118 @@ describe('Orchestrator Engine Factory', () => {
         text: '更新回覆'
       });
     });
+
+    it('should sync rootStore.aiProviderStatus on handoff when custom brainEngine.aiProvider.isReady is true', async () => {
+      const prebuiltReadyBrain = {
+        avatarMode: 'assistant',
+        emotion: 'neutral',
+        addChatMessage: vi.fn(),
+        updateChatMessage: vi.fn(),
+        getWelcomeText: vi.fn(),
+        answerQuestion: vi.fn(),
+        classifyEmotion: vi.fn(),
+        applyEmotionFromText: vi.fn(),
+        buildLLMMessages: vi.fn(),
+        memory: {},
+        llm: {},
+        aiProvider: { isReady: true },
+        chatLog: []
+      } as unknown as BrainEngine;
+
+      expect(rootStore.getState().aiProviderStatus).toBe('idle');
+
+      const result = await setupBrainEngine({
+        options: {
+          customEngines: {
+            brain: prebuiltReadyBrain
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        streamPipeline: mockStreamPipeline
+      });
+
+      expect(result).toBe(prebuiltReadyBrain);
+      expect(rootStore.getState().aiProviderStatus).toBe('connected');
+      expect(rootStore.getState().aiProviderError).toBeNull();
+    });
+
+    it('should sync explicit options.avatarMode to pre-built custom brainEngine at handoff without throwing on frozen instance', async () => {
+      rootStore.setState({ avatarMode: 'sales' });
+
+      const mutableBrain = {
+        avatarMode: 'assistant',
+        emotion: 'neutral',
+        addChatMessage: vi.fn(),
+        updateChatMessage: vi.fn(),
+        getWelcomeText: vi.fn(),
+        answerQuestion: vi.fn(),
+        classifyEmotion: vi.fn(),
+        applyEmotionFromText: vi.fn(),
+        buildLLMMessages: vi.fn(),
+        memory: {},
+        llm: {},
+        aiProvider: {},
+        chatLog: []
+      } as unknown as BrainEngine;
+
+      await setupBrainEngine({
+        options: {
+          avatarMode: 'sales',
+          customEngines: {
+            brain: mutableBrain
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        streamPipeline: mockStreamPipeline
+      });
+
+      expect(mutableBrain.avatarMode).toBe('sales');
+
+      // Frozen pre-built brain does not throw when syncing explicit avatarMode
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const frozenBrain = Object.freeze({
+        avatarMode: 'assistant',
+        emotion: 'neutral',
+        addChatMessage: vi.fn(),
+        updateChatMessage: vi.fn(),
+        getWelcomeText: vi.fn(),
+        answerQuestion: vi.fn(),
+        classifyEmotion: vi.fn(),
+        applyEmotionFromText: vi.fn(),
+        buildLLMMessages: vi.fn(),
+        memory: {},
+        llm: {},
+        aiProvider: {},
+        chatLog: []
+      }) as unknown as BrainEngine;
+
+      await expect(
+        setupBrainEngine({
+          options: {
+            avatarMode: 'sales',
+            customEngines: {
+              brain: frozenBrain
+            }
+          },
+          widget: mockWidget,
+          rootStore,
+          i18nEngine,
+          getEngines,
+          getUiDom,
+          streamPipeline: mockStreamPipeline
+        })
+      ).resolves.toBe(frozenBrain);
+      expect(warnSpy).toHaveBeenCalled();
+      warnSpy.mockRestore();
+    });
   });
 
   describe('setupSpeechEngine', () => {

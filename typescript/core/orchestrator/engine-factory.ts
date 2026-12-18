@@ -936,20 +936,30 @@ export async function setupBrainEngine({
 
   if (useCustomBrainEngine === false) {
     brainEngine = await initBrainEngine(brainOptions);
-  } else if (
-    isPrebuiltCustomBrain === true &&
-    brainEngine !== null &&
-    typeof options.avatarMode === 'string' &&
-    options.avatarMode !== ''
-  ) {
-    const targetAvatarMode = rootStore.getState().avatarMode;
-    if (brainEngine.avatarMode !== targetAvatarMode) {
-      assignPropertySafely(
-        brainEngine,
-        'avatarMode',
-        targetAvatarMode,
-        'brainEngine'
-      );
+  } else if (brainEngine !== null) {
+    if (
+      brainEngine.aiProvider?.isReady === true &&
+      rootStore.getState().aiProviderStatus !== AI_PROVIDER_STATUS_MAP.CONNECTED
+    ) {
+      rootStore.setState({
+        aiProviderStatus: AI_PROVIDER_STATUS_MAP.CONNECTED,
+        aiProviderError: null
+      });
+    }
+    if (
+      isPrebuiltCustomBrain === true &&
+      typeof options.avatarMode === 'string' &&
+      options.avatarMode !== ''
+    ) {
+      const targetAvatarMode = rootStore.getState().avatarMode;
+      if (brainEngine.avatarMode !== targetAvatarMode) {
+        assignPropertySafely(
+          brainEngine,
+          'avatarMode',
+          targetAvatarMode,
+          'brainEngine'
+        );
+      }
     }
   }
 

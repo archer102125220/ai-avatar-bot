@@ -18,6 +18,7 @@ import {
   applyStageMinimalFallback,
   type UiDom
 } from '@/core/ui';
+import { assignPropertySafely } from '@/core/utils';
 import type { I18nEngine } from '@/core/i18n';
 import type { BrainEngine, CustomModeConfig, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
@@ -117,19 +118,69 @@ export function createAvatarWidget({
     },
     async pingAiProvider(fetchOptions?: RequestInit | null): Promise<boolean> {
       const brain = getEngines().brainEngine;
+      let isOk: boolean;
       if (typeof brain?.pingAiProvider === 'function') {
-        return brain.pingAiProvider(fetchOptions);
+        isOk = (await brain.pingAiProvider(fetchOptions)) === true;
+      } else if (typeof brain?.aiProvider?.ping === 'function') {
+        isOk = (await brain.aiProvider.ping(fetchOptions)) === true;
+      } else {
+        return false;
       }
-      return false;
+
+      const currentStatus = rootStore.getState().aiProviderStatus;
+      if (isOk === true) {
+        if (currentStatus !== AI_PROVIDER_STATUS_MAP.CONNECTED) {
+          rootStore.setState({
+            aiProviderStatus: AI_PROVIDER_STATUS_MAP.CONNECTED,
+            aiProviderError: null
+          });
+        }
+      } else if (brain?.aiProvider?.enabled === false) {
+        if (currentStatus !== AI_PROVIDER_STATUS_MAP.IDLE) {
+          rootStore.setState({
+            aiProviderStatus: AI_PROVIDER_STATUS_MAP.IDLE,
+            aiProviderError: null
+          });
+        }
+      } else if (currentStatus !== AI_PROVIDER_STATUS_MAP.ERROR) {
+        rootStore.setState({
+          aiProviderStatus: AI_PROVIDER_STATUS_MAP.ERROR,
+          aiProviderError: 'AI Provider connection failed'
+        });
+      }
+
+      return isOk;
     },
     get aiProviderHeaders(): Readonly<Record<string, string>> {
       const brain = getEngines().brainEngine;
-      return brain?.aiProviderHeaders ?? Object.freeze({});
+      return (
+        brain?.aiProviderHeaders ??
+        brain?.aiProvider?.headers ??
+        Object.freeze({})
+      );
     },
     set aiProviderHeaders(newHeaders: Record<string, string>) {
       const brain = getEngines().brainEngine;
       if (brain !== null && typeof brain === 'object') {
-        brain.aiProviderHeaders = newHeaders;
+        if (
+          Reflect.has(brain, 'aiProviderHeaders') === true ||
+          typeof brain.aiProvider !== 'object' ||
+          brain.aiProvider === null
+        ) {
+          assignPropertySafely(
+            brain,
+            'aiProviderHeaders',
+            newHeaders,
+            'brainEngine'
+          );
+        } else {
+          assignPropertySafely(
+            brain.aiProvider,
+            'headers',
+            newHeaders,
+            'brainEngine.aiProvider'
+          );
+        }
       }
     },
 
@@ -180,11 +231,19 @@ export function createAvatarWidget({
     },
 
     get classifyEmotion(): ((text: string) => string) | undefined {
-      return getEngines().brainEngine?.classifyEmotion;
+      const brain = getEngines().brainEngine;
+      if (typeof brain?.classifyEmotion === 'function') {
+        return (text: string) => brain.classifyEmotion(text);
+      }
+      return undefined;
     },
 
     get applyEmotionFromText(): ((text: string) => void) | undefined {
-      return getEngines().brainEngine?.applyEmotionFromText;
+      const brain = getEngines().brainEngine;
+      if (typeof brain?.applyEmotionFromText === 'function') {
+        return (text: string) => brain.applyEmotionFromText(text);
+      }
+      return undefined;
     },
 
     async playGesture(gestureName: string): Promise<void> {
@@ -214,7 +273,11 @@ export function createAvatarWidget({
 
     get answerQuestion():
       ((question: string) => Promise<string | void>) | undefined {
-      return getEngines().brainEngine?.answerQuestion;
+      const brain = getEngines().brainEngine;
+      if (typeof brain?.answerQuestion === 'function') {
+        return (question: string) => brain.answerQuestion(question);
+      }
+      return undefined;
     },
 
     handleUser: (text?: string) => {

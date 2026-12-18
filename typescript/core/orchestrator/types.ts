@@ -134,6 +134,13 @@ export interface CustomEnginesConfig {
         widget: AiAvatarWidget
       ) => Promise<ToolsEngine> | ToolsEngine)
     | null;
+  /**
+   * Custom Brain engine instance or factory.
+   * Note: `widget.store` (`aiProviderStatus`) is the single source of truth for `widget.isAiProviderReady`
+   * and health-status subscribers. When providing a custom or pre-built Brain engine, either forward
+   * `brainOptions` lifecycle callbacks via a factory function or explicitly sync
+   * `widget.store.setState({ aiProviderStatus })` whenever provider connectivity changes.
+   */
   brain?:
     | BrainEngine
     | ((
@@ -734,7 +741,12 @@ export interface AiAvatarWidget {
   readonly modes: Readonly<Record<string, CustomModeConfig>>;
   /** Available persona modes list. */
   readonly availableModes: string[];
-  /** Whether the AI Provider has been successfully verified and is ready for inference. */
+  /**
+   * Whether the AI Provider has been successfully verified and is ready for inference.
+   * Strictly derived from `widget.store.getState().aiProviderStatus === 'connected'` (single source of truth).
+   * When using a custom or pre-built `customEngines.brain`, ensure `aiProviderStatus` is kept in sync
+   * either via forwarded `brainOptions` callbacks or explicit `widget.store.setState({ aiProviderStatus })`.
+   */
   readonly isAiProviderReady: boolean;
   /**
    * Manually pings the configured AI Provider to verify server health and model connectivity.
@@ -859,7 +871,12 @@ export interface AvatarBotStoreState {
   maxAutoContinuations: number;
   autoContinueMode: AutoContinueMode;
   autoContinuePrompt: AutoContinuePromptResolver | null;
-  /** AI Provider connection health status ('idle' | 'connecting' | 'connected' | 'error'). */
+  /**
+   * AI Provider connection health status ('idle' | 'connecting' | 'connected' | 'error').
+   * Single source of truth driving `widget.isAiProviderReady` and status subscribers;
+   * custom/pre-built Brain engines must keep this field updated (via factory callbacks or `widget.store.setState`)
+   * so readiness detection does not stall.
+   */
   aiProviderStatus: AiProviderStatus;
   /** Error message if AI Provider ping or connection failed. */
   aiProviderError: string | null;
