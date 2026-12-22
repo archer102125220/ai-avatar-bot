@@ -17,8 +17,7 @@ import type {
 const LIVE2D_DEFAULT_TAP_MOTION = 'Tap';
 
 export interface TapAvatarParams {
-  widget?: AiAvatarWidget;
-  getWidget?: () => AiAvatarWidget;
+  getWidget: () => AiAvatarWidget;
   options: AvatarBotOptions;
   rootStore: AvatarBotStore;
   i18nEngine: I18nEngine;
@@ -29,21 +28,15 @@ export interface TapAvatarParams {
  * Creates the avatar tap interaction event handler (`onTapAvatar`).
  */
 export function createTapAvatarHandler({
-  widget,
   getWidget,
   options,
   rootStore,
   i18nEngine,
   getEngines
 }: TapAvatarParams): () => void {
-  const resolveWidget =
-    typeof getWidget === 'function'
-      ? getWidget
-      : () => widget as AiAvatarWidget;
-
   return function onTapAvatar(): void {
     const { brainEngine, speechEngine, skinEngine } = getEngines();
-    const resolvedWidget = resolveWidget();
+    const resolvedWidget = getWidget();
 
     callOptionEvent(options, resolvedWidget, 'onTapAvatar', resolvedWidget);
     if (speechEngine?.onTapTimer === true) {

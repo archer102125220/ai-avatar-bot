@@ -226,11 +226,21 @@ describe('Orchestrator Options & Configuration', () => {
       const customI18nFactory = vi.fn(
         (opts: { locale: string; messages?: Record<string, unknown> }) => ({
           locale: opts.locale,
+          messages: {},
+          labels: { label: opts.locale, shortLabel: opts.locale },
           t: (k: string) => `custom:${k}`,
+          translate: (k: string) => `custom:${k}`,
           addMessages: vi.fn(),
           setLocale: vi.fn(),
+          formatParams: (text: string) => text,
+          resolveLocalized: (value: unknown) => value,
           subscribe: vi.fn(),
-          subscribeMessages: vi.fn()
+          getState: vi.fn(() => ({
+            locale: opts.locale,
+            messages: {},
+            localeLabels: {}
+          })),
+          setState: vi.fn()
         })
       );
 
@@ -260,11 +270,21 @@ describe('Orchestrator Options & Configuration', () => {
 
       const customI18nObj = {
         locale: 'ja-JP',
+        messages: {},
+        labels: { label: '日本語', shortLabel: 'JP' },
         t: (k: string) => `ja:${k}`,
+        translate: (k: string) => `ja:${k}`,
         addMessages: vi.fn(),
         setLocale: vi.fn(),
+        formatParams: (text: string) => text,
+        resolveLocalized: (value: unknown) => value,
         subscribe: vi.fn(),
-        subscribeMessages: vi.fn()
+        getState: vi.fn(() => ({
+          locale: 'ja-JP',
+          messages: {},
+          localeLabels: {}
+        })),
+        setState: vi.fn()
       };
 
       const normWithObj = normalizeOptions({
@@ -275,6 +295,65 @@ describe('Orchestrator Options & Configuration', () => {
       });
 
       expect(normWithObj.i18nEngine).toBe(customI18nObj);
+    });
+
+    it('should safely fallback to default i18nEngine when normalizeOptions receives invalid, throwing, or async customEngines.i18n', () => {
+      const container = document.createElement('div');
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        // 1. Invalid partial object missing required I18nEngine contract
+        const normInvalid = normalizeOptions({
+          container,
+          locale: 'en-US',
+          customEngines: {
+            i18n: { locale: 'en-US', t: () => 'x' } as unknown as CustomEnginesConfig['i18n']
+          }
+        });
+        expect(normInvalid.i18nEngine.locale).toBe('en-US');
+        expect(typeof normInvalid.i18nEngine.translate).toBe('function');
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('自訂 i18nEngine 驗證失敗')
+        );
+
+        // 2. Throwing factory
+        const normThrowing = normalizeOptions({
+          container,
+          locale: 'ja-JP',
+          customEngines: {
+            i18n: (() => {
+              throw new Error('sync i18n boom');
+            }) as unknown as CustomEnginesConfig['i18n']
+          }
+        });
+        expect(normThrowing.i18nEngine.locale).toBe('ja-JP');
+        expect(typeof normThrowing.i18nEngine.t).toBe('function');
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('初始化自訂 i18nEngine 發生錯誤'),
+          expect.any(Error),
+          expect.stringContaining('退回使用預設引擎')
+        );
+
+        // 3. Async factory (returns Promise/thenable) -> warn and fallback cleanly
+        const normAsync = normalizeOptions({
+          container,
+          locale: 'ko-KR',
+          customEngines: {
+            i18n: (async () => ({
+              locale: 'ko-KR'
+            })) as unknown as CustomEnginesConfig['i18n']
+          }
+        });
+        expect(normAsync.i18nEngine.locale).toBe('ko-KR');
+        expect(typeof normAsync.i18nEngine.t).toBe('function');
+        expect(warnSpy).toHaveBeenCalledWith(
+          expect.stringContaining('normalizeOptions() is synchronous')
+        );
+      } finally {
+        errorSpy.mockRestore();
+        warnSpy.mockRestore();
+      }
     });
 
     it('should resolve enableAiProvider from aiProviderBaseUrl if enableAiProvider is not explicitly boolean', () => {
@@ -490,10 +569,21 @@ describe('Orchestrator Options & Configuration', () => {
       const customI18nFactory = vi.fn(
         (opts: { locale?: string }, ctx?: { getWidget: () => unknown }) => ({
           locale: opts.locale || 'en-US',
+          messages: {},
           labels: { label: 'English', shortLabel: 'EN' },
           t: (k: string) => k,
+          translate: (k: string) => k,
           setLocale: vi.fn(),
+          addMessages: vi.fn(),
+          formatParams: (text: string) => text,
+          resolveLocalized: (value: unknown) => value,
           subscribe: vi.fn(() => () => {}),
+          getState: vi.fn(() => ({
+            locale: opts.locale || 'en-US',
+            messages: {},
+            localeLabels: {}
+          })),
+          setState: vi.fn(),
           _ctx: ctx
         })
       );

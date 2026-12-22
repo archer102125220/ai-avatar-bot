@@ -724,7 +724,7 @@ export interface AvatarBotOptions {
   /** Callback fired when 2D/3D model mode change ends. */
   onModelChangeEnd?: (
     renderer: Renderer2D | Renderer3D | null,
-    newMode: EngineMode,
+    newMode?: EngineMode,
     ...args: unknown[]
   ) => void;
   /** Callback fired when 2D/3D model mode change fails. */

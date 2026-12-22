@@ -2215,6 +2215,14 @@ describe('Orchestrator Engine Factory', () => {
         currentSkin3D.renderer,
         ENGINE_MODE_MAP.threeDimensional
       );
+
+      // 4b. When newMode is omitted, falls back to currentSkin.engineMode (resolvedMode)
+      onModelChangeEnd.mockClear();
+      capturedSkinOptions!.onModelChangeEnd?.(currentSkin3D.renderer);
+      expect(onModelChangeEnd).toHaveBeenCalledWith(
+        currentSkin3D.renderer,
+        ENGINE_MODE_MAP.threeDimensional
+      );
       hitHandler?.();
       expect(mockEngines.speechEngine?.triggerTap).toHaveBeenCalled();
 

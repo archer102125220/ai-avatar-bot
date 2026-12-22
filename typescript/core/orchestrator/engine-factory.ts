@@ -1813,7 +1813,7 @@ export async function setupSkinEngine({
         widget,
         'onModelChangeEnd',
         renderer,
-        newMode,
+        resolvedMode,
         ...args
       );
     },

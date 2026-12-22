@@ -8,8 +8,7 @@ import type {
 import type { AutoContinueState } from './pipeline-stream';
 
 export interface UserPipelineParams {
-  widget?: AiAvatarWidget;
-  getWidget?: () => AiAvatarWidget;
+  getWidget: () => AiAvatarWidget;
   rootStore: AvatarBotStore;
   i18nEngine?: I18nEngine | null;
   getEngines: GetEnginesFn;
@@ -20,18 +19,12 @@ export interface UserPipelineParams {
  * Creates the user input handling pipeline (`handleUser`).
  */
 export function createUserPipeline({
-  widget,
   getWidget,
   rootStore,
   i18nEngine,
   getEngines,
   autoContinueState
 }: UserPipelineParams): (text?: string | null) => void {
-  const resolveWidget =
-    typeof getWidget === 'function'
-      ? getWidget
-      : () => widget as AiAvatarWidget;
-
   return function handleUser(rawText?: string | null): void {
     const text = typeof rawText === 'string' ? rawText : '';
     const { brainEngine, speechEngine, skinEngine, toolsEngine } = getEngines();
@@ -127,7 +120,7 @@ export function createUserPipeline({
           skinEngine,
           brainEngine,
           speechEngine,
-          aiAvatarWidget: resolveWidget(),
+          aiAvatarWidget: getWidget(),
           store: rootStore,
           i18nEngine
         });
@@ -149,7 +142,7 @@ export function createUserPipeline({
             skinEngine,
             brainEngine,
             speechEngine,
-            aiAvatarWidget: resolveWidget(),
+            aiAvatarWidget: getWidget(),
             store: rootStore,
             i18nEngine
           }
@@ -193,7 +186,7 @@ export function createUserPipeline({
       ) {
         currentSpeech.isProcessing = false;
       }
-      const resolvedWidget = resolveWidget();
+      const resolvedWidget = getWidget();
       notifyWidgetError(resolvedWidget, error, 'Answer pipeline error');
     };
 

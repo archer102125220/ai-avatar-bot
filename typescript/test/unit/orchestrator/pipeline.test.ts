@@ -314,9 +314,9 @@ describe('Orchestrator Pipelines & Interactions', () => {
       );
       expect(mockEngines.brainEngine.answerQuestion).not.toHaveBeenCalled();
 
-      // Test widget fallback when getWidget is not provided
+      // Test createUserPipeline with explicit getWidget accessor
       const handleUserWithWidget = createUserPipeline({
-        widget: getWidget(),
+        getWidget,
         rootStore,
         i18nEngine,
         getEngines,
@@ -886,7 +886,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       };
 
       const streamPipeline = createStreamPipeline({
-        widget: { id: 'test-w' } as unknown as AiAvatarWidget,
+        getWidget: () => ({ id: 'test-w' }) as unknown as AiAvatarWidget,
         options: {},
         getEngines: () =>
           ({
@@ -946,6 +946,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       };
 
       const streamPipeline = createStreamPipeline({
+        getWidget: () => ({}) as unknown as AiAvatarWidget,
         options,
         getEngines: () =>
           ({
@@ -997,6 +998,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
         }
       };
       const pipelineWithThrowingBrain = createStreamPipeline({
+        getWidget: () => ({}) as unknown as AiAvatarWidget,
         options: {},
         getEngines: () =>
           ({
@@ -1163,10 +1165,10 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(mockEngines.skinEngine.gestureName).toBe('neutral');
     });
 
-    it('should test pendingTool confirmations/choices/inputs early returns and direct widget in createUserPipeline', () => {
-      // 1. Direct widget object (instead of getWidget)
+    it('should test pendingTool confirmations/choices/inputs early returns with getWidget in createUserPipeline', () => {
+      // 1. Access widget via getWidget
       const handleUserWithWidget = createUserPipeline({
-        widget: mockWidget,
+        getWidget: () => mockWidget,
         getEngines: () => mockEngines as unknown as OrchestratorEngines,
         rootStore,
         i18nEngine,

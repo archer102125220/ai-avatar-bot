@@ -291,7 +291,7 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
 
       const onTapAvatarMock = vi.fn();
       const onTap = createTapAvatarHandler({
-        widget: mockWidget as unknown as AiAvatarWidget,
+        getWidget: () => mockWidget as unknown as AiAvatarWidget,
         options: { onTapAvatar: onTapAvatarMock } as AvatarBotOptions,
         rootStore,
         i18nEngine,
@@ -324,7 +324,7 @@ describe('Orchestrator Interactions (Deep Branch Coverage)', () => {
       ).playTapGesture = playTapGestureMock;
 
       const onTap = createTapAvatarHandler({
-        widget: mockWidget as unknown as AiAvatarWidget,
+        getWidget: () => mockWidget as unknown as AiAvatarWidget,
         options: {},
         rootStore,
         i18nEngine,

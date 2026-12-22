@@ -1,6 +1,7 @@
 import { isNonProductionEnv } from '@/core/utils';
 import {
   initI18nEngine,
+  validateI18nEngine,
   type LocaleLabelInfo,
   type TranslationDictionary
 } from '@/core/i18n';
@@ -388,41 +389,66 @@ export function normalizeOptions(
     resolvedMinimal = true;
   }
 
-  let i18nEngine: I18nEngine;
+  const defaultI18nOptions = {
+    locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
+    messages: rawOptions.i18nMessages,
+    localeLabels: rawOptions.localeLabels
+  };
+
+  let i18nEngine: I18nEngine | null = null;
   if (typeof prebuiltI18nEngine === 'object' && prebuiltI18nEngine !== null) {
     i18nEngine = prebuiltI18nEngine;
   } else if (
     typeof customEngines?.i18n === 'function' ||
     (typeof customEngines?.i18n === 'object' && customEngines?.i18n !== null)
   ) {
-    const i18nFactory = customEngines.i18n as
-      | ((
-          params: {
-            locale: string;
-            messages?: Record<string, TranslationDictionary>;
-            localeLabels?: Record<string, Partial<LocaleLabelInfo>>;
-          },
-          context?: CustomI18nContext
-        ) => I18nEngine)
-      | I18nEngine;
-    i18nEngine =
-      typeof i18nFactory === 'function'
-        ? i18nFactory(
-            {
-              locale:
-                typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
-              messages: rawOptions.i18nMessages,
-              localeLabels: rawOptions.localeLabels
+    try {
+      const i18nFactory = customEngines.i18n as
+        | ((
+            params: {
+              locale: string;
+              messages?: Record<string, TranslationDictionary>;
+              localeLabels?: Record<string, Partial<LocaleLabelInfo>>;
             },
-            { getWidget: () => null }
-          )
-        : i18nFactory;
-  } else {
-    i18nEngine = initI18nEngine({
-      locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
-      messages: rawOptions.i18nMessages,
-      localeLabels: rawOptions.localeLabels
-    });
+            context?: CustomI18nContext
+          ) => unknown)
+        | I18nEngine;
+      const customCandidate =
+        typeof i18nFactory === 'function'
+          ? i18nFactory(defaultI18nOptions, { getWidget: () => null })
+          : i18nFactory;
+
+      if (
+        typeof customCandidate === 'object' &&
+        customCandidate !== null &&
+        typeof (customCandidate as { then?: unknown }).then === 'function'
+      ) {
+        if (isNonProductionEnv() === true) {
+          console.warn(
+            '[AvatarBot] normalizeOptions() is synchronous and cannot await an async customEngines.i18n factory. Use initAvatarBot() or setupI18nEngine() for async i18n factories; falling back to default i18nEngine.'
+          );
+        }
+      } else {
+        const validation = validateI18nEngine(customCandidate);
+        if (validation.isValid === true) {
+          i18nEngine = customCandidate as I18nEngine;
+        } else {
+          console.error(
+            `[AvatarBot] 自訂 i18nEngine 驗證失敗，缺少以下實作: ${validation.missing.join(', ')}。將退回使用預設引擎。`
+          );
+        }
+      }
+    } catch (error) {
+      console.error(
+        `[AvatarBot] 初始化自訂 i18nEngine 發生錯誤:`,
+        error,
+        `將退回使用預設引擎。`
+      );
+    }
+  }
+
+  if (i18nEngine === null) {
+    i18nEngine = initI18nEngine(defaultI18nOptions);
   }
 
   const resolvedLocale =

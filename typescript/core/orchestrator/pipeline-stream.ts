@@ -23,8 +23,7 @@ export interface StreamSpeechState {
 }
 
 export interface StreamPipelineParams {
-  widget?: AiAvatarWidget;
-  getWidget?: () => AiAvatarWidget;
+  getWidget: () => AiAvatarWidget;
   options: AvatarBotOptions;
   getEngines: GetEnginesFn;
   autoContinueState: AutoContinueState;
@@ -53,7 +52,6 @@ export interface StreamPipeline {
  * Creates the Brain streaming text and Speech audio/lip-sync synchronization pipeline (Stream Pipeline).
  */
 export function createStreamPipeline({
-  widget,
   getWidget,
   options,
   getEngines,
@@ -64,10 +62,7 @@ export function createStreamPipeline({
   let hasSpeechStarted = false;
   let isThinkingState = false;
 
-  const resolveWidget =
-    typeof getWidget === 'function'
-      ? getWidget
-      : () => widget as AiAvatarWidget;
+  const resolveWidget = (): AiAvatarWidget => getWidget();
 
   function ensureSpeechStarted(): void {
     if (hasSpeechStarted === true) {
