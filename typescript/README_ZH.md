@@ -1540,6 +1540,21 @@ widget.speechEngine?.subscribe('isSpeaking', (speaking: boolean) => {
 });
 ```
 
+#### 9.1 自訂子引擎替換：工廠函式 vs 預建實例行為對照表
+
+`customEngines` 全 8 個插槽皆支援傳入**工廠函式（建議）**或**預建實例**。工廠函式可自動取得協調器接線完成的設定與生命週期回呼；預建實例則保留自身初始化參數，並依循明確的啟動交接規則：
+
+| 插槽 | 工廠函式簽名（建議） | 預建實例啟動交接行為 | 補充說明與部分替換建議 |
+| :--- | :--- | :--- | :--- |
+| **`brain`** | `(brainOptions, widget) => BrainEngine` | 同步 `aiProvider.isReady` 至 `rootStore.aiProviderStatus`；僅於頂層顯式傳入 `avatarMode`、`locale`、`brainGender` 時安全同步（未傳則保留原值）。 | 建議經工廠透傳 `onAiProvider*` / `onStream*`，或於連線變更時手動呼叫 `widget.store.setState({ aiProviderStatus })`。 |
+| **`speech`** | `(speechOptions, widget) => SpeechEngine` | 僅於頂層顯式傳入 `locale`、`speechGender` 時安全同步（未傳則保留原值）。 | 串流語音序號支援自訂 `beginSpeech()` 回傳 `0`；凍結／唯讀物件皆透過 `assignPropertySafely` 安全防護零拋錯。 |
+| **`tts`** | `(ttsOptions, widget) => TTSEngine` | 未取代整顆 `speech` 時生效；僅於頂層顯式傳入 `locale`、`speechGender` 時安全同步。 | **單邊替換 TTS 時強烈建議採用工廠函式**，確保 `onSpeakStart`/`onSpeaking`/`onSpeakEnd`/`onSpeechWait` 與預設 `SpeechEngine` 及 `STTEngine` 完整接通。 |
+| **`stt`** | `(sttOptions, widget) => STTEngine` | 未取代整顆 `speech` 時生效；僅於頂層顯式傳入 `locale` 時安全同步。 | **單邊替換 STT 時強烈建議採用工廠函式**，確保 `onResult`/`onBargeIn`/`onStatusChange`/`onError` 與 `handleUser` 及預設 `TTSEngine` 接通；`isListening` 會自動雙軌同步至 `speechEngine.store`。 |
+| **`skin`** | `(skinOptions, widget) => SkinEngine` | 自動補寫歡迎詞並觸發 `onReady`，於 `stageEl` 掛載 `<canvas>` `pointerdown` 點擊委派（不誤觸 UI 按鈕），並**僅於未設定時**自動補接 `computeMouth`。 | **啟動交接期絕不自動呼叫 `setGender()`**，避免覆寫並重載開發者已預建的自訂 2D/3D 模型。 |
+| **`tools`** | `(toolsOptions, widget) => ToolsEngine` | 僅於缺少內建／自訂工具時補併進可變 `tools[]`（凍結陣列改於非生產環境警告而不拋錯）。 | 僅實作最小契約（無 `executeToolDirectly`）時，AI 工具調用會自動退回執行 `tool.execute({ args, context, query })`。 |
+| **`ui`** | `(container, stageEl, i18nEngine, widget) => UiDom` | 直接作為 `widget.uiDom`（全面相容 Headless 與部分 DOM；優先呼叫 `updateBubble()`）。 | 僅具 `historyPanelEl`（內含 `#history-list`）而無 `bubbleEl` 之部分自訂 UI 亦能正常展開並渲染對話紀錄。 |
+| **`i18n`** | `(i18nOptions, { getWidget }) => I18nEngine` | 經 `validateI18nEngine()` 驗證，失敗時自動降級回預設 `initI18nEngine()`。 | `initAvatarBot()` / `setupI18nEngine()` 完整支援 `async` 工廠；獨立呼叫純同步 `normalizeOptions()` 遇到 `async` 工廠時會警告並安全降級。 |
+
 ---
 
 ## 📐 導出 TypeScript 型別速查表
@@ -1951,6 +1966,7 @@ yarn test:smoke
     - 抽離零依賴內部工具 `core/utils.ts`（`isNonProductionEnv()`），對 `NormalizedOptionsResult.options` 導入編譯期白名單 `KNOWN_AVATAR_BOT_OPTION_KEYS`（非生產環境輸出 `console.warn`）＋ `Object.freeze()`，移除 `core/orchestrator/types.ts` 重複常數值匯出，共用 `notifyWidgetError()` 並修復過期 `speechEngine` 捕獲競態。
     - **二次安全網覆檢補完（2026-12-17 ✅）**：修復 `autoContinuePrompt` 與 `welcomeText*`（含獨立 `initBrainEngine()`）傳入多語系字典物件被靜默丟棄之 Bug；收緊 `AiAvatarWidget.isIframe`（`readonly`）與 9 個工具事件回呼（`widget: AiAvatarWidget`）；暴露 `AiAvatarWidget.readonly modes` 並補齊 `subscribers.ts` 與 `onVrmFileChangeSuccess` 之 Headless UI 動態 DOM 守衛（納入整合測試 Chain 8）；對稱新增 `webLlmTemperature`（`DEFAULT_LLM_TEMPERATURE = 0.6`）與 `aiProviderTemperature?: number | false`（`DEFAULT_AI_PROVIDER_TEMPERATURE = 0.4`，`false` 顯式省略 payload 中 `temperature` 欄位）。
     - **三輪安全網深度覆檢與部分取代邊界強化（2026-12-18 ✅）**：三引擎（`Brain` / `Speech` / `Skin`）統一收斂為單一 `gender` 選項（移除歷史 `SpeechEngineOptions.getGender`）；對齊 `widget.modes`（按需合併保留原參考）、`widget.availableModes` 與預建大腦 `avatarMode` 雙向承接；保護 Class 實例型自訂大腦方法之 `this` 綁定（`classifyEmotion`/`applyEmotionFromText`/`answerQuestion`）；強化 `rootStore.aiProviderStatus` SSOT 交接同步與 `pingAiProvider()` 三態（停用歸位 `idle` 不誤寫 `error`）及 `aiProviderHeaders` fallback；補齊 `toolsEngine.tools` 過濾正規化退回、`setupSpeechEngine` 優先呼叫 `uiDom.updateBubble()`、同步 `onModelChangeEnd` 與預建 `skin` `onReady` 收尾、`ttsEngine.getState()?.speakSeq` 有限數字防護、獨立 `bindUiEvent` `isMinimal` 同步、獨立 `initBrainEngine({ i18nEngine })` 語系繼承，以及基於 ES6 `Reflect.set` 之 `assignPropertySafely()` 保護凍結／嚴格 Proxy 物件（納入整合測試 Chain 9；**44 / 44** 測試檔、**795 / 795** 單元測試全綠通過）。
+    - **四輪安全網深度覆檢、單邊 `tts`/`stt` 強化與預建實例交接契約定案（2026-12-22 ✅）**：`TapAvatarParams`/`UserPipelineParams`/`StreamPipelineParams` 統一收斂為必填 `getWidget` 並對齊 `AvatarBotOptions.onModelChangeEnd`（`newMode?: EngineMode`）透傳 `resolvedMode`；獨立 `normalizeOptions()` 針對 `customEngines.i18n` 補上 `try/catch`、`validateI18nEngine` 驗證與 `async` 工廠偵測降級；最小 `customEngines.tools` 缺 `executeToolDirectly` 時自動退回執行 `targetTool.execute`；修復 `setHistoryOpen` 無 `bubbleEl` 漏渲染並將 `onSetHistoryOpen` 統一復用 `setHistoryOpen`；`pipeline-stream.ts` 串流語音哨兵改為 `number | null`（支援自訂 `beginSpeech()` 回傳 `0`）；全量以 `assignPropertySafely()` 保護 `core/speech/index.ts` 與 `core/orchestrator/` 全部子引擎屬性寫入；補齊單邊 `tts`/`stt` 強化（`isListening` 雙軌同步進 `speechEngine.store`、`ttsEngine.getState()?.neuralVoice` 選用鏈防護、`sttEngine.startListening()` 非同步拒絕捕捉）；`SkinEngine.computeMouth` 改為可讀寫屬性（未設定回傳 `undefined`），並為預建 `skin` 補齊 `#stage` `<canvas>` 點擊委派與條件式 `computeMouth` 自動補接（絕不自動呼叫 `setGender()`），同時對預建 `brain`/`speech`/`tts`/`stt` 安全同步顯式 `locale`/`*Gender`；統一全 `core/` `GENDER_MAP` 成員檢查並清理 `core/skin/resolver.ts` 變數命名（納入整合測試 Chain 10；**44 / 44** 測試檔、**807 / 807** 單元測試全綠通過）。
 
 ### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
 - **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。

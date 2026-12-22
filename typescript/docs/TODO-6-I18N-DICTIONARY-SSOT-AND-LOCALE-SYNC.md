@@ -50,15 +50,15 @@
    - `brain.llm.unsupportedWebGPU`：`'這個裝置不支援 WebGPU，先用知識庫模式就好（功能一樣可用）。'`
    - `brain.llm.alreadyReady`：`'AI 大腦已啟用，問我問題吧 🧠'`
    - `brain.llm.loadingProgress`：`'AI 大腦載入中… {progress}%'`
-2. **語音引擎狀態提示（[`core/speech/stt.ts#L51`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/stt.ts#L51) & [`core/speech/index.ts#L637-L825`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L637-L825) — 共 3 處，對齊 TODO 4）**：
+2. **語音引擎狀態提示（[`core/speech/stt.ts#L51`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/stt.ts#L51) & [`core/speech/index.ts#L638-L835`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L638-L835) — 共 3 處，對齊 TODO 4）**：
    - `speech.requestPermission`：`'正在取得麥克風權限…'`
    - `speech.interrupted`：`'已停止回答，請繼續說…'`
-   - `speech.recognizing`：`'正在辨識：{text}'`（另 L822 `'你：' + text + '…'` 直接復用既有 `'brain.userPrefix'`）
-3. **協調層外觀載入提示與啟動 Fallback（[`core/orchestrator/engine-factory.ts#L1539-L1613`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1539-L1613) & [`core/orchestrator/index.ts#L229-L266`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L229-L266)）**：
-   - `skin.error.2dInit`：`'2D 啟動失敗：{error}'`（`engine-factory.ts` L1553）
-   - `skin.vrmChanged`：`'換上你的角色了！🎭'`（`engine-factory.ts` L1608）
+   - `speech.recognizing`：`'正在辨識：{text}'`（另 L829 `'你：' + text + '…'` 直接復用既有 `'brain.userPrefix'`）
+3. **協調層外觀載入提示與啟動 Fallback（[`core/orchestrator/engine-factory.ts#L1802-L1885`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/engine-factory.ts#L1802-L1885) & [`core/orchestrator/index.ts#L229-L266`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/index.ts#L229-L266)）**：
+   - `skin.error.2dInit`：`'2D 啟動失敗：{error}'`（`engine-factory.ts` L1817）
+   - `skin.vrmChanged`：`'換上你的角色了！🎭'`（`engine-factory.ts` L1880）
    - 註：`orchestrator/index.ts` L229（`'即時語音待命'`）與 L258（`'繁中'`）為 `i18nEngine` 未提供時的啟動安全 Fallback，收網時可一併對齊預設分片。
-4. **大腦背景滾動摘要提示詞與清除記憶指令（[`core/brain/compression.ts#L418-L460`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/compression.ts#L418-L460) & [`core/orchestrator/pipeline-user.ts#L92`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L92)，對齊 TODO 1）**：
+4. **大腦背景滾動摘要提示詞與清除記憶指令（[`core/brain/compression.ts#L418-L460`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/brain/compression.ts#L418-L460) & [`core/orchestrator/pipeline-user.ts#L91`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/pipeline-user.ts#L91)，對齊 TODO 1）**：
    - 依 `locale` 分流 `generateRollingSummary` 的預設 System/User 摘要提示詞與 `'問'`/`'答'` 標籤。
    - 擴充 `pipeline-user.ts` 清除記憶匹配規則以涵蓋英/日/韓語系（或支援由 `i18nEngine` 讀取觸發詞）。
 5. **工具引擎互動與 Schema 驗證訊息（[`core/tools/index.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/tools/index.ts) 16 處 & [`core/tools/validator.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/tools/validator.ts) 11 處，對齊 TODO 4）**：
@@ -71,8 +71,8 @@
 
 1. **消除頂層 `onLocaleChange` 三重觸發與 `setLocale` 雙重呼叫**：
    - **問題根源**：
-     1. [`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L302-L436) 中，`setupI18nSubscribers` 在 `i18nEngine` 語系變更時呼叫 `rootStore.setState({ locale: newLocale })`（同步觸發 `setupStoreSubscribers` L302–L314 的 `rootStore.subscribe('locale')` 呼叫第 1 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`），隨後 L430–L436 又手動呼叫第 2 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`。
-     2. [`core/speech/index.ts#L690-L708`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L690-L708) 的 `speechEngine.setLocale()` 內部硬編碼了 `'英文 (English)'` 等標籤並經由 `engine-factory.ts` 的 `speechOptions.onLanguageChange` 轉發觸發頂層 `onLocaleChange`（共觸發 2 次），接著 `setupI18nSubscribers` L461–L468 又以 `i18nEngine.labels` 觸發第 3 次 `onLocaleChange`。
+     1. [`core/orchestrator/subscribers.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/orchestrator/subscribers.ts#L371-L505) 中，`setupI18nSubscribers` 在 `i18nEngine` 語系變更時呼叫 `rootStore.setState({ locale: newLocale })`（同步觸發 `setupStoreSubscribers` L371–L381 的 `rootStore.subscribe('locale')` 呼叫第 1 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`），隨後 L497–L500 又手動呼叫第 2 次 `brainEngine.setLocale` 與 `speechEngine.setLocale`。
+     2. [`core/speech/index.ts#L709-L727`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L709-L727) 的 `speechEngine.setLocale()` 內部硬編碼了 `'英文 (English)'` 等標籤並經由 `engine-factory.ts` 的 `speechOptions.onLanguageChange` 轉發觸發頂層 `onLocaleChange`（共觸發 2 次），接著 `setupI18nSubscribers` L532–L539 又以 `i18nEngine.labels` 觸發第 3 次 `onLocaleChange`。
    - **收網方案**：
      - 自 `SpeechEngine` 移除硬編碼語言標籤推導與 `onLanguageChange` / `onLanguageChanged`（語音引擎的 `setLocale` 僅負責更新 STT `recognition.lang` 與 TTS 音色）。
      - 在 `subscribers.ts` 中統一由 `i18nEngine` 的 `onLocaleChange`（或 `subscribe('locale')`）作為唯一語系同步起點，移除重複的 `brainEngine.setLocale` / `speechEngine.setLocale` 呼叫，並支援 `rootStore.setState({ locale })` 反向同步至 `i18nEngine.setLocale()`（透過相等性守衛避免循環觸發）。
@@ -81,8 +81,8 @@
    - [`core/ui/events.ts#L185`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/events.ts#L185) 的語言切換按鈕改為輪詢 `Object.keys(context.i18nEngine?.messages || {})`（fallback 至 `SUPPORTED_LOCALES`），讓開發者新增的自訂語系也能透過 UI 按鈕切換。
    - [`core/ui/dom.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts) 的 `initUi()` 在傳入 `i18nEngine` 時，於結尾自動執行一次 `updateUIStrings(container, i18nEngine)`。
    - ~~**評估 `ui.engine.ariaLabel` 鍵名語意對齊**~~ *(已於 [`TODO-7` 階段五](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅)*：已將 [`core/ui/dom.ts#L175-L177`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/ui/dom.ts#L175-L177) 的 DOM ID 與無障礙屬性同步正名為 `#btn-skin-mode` 與 `data-i18n-aria="ui.skinMode.ariaLabel"`，並更新四語系字典（`zh-TW` / `en-US` / `ja-JP` / `ko-KR`），徹底消除 `engine` 歧義。
-3. ~~**`CustomEnginesConfig.i18n` 非同步工廠與 `validateI18nEngine` 接入**~~ *(已於 [`TODO-7` 階段四 (4.2-3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成 ✅)*：
-   - 已於 `core/orchestrator/engine-factory.ts` 拆出 `async setupI18nEngine({ options })`，支援同步／非同步 `customEngines.i18n` 工廠、經 `validateI18nEngine()` 驗證並附異常自動退回 `initI18nEngine` 保護，同時維持 `normalizeOptions(rawOptions, prebuiltI18nEngine?)` 純同步零破壞相容。
+3. ~~**`CustomEnginesConfig.i18n` 非同步工廠與 `validateI18nEngine` 接入**~~ *(已於 [`TODO-7` 階段四 (4.2-3)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與 2026-12-22 第四輪覆檢完成 ✅)*：
+   - 已於 `core/orchestrator/engine-factory.ts` 拆出 `async setupI18nEngine({ options })`，支援同步／非同步 `customEngines.i18n` 工廠、經 `validateI18nEngine()` 驗證並附異常自動退回 `initI18nEngine` 保護；同時於獨立呼叫純同步 `normalizeOptions(rawOptions)` 時補上 `try/catch`、`validateI18nEngine` 驗證與 thenable（`async` 工廠）偵測降級警告。
 4. **`resolveLocalized` 實例方法與獨立函式調用收斂**：
    - 目前 `core/brain/`、`core/ui/suggestions.ts`（含階段四 4.8 新增之 `modes[mode].suggestedQuestions` / `suggestedTitle` 解析）、`core/orchestrator/interaction.ts` 皆直接呼叫 4 參數獨立函式 `resolveLocalized(value, locale, fallbackValue, templateContext)`，而在已持有 `i18nEngine` 實例的場景下，可優先調用 3 參數實例方法 `i18nEngine.resolveLocalized(value, fallbackValue, templateContext)`（自動帶入當前 `i18nEngine.locale`）。
 
