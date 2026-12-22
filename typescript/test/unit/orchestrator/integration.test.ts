@@ -1478,4 +1478,768 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
       warnSpy.mockRestore();
     }
   });
+
+  it('Chain 10: verifies minimal tools fallback (10A), frozen engines & beginSpeech=0 (10B), partial UI history without bubbleEl (10C), prebuilt skin/brain/speech handoff (10D), and single-side tts/stt replacement (10E)', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      // =========================================================================
+      // 10A: Minimal-contract customEngines.tools (no executeToolDirectly)
+      //      executing custom AI tools + built-in emotion/gesture plugins
+      // =========================================================================
+      const containerA = document.createElement('div');
+      document.body.appendChild(containerA);
+      let spySkinA: SpySkinEngine | null = null;
+      const lookupPriceExecute = vi.fn(async (rawPayload: unknown) => {
+        const payload =
+          typeof rawPayload === 'object' && rawPayload !== null
+            ? (rawPayload as {
+                args?: Record<string, unknown>;
+                context?: Record<string, unknown>;
+                query?: string;
+              })
+            : {};
+        const args = payload.args ?? {};
+        const context = payload.context ?? {};
+        const query = typeof payload.query === 'string' ? payload.query : '';
+        return {
+          item: args.sku,
+          price: 420,
+          query,
+          hasWidget:
+            typeof context.aiAvatarWidget === 'object' &&
+            context.aiAvatarWidget !== null
+        };
+      });
+
+      const minimalToolsA = {
+        tools: [] as unknown[],
+        routeTool: vi.fn(() => ({ matched: false })),
+        prepareTool: vi.fn(),
+        continueToolInput: vi.fn(),
+        offerToolChoices: vi.fn(),
+        continueToolChoice: vi.fn(),
+        chooseTool: vi.fn(),
+        offerTool: vi.fn(),
+        executePendingTool: vi.fn(),
+        cancelPendingTool: vi.fn(),
+        continueToolConfirmation: vi.fn(),
+        handleToolResult: vi.fn()
+      };
+
+      try {
+        const widgetA = await initAvatarBot({
+          container: containerA,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          enableEmotionTools: true,
+          enableGestureTools: true,
+          tools: [
+            {
+              name: 'lookup_price',
+              description: 'Lookup SKU price',
+              routingMode: 'ai',
+              execute: lookupPriceExecute
+            }
+          ],
+          customEngines: {
+            tools: minimalToolsA as unknown as NonNullable<
+              AiAvatarWidget['toolsEngine']
+            >,
+            skin: (skinOpts) => {
+              spySkinA = createSpySkinEngine(skinOpts.stageEl, skinOpts.gender);
+              return spySkinA;
+            }
+          }
+        });
+
+        expect(widgetA).toBeDefined();
+        expect(widgetA?.toolsEngine).toBe(minimalToolsA);
+
+        const lookupResult = await widgetA?.brainEngine?.executeTool?.(
+          'lookup_price',
+          { sku: 'AVATAR-PRO' },
+          { input: { query: '價格多少？' } }
+        );
+        expect(lookupResult).toEqual({
+          item: 'AVATAR-PRO',
+          price: 420,
+          query: '價格多少？',
+          hasWidget: true
+        });
+        expect(lookupPriceExecute).toHaveBeenCalledTimes(1);
+
+        const emotionResult = await widgetA?.brainEngine?.executeTool?.(
+          'express_emotion',
+          { emotion: 'happy' }
+        );
+        expect(emotionResult).toEqual({
+          success: true,
+          currentEmotion: 'happy'
+        });
+        expect(spySkinA!.setEmotion).toHaveBeenCalledWith('happy');
+
+        const gestureResult = await widgetA?.brainEngine?.executeTool?.(
+          'play_gesture',
+          { gesture: 'bow' }
+        );
+        expect(gestureResult).toEqual({
+          success: true,
+          currentGesture: 'bow'
+        });
+        expect(spySkinA!.playGesture).toHaveBeenCalledWith('bow');
+      } finally {
+        containerA.remove();
+      }
+
+      // =========================================================================
+      // 10B: Frozen customEngines.{brain,speech,skin,tts,stt} zero-throw
+      //      + stream speech with beginSpeech() returning 0
+      // =========================================================================
+      const containerB1 = document.createElement('div');
+      const containerB2 = document.createElement('div');
+      document.body.appendChild(containerB1);
+      document.body.appendChild(containerB2);
+
+      try {
+        const pushSpeechSpy = vi.fn();
+        const endSpeechSpy = vi.fn();
+        const beginSpeechZeroSpy = vi.fn(() => 0);
+
+        const frozenSpeech = Object.freeze({
+          speak: vi.fn(),
+          stopSpeaking: vi.fn(),
+          computeMouth: vi.fn(() => 0),
+          beginSpeech: beginSpeechZeroSpy,
+          pushSpeech: pushSpeechSpy,
+          endSpeech: endSpeechSpy,
+          setLocale: vi.fn(),
+          setGender: vi.fn(),
+          isSpeaking: false,
+          isListening: false,
+          isMuted: false
+        });
+
+        const frozenSkin = Object.freeze({
+          stageEl: document.createElement('div'),
+          engineMode: '2d',
+          has2D: true,
+          has3D: false,
+          gestureName: 'neutral',
+          setEmotion: vi.fn(),
+          setIsSpeaking: vi.fn(),
+          setGender: vi.fn(),
+          loadVRMFile: vi.fn(),
+          switchMode: vi.fn(),
+          playGesture: vi.fn(),
+          destroy: vi.fn()
+        });
+
+        const capturedBrainCallbacks: {
+          onStreamStart?: () => void;
+          onStreamChunk?: (chunk: string) => void;
+          onStreamEnd?: (full: string) => void;
+        } = {};
+
+        const widgetB1 = await initAvatarBot({
+          container: containerB1,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            brain: (brainOpts) => {
+              capturedBrainCallbacks.onStreamStart = brainOpts.onStreamStart;
+              capturedBrainCallbacks.onStreamChunk = brainOpts.onStreamChunk;
+              capturedBrainCallbacks.onStreamEnd = brainOpts.onStreamEnd;
+              return Object.freeze({
+                avatarMode: 'companion',
+                locale: 'zh-TW',
+                gender: 'female',
+                chatLog: [],
+                memory: Object.freeze({ enabled: false }),
+                llm: Object.freeze({}),
+                aiProvider: Object.freeze({ isReady: false }),
+                addChatMessage: vi.fn(() => 'msg-frozen-1'),
+                updateChatMessage: vi.fn(),
+                answerQuestion: vi.fn(async () => '凍結大腦回答'),
+                getWelcomeText: vi.fn(async () => '凍結歡迎語'),
+                buildLLMMessages: vi.fn(() => []),
+                classifyEmotion: vi.fn(() => 'neutral'),
+                applyEmotionFromText: vi.fn()
+              }) as unknown as NonNullable<AiAvatarWidget['brainEngine']>;
+            },
+            speech: frozenSpeech as unknown as NonNullable<
+              AiAvatarWidget['speechEngine']
+            >,
+            skin: frozenSkin as unknown as NonNullable<
+              AiAvatarWidget['skinEngine']
+            >
+          }
+        });
+
+        expect(widgetB1).toBeDefined();
+        expect(() => {
+          widgetB1!.avatarMode = 'assistant';
+          widgetB1!.reasoning = { mode: 'never' };
+          widgetB1!.enableMemory = true;
+          widgetB1!.isolateModeHistory = true;
+          widgetB1!.enableAutoContinue = false;
+        }).not.toThrow();
+
+        // Stream pipeline with custom speech.beginSpeech() returning 0
+        capturedBrainCallbacks.onStreamStart?.();
+        capturedBrainCallbacks.onStreamChunk?.('第一句話。');
+        capturedBrainCallbacks.onStreamEnd?.('第一句話。');
+
+        expect(beginSpeechZeroSpy).toHaveBeenCalledTimes(1);
+        expect(pushSpeechSpy).toHaveBeenCalledWith(0, '第一句話。');
+        expect(endSpeechSpy).toHaveBeenCalledWith(0);
+
+        // Frozen single-side tts (getState => undefined) & stt (async startListening reject)
+        const frozenTts = Object.freeze({
+          locale: 'zh-TW',
+          isSpeaking: false,
+          isMuted: false,
+          playbackRate: 1,
+          speak: vi.fn(),
+          stop: vi.fn(),
+          computeMouth: vi.fn(() => 0),
+          setGender: vi.fn(),
+          setLocale: vi.fn(),
+          preloadAudio: vi.fn(),
+          getState: () => undefined
+        });
+        const frozenStt = Object.freeze({
+          locale: 'zh-TW',
+          isListening: false,
+          consecutiveNoSpeechCount: 0,
+          setLocale: vi.fn(),
+          startListening: vi.fn(() =>
+            Promise.reject(new Error('Mic hardware blocked'))
+          ),
+          stopListening: vi.fn()
+        });
+
+        const widgetB2 = await initAvatarBot({
+          container: containerB2,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            tts: frozenTts as unknown as TTSEngine,
+            stt: frozenStt as unknown as STTEngine,
+            skin: (skinOpts) =>
+              createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+          }
+        });
+
+        expect(() => {
+          widgetB2!.speechEngine!.isMuted = true;
+          widgetB2!.speechEngine!.playbackRate = 1.4;
+          widgetB2!.speechEngine!.consecutiveNoSpeechCount = 2;
+          widgetB2!.speechEngine!.neuralVoice = 'en-US-AriaNeural';
+          widgetB2!.speechEngine!.startListening();
+        }).not.toThrow();
+
+        // Flush microtask queue so async rejection catch handler executes cleanly
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(widgetB2?.speechEngine?.getState().isListening).toBe(false);
+      } finally {
+        containerB1.remove();
+        containerB2.remove();
+      }
+
+      // =========================================================================
+      // 10C: Partial customEngines.ui (has historyPanelEl, NO bubbleEl)
+      //      rendering history via both button click and tool onSetHistoryOpen
+      // =========================================================================
+      const containerC = document.createElement('div');
+      document.body.appendChild(containerC);
+      const historyPanelEl = document.createElement('div');
+      const historyListEl = document.createElement('div');
+      historyListEl.id = 'history-list';
+      historyPanelEl.appendChild(historyListEl);
+      const historyButtonEl = document.createElement('button');
+      const suggestionsEl = document.createElement('div');
+      const partialStageEl = document.createElement('div');
+      partialStageEl.append(historyPanelEl, historyButtonEl, suggestionsEl);
+      containerC.appendChild(partialStageEl);
+
+      const capturedToolsCallbacks: {
+        onSetHistoryOpen?: (isOpen: boolean) => void;
+      } = {};
+
+      try {
+        const widgetC = await initAvatarBot({
+          container: containerC,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            ui: () =>
+              ({
+                stageEl: partialStageEl,
+                historyPanelEl,
+                historyListEl,
+                historyButtonEl,
+                suggestionsEl
+              }) as unknown as ReturnType<typeof initUi> &
+                Record<string, unknown>,
+            tools: (toolsOpts) => {
+              capturedToolsCallbacks.onSetHistoryOpen =
+                toolsOpts.onSetHistoryOpen;
+              return {
+                tools: [],
+                routeTool: vi.fn(() => ({ matched: false })),
+                prepareTool: vi.fn(),
+                continueToolInput: vi.fn(),
+                offerToolChoices: vi.fn(),
+                continueToolChoice: vi.fn(),
+                chooseTool: vi.fn(),
+                offerTool: vi.fn(),
+                executePendingTool: vi.fn(),
+                cancelPendingTool: vi.fn(),
+                continueToolConfirmation: vi.fn(),
+                handleToolResult: vi.fn()
+              } as unknown as NonNullable<AiAvatarWidget['toolsEngine']>;
+            },
+            skin: (skinOpts) =>
+              createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+          }
+        });
+
+        expect(widgetC).toBeDefined();
+        widgetC?.brainEngine?.addChatMessage('user', '無氣泡歷史測試訊息');
+
+        // 1. Open via button click (no bubbleEl)
+        historyButtonEl.click();
+        expect(historyPanelEl.getAttribute('css-is-open')).toBe('true');
+        expect(suggestionsEl.getAttribute('css-is-close')).toBe('true');
+        expect(historyListEl.textContent).toContain('無氣泡歷史測試訊息');
+
+        // 2. Close & re-open via tools onSetHistoryOpen (delegates to setHistoryOpen)
+        capturedToolsCallbacks.onSetHistoryOpen?.(false);
+        expect(historyPanelEl.hasAttribute('css-is-open')).toBe(false);
+        expect(suggestionsEl.getAttribute('css-is-close')).toBe('false');
+
+        widgetC?.brainEngine?.addChatMessage('assistant', '工具重開歷史回覆');
+        capturedToolsCallbacks.onSetHistoryOpen?.(true);
+        expect(historyPanelEl.getAttribute('css-is-open')).toBe('true');
+        expect(suggestionsEl.getAttribute('css-is-close')).toBe('true');
+        expect(historyListEl.textContent).toContain('工具重開歷史回覆');
+      } finally {
+        containerC.remove();
+      }
+
+      // =========================================================================
+      // 10D: Prebuilt skin canvas tap delegation + computeMouth auto-bridge
+      //      (preserves custom) + no boot setGender + prebuilt brain/speech sync
+      // =========================================================================
+      const containerD1 = document.createElement('div');
+      const containerD2 = document.createElement('div');
+      document.body.appendChild(containerD1);
+      document.body.appendChild(containerD2);
+
+      try {
+        // 10D-1: Prebuilt skin WITHOUT computeMouth (paired with default speech + custom tts computeMouth)
+        //        -> verifies canvas tap delegation, button non-misfire, computeMouth auto-bridge, and no boot setGender
+        const prebuiltStageD1 = document.createElement('div');
+        containerD1.appendChild(prebuiltStageD1);
+        const prebuiltSkinNoMouth = createSpySkinEngine(
+          prebuiltStageD1,
+          'female'
+        );
+        const onTapAvatarSpy = vi.fn();
+
+        const widgetD1 = await initAvatarBot({
+          container: containerD1,
+          skinGender: 'male',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          onTapAvatar: onTapAvatarSpy,
+          customEngines: {
+            skin: prebuiltSkinNoMouth,
+            tts: () =>
+              ({
+                locale: 'zh-TW',
+                isSpeaking: false,
+                isMuted: false,
+                playbackRate: 1,
+                speak: vi.fn(),
+                stop: vi.fn(),
+                computeMouth: vi.fn(() => 0.73),
+                setGender: vi.fn(),
+                setLocale: vi.fn(),
+                preloadAudio: vi.fn(async () => null),
+                getState: () => ({ neuralVoice: '' }),
+                setState: vi.fn(),
+                subscribe: vi.fn(() => vi.fn())
+              }) as unknown as TTSEngine
+          }
+        });
+
+        expect(widgetD1).toBeDefined();
+        // Prebuilt skin must NOT have setGender called on boot
+        expect(prebuiltSkinNoMouth.setGender).not.toHaveBeenCalled();
+
+        // Auto-bridged computeMouth reads from speechEngine.computeMouth()
+        expect(typeof prebuiltSkinNoMouth.computeMouth).toBe('function');
+        expect(prebuiltSkinNoMouth.computeMouth?.(prebuiltSkinNoMouth)).toBe(
+          0.73
+        );
+
+        // Dynamically mounted UI button vs <canvas> inside stageEl
+        const dynamicControlBtn = document.createElement('button');
+        const dynamicCanvas = document.createElement('canvas');
+        prebuiltStageD1.append(dynamicControlBtn, dynamicCanvas);
+
+        dynamicControlBtn.dispatchEvent(
+          new Event('pointerdown', { bubbles: true })
+        );
+        expect(onTapAvatarSpy).not.toHaveBeenCalled();
+
+        dynamicCanvas.dispatchEvent(
+          new Event('pointerdown', { bubbles: true })
+        );
+        expect(onTapAvatarSpy).toHaveBeenCalledTimes(1);
+
+        // 10D-2: Prebuilt skin WITH custom computeMouth + prebuilt brain & speech
+        //        -> verifies custom computeMouth preserved, skin setGender skipped,
+        //           and explicit locale / brainGender / speechGender synced to prebuilt brain & speech
+        const prebuiltStageD2 = document.createElement('div');
+        containerD2.appendChild(prebuiltStageD2);
+        const prebuiltSkinCustomMouth = createSpySkinEngine(
+          prebuiltStageD2,
+          'female'
+        );
+        const customMouthFn = vi.fn(() => 0.91);
+        prebuiltSkinCustomMouth.computeMouth = customMouthFn;
+
+        const prebuiltBrainD = {
+          locale: 'zh-TW',
+          gender: 'female',
+          avatarMode: 'companion',
+          chatLog: [],
+          memory: { enabled: false },
+          llm: {},
+          aiProvider: { isReady: false },
+          setLocale: vi.fn(),
+          setGender: vi.fn(),
+          addChatMessage: vi.fn(() => 'msg-d-1'),
+          updateChatMessage: vi.fn(),
+          answerQuestion: vi.fn(async () => 'ok'),
+          getWelcomeText: vi.fn(async () => 'Welcome'),
+          buildLLMMessages: vi.fn(() => []),
+          classifyEmotion: vi.fn(() => 'neutral'),
+          applyEmotionFromText: vi.fn()
+        };
+
+        const prebuiltSpeechD = {
+          locale: 'zh-TW',
+          gender: 'female',
+          speak: vi.fn(),
+          stopSpeaking: vi.fn(),
+          computeMouth: vi.fn(() => 0.25),
+          beginSpeech: vi.fn(() => 1),
+          pushSpeech: vi.fn(),
+          endSpeech: vi.fn(),
+          setLocale: vi.fn(),
+          setGender: vi.fn(),
+          isSpeaking: false,
+          isListening: false,
+          isMuted: false
+        };
+
+        await initAvatarBot({
+          container: containerD2,
+          locale: 'en-US',
+          brainGender: 'male',
+          speechGender: 'male',
+          skinGender: 'male',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            skin: prebuiltSkinCustomMouth,
+            brain: prebuiltBrainD as unknown as NonNullable<
+              AiAvatarWidget['brainEngine']
+            >,
+            speech: prebuiltSpeechD as unknown as NonNullable<
+              AiAvatarWidget['speechEngine']
+            >
+          }
+        });
+
+        expect(prebuiltSkinCustomMouth.setGender).not.toHaveBeenCalled();
+        expect(prebuiltSkinCustomMouth.computeMouth).toBe(customMouthFn);
+        expect(
+          prebuiltSkinCustomMouth.computeMouth?.(prebuiltSkinCustomMouth)
+        ).toBe(0.91);
+        expect(prebuiltBrainD.setLocale).toHaveBeenCalledWith('en-US');
+        expect(prebuiltBrainD.setGender).toHaveBeenCalledWith('male');
+        expect(prebuiltSpeechD.setLocale).toHaveBeenCalledWith('en-US');
+        expect(prebuiltSpeechD.setGender).toHaveBeenCalledWith('male');
+      } finally {
+        containerD1.remove();
+        containerD2.remove();
+      }
+
+      // =========================================================================
+      // 10E: Single-side customEngines.tts only & customEngines.stt only
+      // =========================================================================
+      const containerE1 = document.createElement('div');
+      const containerE2 = document.createElement('div');
+      document.body.appendChild(containerE1);
+      document.body.appendChild(containerE2);
+
+      const originalSpeechRecognition = (
+        window as unknown as Record<string, unknown>
+      ).SpeechRecognition;
+      const originalWebkitSpeechRecognition = (
+        window as unknown as Record<string, unknown>
+      ).webkitSpeechRecognition;
+      const originalMediaDevices = navigator.mediaDevices;
+
+      try {
+        // 10E-1: Replace ONLY customEngines.tts (factory) -> default STT drives handleUser & custom TTS speaks
+        const createdRecognitions: MockSpeechRecognition[] = [];
+
+        class MockSpeechRecognition {
+          continuous = false;
+          interimResults = false;
+          lang = 'zh-TW';
+          maxAlternatives = 1;
+          onstart?: () => void;
+          onresult?: (event: unknown) => void;
+          onend?: () => void;
+          onerror?: (event: unknown) => void;
+          start = vi.fn(() => {
+            this.onstart?.();
+          });
+          stop = vi.fn(() => {
+            this.onend?.();
+          });
+          abort = vi.fn();
+
+          constructor() {
+            createdRecognitions.push(this);
+          }
+        }
+
+        (window as unknown as Record<string, unknown>).SpeechRecognition =
+          MockSpeechRecognition;
+        (window as unknown as Record<string, unknown>).webkitSpeechRecognition =
+          undefined;
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: {
+            getUserMedia: vi.fn(async () => ({
+              getTracks: () => [{ stop: vi.fn() }]
+            }))
+          }
+        });
+
+        const customTtsSpeakSpy = vi.fn();
+        let capturedTtsWidget: AiAvatarWidget | null = null;
+        const customTtsStore = createBaseStore({
+          isSpeaking: false,
+          neuralVoice: 'custom-tts-voice',
+          speakSeq: 0,
+          gender: 'female'
+        });
+
+        const widgetE1 = await initAvatarBot({
+          container: containerE1,
+          locale: 'zh-TW',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          knowledge: [
+            {
+              q: '你好',
+              a: '你好！單邊自訂語音運作正常。'
+            }
+          ],
+          customEngines: {
+            tts: (ttsOptions, widgetArg) => {
+              capturedTtsWidget = widgetArg;
+              return {
+                locale: ttsOptions.locale || 'zh-TW',
+                isSpeaking: false,
+                isMuted: false,
+                playbackRate: 1,
+                speak: (text: string) => {
+                  customTtsSpeakSpy(text);
+                  customTtsStore.setState({ isSpeaking: true });
+                  ttsOptions.onSpeakStart?.(text);
+                  ttsOptions.onSpeaking?.(text);
+                  customTtsStore.setState({ isSpeaking: false });
+                  ttsOptions.onSpeakEnd?.();
+                },
+                stop: vi.fn(),
+                computeMouth: vi.fn(() => 0.55),
+                setGender: vi.fn(),
+                setLocale: vi.fn(),
+                preloadAudio: vi.fn(async () => null),
+                getState: customTtsStore.getState,
+                setState: customTtsStore.setState,
+                subscribe: customTtsStore.subscribe
+              } as unknown as TTSEngine;
+            },
+            skin: (skinOpts) =>
+              createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+          }
+        });
+
+        expect(widgetE1).toBeDefined();
+        expect(capturedTtsWidget).toBe(widgetE1);
+        expect(widgetE1?.speechEngine?.computeMouth()).toBe(0.55);
+
+        // Start default STT & emit final recognition result -> drives brain -> custom TTS
+        widgetE1?.speechEngine?.startListening();
+        await waitForCondition(() => createdRecognitions.length > 0);
+        expect(widgetE1?.speechEngine?.getState().isListening).toBe(true);
+
+        createdRecognitions[createdRecognitions.length - 1].onresult?.({
+          resultIndex: 0,
+          results: {
+            length: 1,
+            0: {
+              isFinal: true,
+              0: { transcript: '你好' }
+            }
+          }
+        });
+
+        await waitForCondition(() => customTtsSpeakSpy.mock.calls.length > 0);
+        expect(customTtsSpeakSpy.mock.calls[0][0]).toContain(
+          '單邊自訂語音運作正常'
+        );
+
+        // 10E-2: Replace ONLY customEngines.stt (factory) -> isListening syncs & default TTS speaks + drives skinEngine.setIsSpeaking
+        const mockAudio = createMockAudioContextClass(5);
+        vi.stubGlobal('AudioContext', mockAudio.AudioContextClass);
+        const fetchMockE2 = vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.includes('/api/tts')) {
+            return {
+              ok: true,
+              status: 200,
+              arrayBuffer: async () => new ArrayBuffer(16)
+            } as unknown as Response;
+          }
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({})
+          } as unknown as Response;
+        });
+        vi.stubGlobal('fetch', fetchMockE2);
+
+        let spySkinE2: SpySkinEngine | null = null;
+        let capturedSttOptions: {
+          onResult?: (text: string, isFinal: boolean) => void;
+          onStatusChange?: (isListening: boolean, msg?: string) => void;
+        } | null = null;
+        const customSttStore = createBaseStore({
+          isListening: false,
+          locale: 'zh-TW',
+          consecutiveNoSpeechCount: 0
+        });
+
+        const widgetE2 = await initAvatarBot({
+          container: containerE2,
+          locale: 'zh-TW',
+          ttsEndpoint: 'https://tts.example.com/api/tts',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          knowledge: [
+            {
+              q: '你是誰',
+              a: '我是單邊自訂辨識測試化身。'
+            }
+          ],
+          customEngines: {
+            stt: (sttOptions) => {
+              capturedSttOptions = sttOptions;
+              return {
+                locale: sttOptions.locale || 'zh-TW',
+                get isListening() {
+                  return customSttStore.getState().isListening;
+                },
+                consecutiveNoSpeechCount: 0,
+                setLocale: vi.fn(),
+                startListening: vi.fn(async () => {
+                  customSttStore.setState({ isListening: true });
+                  sttOptions.onStatusChange?.(true, '正在聆聽');
+                }),
+                stopListening: vi.fn(() => {
+                  customSttStore.setState({ isListening: false });
+                  sttOptions.onStatusChange?.(false, '');
+                }),
+                getState: customSttStore.getState,
+                setState: customSttStore.setState,
+                subscribe: customSttStore.subscribe
+              } as unknown as STTEngine;
+            },
+            skin: (skinOpts) => {
+              spySkinE2 = createSpySkinEngine(
+                skinOpts.stageEl,
+                skinOpts.gender
+              );
+              return spySkinE2;
+            }
+          }
+        });
+
+        expect(widgetE2).toBeDefined();
+        const listeningStates: boolean[] = [];
+        widgetE2?.speechEngine?.subscribe('isListening', (val: boolean) => {
+          listeningStates.push(val);
+        });
+
+        widgetE2?.speechEngine?.startListening();
+        expect(widgetE2?.speechEngine?.getState().isListening).toBe(true);
+        expect(listeningStates).toContain(true);
+
+        // Emit final STT transcript -> default brain -> default TTS -> skinEngine.setIsSpeaking(true -> false)
+        capturedSttOptions!.onResult?.('你是誰', true);
+
+        await waitForCondition(
+          () =>
+            spySkinE2!.setIsSpeaking.mock.calls.some(
+              (args) => args[0] === true
+            ) === true &&
+            spySkinE2!.setIsSpeaking.mock.calls.some(
+              (args) => args[0] === false
+            ) === true
+        );
+
+        expect(
+          fetchMockE2.mock.calls.some(([url]) =>
+            String(url).includes('/api/tts')
+          )
+        ).toBe(true);
+      } finally {
+        (window as unknown as Record<string, unknown>).SpeechRecognition =
+          originalSpeechRecognition;
+        (window as unknown as Record<string, unknown>).webkitSpeechRecognition =
+          originalWebkitSpeechRecognition;
+        Object.defineProperty(navigator, 'mediaDevices', {
+          configurable: true,
+          value: originalMediaDevices
+        });
+        containerE1.remove();
+        containerE2.remove();
+      }
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
 });
