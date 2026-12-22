@@ -126,6 +126,32 @@ describe('UI Chat History (setHistoryOpen & renderHistory)', () => {
         spy.mockRestore();
       }
     });
+
+    it('should still render history items when bubbleEl is absent in partial custom UI', () => {
+      mockContext.brainEngine.chatLog = [
+        { id: 'm1', role: 'user', text: '沒有氣泡也能看紀錄嗎？' },
+        { id: 'm2', role: 'assistant', text: '當然可以！' }
+      ];
+      const partialUiDom = {
+        historyPanelEl: uiDom.historyPanelEl,
+        historyButtonEl: uiDom.historyButtonEl,
+        isHistoryOpen: false
+      } as unknown as UiDom;
+
+      setHistoryOpen(
+        {
+          ...getContext(),
+          uiDom: partialUiDom
+        },
+        true
+      );
+
+      expect(partialUiDom.isHistoryOpen).toBe(true);
+      expect(uiDom.historyPanelEl.getAttribute('css-is-open')).toBe('true');
+      const items = uiDom.historyPanelEl.querySelectorAll('.history-item');
+      expect(items.length).toBe(2);
+      expect(items[1].textContent).toContain('當然可以！');
+    });
   });
 
   describe('renderHistory', () => {

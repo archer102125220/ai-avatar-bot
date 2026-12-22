@@ -31,8 +31,8 @@ export interface StreamPipelineParams {
 }
 
 export interface StreamPipeline {
-  getStreamSpeechId: () => number;
-  setStreamSpeechId: (id: number) => void;
+  getStreamSpeechId: () => number | null;
+  setStreamSpeechId: (id: number | null) => void;
   isThinking: () => boolean;
   onStreamStart: () => void;
   onStreamChunk: (chunkDelta: string, rawChunk?: unknown) => void;
@@ -58,7 +58,7 @@ export function createStreamPipeline({
   autoContinueState,
   streamSpeechState
 }: StreamPipelineParams): StreamPipeline {
-  let streamSpeechId = 0;
+  let streamSpeechId: number | null = null;
   let hasSpeechStarted = false;
   let isThinkingState = false;
 
@@ -70,11 +70,19 @@ export function createStreamPipeline({
     }
     hasSpeechStarted = true;
     const { speechEngine, skinEngine } = getEngines();
-    if (speechEngine !== null && typeof speechEngine === 'object') {
+    if (
+      speechEngine !== null &&
+      typeof speechEngine === 'object' &&
+      speechEngine.isMuted !== true
+    ) {
+      const nextSpeechId = speechEngine.beginSpeech();
       streamSpeechId =
-        speechEngine.isMuted === true ? 0 : speechEngine.beginSpeech();
+        typeof nextSpeechId === 'number' &&
+        Number.isFinite(nextSpeechId) === true
+          ? nextSpeechId
+          : null;
     } else {
-      streamSpeechId = 0;
+      streamSpeechId = null;
     }
     if (typeof skinEngine === 'object' && skinEngine !== null) {
       if (skinEngine.gestureName === 'thinking') {
@@ -91,9 +99,10 @@ export function createStreamPipeline({
 
   return {
     getStreamSpeechId: () => streamSpeechId,
-    setStreamSpeechId: (id: number) => {
-      streamSpeechId = id;
-      hasSpeechStarted = true;
+    setStreamSpeechId: (id: number | null) => {
+      streamSpeechId =
+        typeof id === 'number' && Number.isFinite(id) === true ? id : null;
+      hasSpeechStarted = streamSpeechId !== null;
     },
     isThinking: () => isThinkingState,
 
@@ -104,7 +113,7 @@ export function createStreamPipeline({
       }
       isThinkingState = false;
       hasSpeechStarted = false;
-      streamSpeechId = 0;
+      streamSpeechId = null;
       streamSpeechState.sentenceBuffer = '';
       callOptionEvent(options, resolveWidget(), 'onStreamStart');
     },
@@ -184,7 +193,7 @@ export function createStreamPipeline({
 
       const { speechEngine } = getEngines();
       if (
-        streamSpeechId !== 0 &&
+        streamSpeechId !== null &&
         speechEngine !== null &&
         typeof speechEngine === 'object'
       ) {
@@ -232,17 +241,26 @@ export function createStreamPipeline({
         if (hasSpeechStarted === false) {
           const remainingSentences = drainSentences(streamSpeechState, true);
           if (remainingSentences.length > 0) {
-            streamSpeechId = speechEngine.beginSpeech();
+            const nextSpeechId = speechEngine.beginSpeech();
+            streamSpeechId =
+              typeof nextSpeechId === 'number' &&
+              Number.isFinite(nextSpeechId) === true
+                ? nextSpeechId
+                : null;
             hasSpeechStarted = true;
-            for (const sentence of remainingSentences) {
-              speechEngine.pushSpeech(streamSpeechId, sentence);
+            if (streamSpeechId !== null) {
+              for (const sentence of remainingSentences) {
+                speechEngine.pushSpeech(streamSpeechId, sentence);
+              }
+              speechEngine.endSpeech(streamSpeechId);
+            } else if (typeof speechEngine?.onUtteranceEnd === 'function') {
+              speechEngine.onUtteranceEnd();
             }
-            speechEngine.endSpeech(streamSpeechId);
           } else if (typeof speechEngine?.onUtteranceEnd === 'function') {
             speechEngine.onUtteranceEnd();
           }
         } else if (
-          streamSpeechId !== 0 &&
+          streamSpeechId !== null &&
           (typeof speechEngine.speakSeq !== 'number' ||
             streamSpeechId === speechEngine.speakSeq)
         ) {
@@ -252,7 +270,7 @@ export function createStreamPipeline({
           }
           speechEngine.endSpeech(streamSpeechId);
         } else if (
-          streamSpeechId === 0 &&
+          streamSpeechId === null &&
           typeof speechEngine?.onUtteranceEnd === 'function'
         ) {
           speechEngine.onUtteranceEnd();
@@ -268,7 +286,7 @@ export function createStreamPipeline({
           speechEngine.onUtteranceEnd();
         }
       } else if (
-        streamSpeechId === 0 &&
+        streamSpeechId === null &&
         typeof speechEngine?.onUtteranceEnd === 'function'
       ) {
         speechEngine.onUtteranceEnd();
@@ -386,7 +404,7 @@ export function createStreamPipeline({
       const { brainEngine, skinEngine, speechEngine } = getEngines();
       isThinkingState = false;
       hasSpeechStarted = false;
-      streamSpeechId = 0;
+      streamSpeechId = null;
       autoContinueState.isActive = false;
       autoContinueState.continuationIndex = 0;
       autoContinueState.maxContinuations = 0;

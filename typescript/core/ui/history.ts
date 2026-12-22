@@ -44,7 +44,7 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
 
   if (suggestionsEl instanceof HTMLElement) {
     const suggestionsIsClose =
-      open === true ||
+      isOpen === true ||
       context.speechEngine?.isListening === true ||
       context.speechEngine?.isContinuousSession === true;
     suggestionsEl.setAttribute('css-is-close', `${suggestionsIsClose}`);
@@ -52,14 +52,17 @@ export function setHistoryOpen(context: UiContext, open: boolean): void {
   }
 
   if (bubbleEl instanceof HTMLElement) {
-    if (open === true) {
+    if (isOpen === true) {
       bubbleEl.setAttribute('css-is-hidden', 'true');
       applyOpacityHiddenFallback(bubbleEl, true);
-      renderHistory(context);
     } else {
       bubbleEl.removeAttribute('css-is-hidden');
       applyOpacityHiddenFallback(bubbleEl, false);
     }
+  }
+
+  if (isOpen === true) {
+    renderHistory(context);
   }
 }
 

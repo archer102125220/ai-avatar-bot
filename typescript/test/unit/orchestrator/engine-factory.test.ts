@@ -784,6 +784,102 @@ describe('Orchestrator Engine Factory', () => {
       expect(nullExec).toBeNull();
     });
 
+    it('should fallback to targetTool.execute when customEngines.tools omits executeToolDirectly', async () => {
+      let capturedBrainOptions!: {
+        executeTool: (
+          tool: unknown,
+          args?: Record<string, unknown>,
+          opts?: unknown
+        ) => Promise<unknown>;
+      };
+      const customBrainFactory = vi.fn(async (opts: unknown) => {
+        capturedBrainOptions = opts as typeof capturedBrainOptions;
+        return {
+          addChatMessage: vi.fn(),
+          updateChatMessage: vi.fn(),
+          answerQuestion: vi.fn(),
+          getWelcomeText: vi.fn(),
+          buildLLMMessages: vi.fn(),
+          classifyEmotion: vi.fn(),
+          applyEmotionFromText: vi.fn(),
+          memory: {},
+          llm: {},
+          aiProvider: {},
+          chatLog: [],
+          chatSeq: 0
+        } as unknown as BrainEngine;
+      });
+
+      const weatherExecute = vi.fn(
+        async (payload: Record<string, unknown>) => ({
+          ok: true,
+          city: (payload.args as Record<string, unknown>).city,
+          hasWidget:
+            (payload.context as Record<string, unknown>).aiAvatarWidget ===
+            mockWidget
+        })
+      );
+      const minimalToolsEngine = {
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Query weather',
+            execute: weatherExecute
+          }
+        ]
+      };
+
+      await setupBrainEngine({
+        options: {
+          customEngines: { brain: customBrainFactory }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            toolsEngine: minimalToolsEngine
+          }) as unknown as ReturnType<
+            Parameters<typeof setupBrainEngine>[0]['getEngines']
+          >,
+        getUiDom,
+        streamPipeline: mockStreamPipeline
+      });
+
+      // 1. Direct ToolDefinition object without executeToolDirectly
+      const resByObj = await capturedBrainOptions.executeTool(
+        minimalToolsEngine.tools[0],
+        { city: 'Taipei' },
+        { input: { query: '台北天氣', context: { extra: 1 } } }
+      );
+      expect(resByObj).toEqual({
+        ok: true,
+        city: 'Taipei',
+        hasWidget: true
+      });
+      expect(weatherExecute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          args: { city: 'Taipei' },
+          query: '台北天氣',
+          context: expect.objectContaining({
+            aiAvatarWidget: mockWidget,
+            extra: 1
+          })
+        })
+      );
+
+      // 2. Tool name string resolved via getToolByName fallback
+      const resByName = await capturedBrainOptions.executeTool('get_weather', {
+        city: 'Tokyo'
+      });
+      expect(resByName).toEqual({
+        ok: true,
+        city: 'Tokyo',
+        hasWidget: true
+      });
+    });
+
     it('should forward OOM fallback options and reasoning stream callbacks to brainOptions', async () => {
       let capturedBrainOptions!: Record<string, unknown> & {
         webLlmFallbackModel: string;
@@ -1628,7 +1724,13 @@ describe('Orchestrator Engine Factory', () => {
         { streaming: false }
       );
 
-      // onSetHistoryOpen true / false
+      // onSetHistoryOpen true / false (unified via setHistoryOpen)
+      const suggestionsEl = document.createElement('div');
+      const bubbleEl = document.createElement('p');
+      (mockUiDom as unknown as Record<string, unknown>).suggestionsEl =
+        suggestionsEl;
+      (mockUiDom as unknown as Record<string, unknown>).bubbleEl = bubbleEl;
+
       capturedToolsOptions.onSetHistoryOpen(true);
       expect(mockUiDom.isHistoryOpen).toBe(true);
       expect(mockUiDom.historyPanelEl.getAttribute('css-is-open')).toBe('true');
@@ -1637,6 +1739,8 @@ describe('Orchestrator Engine Factory', () => {
       expect(mockUiDom.historyButtonEl.getAttribute('aria-expanded')).toBe(
         'true'
       );
+      expect(suggestionsEl.getAttribute('css-is-close')).toBe('true');
+      expect(bubbleEl.getAttribute('css-is-hidden')).toBe('true');
       expect(onSetHistoryOpen).toHaveBeenCalledWith(true);
 
       capturedToolsOptions.onSetHistoryOpen(false);
@@ -1647,6 +1751,8 @@ describe('Orchestrator Engine Factory', () => {
       expect(mockUiDom.historyButtonEl.getAttribute('aria-expanded')).toBe(
         'false'
       );
+      expect(suggestionsEl.getAttribute('css-is-close')).toBe('false');
+      expect(bubbleEl.getAttribute('css-is-hidden')).toBeNull();
       expect(onSetHistoryOpen).toHaveBeenCalledWith(false);
 
       // onRenderHistory

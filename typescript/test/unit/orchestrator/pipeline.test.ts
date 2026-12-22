@@ -376,7 +376,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       expect(options.onStreamStart).toHaveBeenCalledTimes(1);
       // Speech playback is lazily deferred until the first answer chunk arrives
       expect(mockEngines.speechEngine.beginSpeech).not.toHaveBeenCalled();
-      expect(streamPipeline.getStreamSpeechId()).toBe(0);
+      expect(streamPipeline.getStreamSpeechId()).toBeNull();
 
       streamPipeline.onStreamChunk('今天天氣真好。');
       expect(mockEngines.speechEngine.beginSpeech).toHaveBeenCalled();
@@ -837,9 +837,9 @@ describe('Orchestrator Pipelines & Interactions', () => {
       // 2. Muted TTS on stream start
       mockEngines.speechEngine.isMuted = true;
       pipeline.onStreamStart();
-      expect(pipeline.getStreamSpeechId()).toBe(0);
+      expect(pipeline.getStreamSpeechId()).toBeNull();
 
-      // 3. onStreamChunk when streamSpeechId is 0 -> does not push
+      // 3. onStreamChunk when streamSpeechId is null -> does not push
       pipeline.onStreamChunk('chunk text');
       expect(mockEngines.speechEngine.pushSpeech).not.toHaveBeenCalled();
 
@@ -849,8 +849,8 @@ describe('Orchestrator Pipelines & Interactions', () => {
       pipeline.onStreamChunk('chunk text');
       expect(mockEngines.speechEngine.pushSpeech).not.toHaveBeenCalled();
 
-      // 5. onStreamEnd when streamSpeechId is 0 -> calls onUtteranceEnd
-      pipeline.setStreamSpeechId(0);
+      // 5. onStreamEnd when streamSpeechId is null -> calls onUtteranceEnd
+      pipeline.setStreamSpeechId(null);
       pipeline.onStreamEnd('full text');
       expect(mockEngines.speechEngine.onUtteranceEnd).toHaveBeenCalled();
 
@@ -898,15 +898,15 @@ describe('Orchestrator Pipelines & Interactions', () => {
         streamSpeechState: localStreamSpeechState
       });
 
-      // 1. isMuted is true -> streamSpeechId = 0
+      // 1. isMuted is true -> streamSpeechId = null
       streamPipeline.onStreamStart();
-      expect(streamPipeline.getStreamSpeechId()).toBe(0);
+      expect(streamPipeline.getStreamSpeechId()).toBeNull();
 
-      // onStreamChunk does nothing when streamSpeechId is 0
+      // onStreamChunk does nothing when streamSpeechId is null
       streamPipeline.onStreamChunk('文字');
       expect(speechEngine.pushSpeech).not.toHaveBeenCalled();
 
-      // onStreamEnd calls speechEngine.onUtteranceEnd() when streamSpeechId is 0
+      // onStreamEnd calls speechEngine.onUtteranceEnd() when streamSpeechId is null
       streamPipeline.onStreamEnd('文字');
       expect(speechEngine.onUtteranceEnd).toHaveBeenCalled();
 
@@ -917,9 +917,56 @@ describe('Orchestrator Pipelines & Interactions', () => {
       // 2. speechEngine is null
       speechEngine = null;
       streamPipeline.onStreamStart();
-      expect(streamPipeline.getStreamSpeechId()).toBe(0);
+      expect(streamPipeline.getStreamSpeechId()).toBeNull();
       streamPipeline.onStreamChunk('文字2');
       streamPipeline.onStreamEnd('文字2');
+    });
+
+    it('should support custom speechEngine whose beginSpeech() returns 0', () => {
+      const localStreamSpeechState = { sentenceBuffer: '' };
+      const localAutoContinueState = {
+        isActive: false,
+        continuationIndex: 0,
+        maxContinuations: 0,
+        accumulatedText: ''
+      };
+      const zeroSeqSpeechEngine = {
+        isMuted: false,
+        speakSeq: 0,
+        beginSpeech: vi.fn(() => 0),
+        pushSpeech: vi.fn(),
+        endSpeech: vi.fn(),
+        onUtteranceEnd: vi.fn()
+      };
+
+      const streamPipeline = createStreamPipeline({
+        getWidget: () => ({}) as unknown as AiAvatarWidget,
+        options: {},
+        getEngines: () =>
+          ({
+            speechEngine: zeroSeqSpeechEngine,
+            skinEngine: null,
+            brainEngine: null
+          }) as unknown as OrchestratorEngines,
+        autoContinueState: localAutoContinueState,
+        streamSpeechState: localStreamSpeechState
+      });
+
+      streamPipeline.onStreamStart();
+      expect(streamPipeline.getStreamSpeechId()).toBeNull();
+
+      streamPipeline.onStreamChunk('零號序號測試。');
+      expect(zeroSeqSpeechEngine.beginSpeech).toHaveBeenCalledTimes(1);
+      expect(streamPipeline.getStreamSpeechId()).toBe(0);
+      expect(zeroSeqSpeechEngine.pushSpeech).toHaveBeenCalledWith(
+        0,
+        '零號序號測試。'
+      );
+
+      streamPipeline.onStreamChunk('尾句');
+      streamPipeline.onStreamEnd('零號序號測試。尾句');
+      expect(zeroSeqSpeechEngine.pushSpeech).toHaveBeenCalledWith(0, '尾句');
+      expect(zeroSeqSpeechEngine.endSpeech).toHaveBeenCalledWith(0);
     });
 
     it('should handle speech sequence mismatch (barge-in chunk discard) and skinEngine gestureName', () => {
@@ -959,7 +1006,7 @@ describe('Orchestrator Pipelines & Interactions', () => {
       });
 
       streamPipeline.onStreamStart();
-      expect(streamPipeline.getStreamSpeechId()).toBe(0);
+      expect(streamPipeline.getStreamSpeechId()).toBeNull();
 
       // Chunk is discarded because speakSeq (6) !== streamSpeechId (5)
       streamPipeline.onStreamChunk('忽略這句');

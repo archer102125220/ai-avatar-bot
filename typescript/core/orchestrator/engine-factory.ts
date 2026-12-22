@@ -31,10 +31,12 @@ import {
 import type { AvatarMode, EngineMode, LlmOomFallbackInfo } from '@/core/types';
 import {
   initUi,
+  setHistoryOpen,
   renderHistory,
   initSkinModeChangeButton,
   applyHiddenFallback,
-  type UiDom
+  type UiDom,
+  type UiContext
 } from '@/core/ui';
 import { callOptionEvent, notifyWidgetError } from './options';
 import type {
@@ -441,58 +443,85 @@ export async function setupBrainEngine({
     ) => {
       const { toolsEngine, skinEngine, brainEngine, speechEngine } =
         getEngines();
+      const defaultContext = {
+        skinEngine,
+        brainEngine,
+        speechEngine,
+        aiAvatarWidget: widget,
+        store: rootStore,
+        i18nEngine
+      };
+
+      const toolOptionsRecord =
+        typeof toolOptions === 'object' && toolOptions !== null
+          ? (toolOptions as Record<string, unknown>)
+          : null;
+      const toolOptionsInput =
+        toolOptionsRecord !== null &&
+        typeof toolOptionsRecord.input === 'object' &&
+        toolOptionsRecord.input !== null
+          ? (toolOptionsRecord.input as Record<string, unknown>)
+          : {};
+
+      const mergedContext = {
+        ...defaultContext,
+        ...(typeof toolOptionsInput.context === 'object' &&
+        toolOptionsInput.context !== null
+          ? (toolOptionsInput.context as Record<string, unknown>)
+          : {})
+      };
+      const resolvedQuery =
+        typeof toolOptionsInput.query === 'string'
+          ? toolOptionsInput.query
+          : '';
+      const resolvedArgs =
+        typeof toolArguments === 'object' && toolArguments !== null
+          ? (toolArguments as Record<string, unknown>)
+          : {};
+
       if (
         typeof toolsEngine === 'object' &&
         toolsEngine !== null &&
         typeof toolsEngine.executeToolDirectly === 'function'
       ) {
-        const defaultContext = {
-          skinEngine,
-          brainEngine,
-          speechEngine,
-          aiAvatarWidget: widget,
-          store: rootStore,
-          i18nEngine
-        };
-
-        const toolOptionsRecord =
-          typeof toolOptions === 'object' && toolOptions !== null
-            ? (toolOptions as Record<string, unknown>)
-            : null;
-        const toolOptionsInput =
-          toolOptionsRecord !== null &&
-          typeof toolOptionsRecord.input === 'object' &&
-          toolOptionsRecord.input !== null
-            ? (toolOptionsRecord.input as Record<string, unknown>)
-            : {};
-
         const resolvedOptions =
           toolOptionsRecord !== null
             ? {
                 ...toolOptionsRecord,
                 input: {
                   ...toolOptionsInput,
-                  context: {
-                    ...defaultContext,
-                    ...(typeof toolOptionsInput.context === 'object' &&
-                    toolOptionsInput.context !== null
-                      ? (toolOptionsInput.context as Record<string, unknown>)
-                      : {})
-                  },
-                  query:
-                    typeof toolOptionsInput.query === 'string'
-                      ? toolOptionsInput.query
-                      : ''
+                  context: mergedContext,
+                  query: resolvedQuery
                 }
               }
-            : { input: { context: defaultContext, query: '' } };
+            : { input: { context: mergedContext, query: resolvedQuery } };
 
         return await toolsEngine.executeToolDirectly(
           tool as ToolDefinition,
-          (toolArguments as Record<string, unknown>) || {},
+          resolvedArgs,
           resolvedOptions
         );
       }
+
+      // Fallback for minimal customEngines.tools (passes validateToolsEngine without executeToolDirectly)
+      const targetTool =
+        typeof tool === 'string' &&
+        typeof brainOptions.getToolByName === 'function'
+          ? brainOptions.getToolByName(tool)
+          : (tool as ToolDefinition | null | undefined);
+
+      if (
+        typeof targetTool === 'object' &&
+        targetTool !== null &&
+        typeof targetTool.execute === 'function'
+      ) {
+        return await targetTool.execute({
+          args: resolvedArgs,
+          context: mergedContext,
+          query: resolvedQuery
+        });
+      }
+
       return null;
     },
     buildLLMMessages: options.buildLLMMessages,
@@ -1429,32 +1458,18 @@ export async function setupToolsEngine({
       const nextOpen = isOpen === true;
       const uiDom = getUiDom();
       if (typeof uiDom === 'object' && uiDom !== null) {
-        assignPropertySafely(uiDom, 'isHistoryOpen', nextOpen, 'uiDom');
-      }
-      if (uiDom?.historyPanelEl instanceof HTMLElement) {
-        const hasOpenAttr =
-          uiDom.historyPanelEl.getAttribute('css-is-open') === 'true';
-        if (nextOpen === true && hasOpenAttr === false) {
-          uiDom.historyPanelEl.setAttribute('css-is-open', 'true');
-        } else if (nextOpen === false && hasOpenAttr === true) {
-          uiDom.historyPanelEl.removeAttribute('css-is-open');
-        }
-        if (uiDom.historyPanelEl.inert !== (nextOpen !== true)) {
-          uiDom.historyPanelEl.inert = nextOpen !== true;
-        }
-        applyHiddenFallback(uiDom.historyPanelEl, nextOpen !== true);
-        if (uiDom.historyPanelEl.getAttribute('css-is-open') === 'true') {
-          renderHistory(widget);
-        }
-      }
-      if (uiDom?.historyButtonEl instanceof HTMLElement) {
-        const expectedExpanded = String(nextOpen);
-        if (
-          uiDom.historyButtonEl.getAttribute('aria-expanded') !==
-          expectedExpanded
-        ) {
-          uiDom.historyButtonEl.setAttribute('aria-expanded', expectedExpanded);
-        }
+        const contextForUi: UiContext =
+          uiDom === widget.uiDom
+            ? widget
+            : {
+                uiDom,
+                brainEngine: getEngines().brainEngine,
+                speechEngine: getEngines().speechEngine,
+                toolsEngine: getEngines().toolsEngine,
+                skinEngine: getEngines().skinEngine,
+                i18nEngine
+              };
+        setHistoryOpen(contextForUi, nextOpen);
       }
       return callOptionEvent(
         options,
