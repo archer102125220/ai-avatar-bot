@@ -35,6 +35,8 @@ export * from './pipeline-stream';
 export * from './interaction';
 export * from './engine-factory';
 
+const prebuiltSkinTapBoundStages = new WeakSet<HTMLElement>();
+
 /**
  * Initializes, mounts, and wires together all subsystems of the AI Avatar Bot.
  */
@@ -303,7 +305,28 @@ export async function initAvatarBot(
     options.customEngines.skin !== null &&
     skinEngine === options.customEngines.skin;
 
-  if (isPrebuiltCustomSkin === true) {
+  if (isPrebuiltCustomSkin === true && skinEngine !== null) {
+    if (
+      skinEngine.stageEl instanceof HTMLElement &&
+      prebuiltSkinTapBoundStages.has(skinEngine.stageEl) === false
+    ) {
+      prebuiltSkinTapBoundStages.add(skinEngine.stageEl);
+      skinEngine.stageEl.addEventListener('pointerdown', (event: Event) => {
+        if (event.target instanceof HTMLCanvasElement) {
+          getWidget().tap();
+        }
+      });
+    }
+
+    if (typeof skinEngine.computeMouth !== 'function') {
+      assignPropertySafely(
+        skinEngine,
+        'computeMouth',
+        () => getEngines().speechEngine?.computeMouth?.(),
+        'skinEngine'
+      );
+    }
+
     if (
       typeof speechEngine === 'object' &&
       speechEngine !== null &&

@@ -378,7 +378,11 @@ export function normalizeOptions(
   }
 
   let resolvedGender: Gender = DEFAULT_GENDER;
-  if (gender === GENDER_MAP.female || gender === GENDER_MAP.male) {
+  if (
+    typeof gender === 'string' &&
+    gender !== '' &&
+    (Object.values(GENDER_MAP) as string[]).includes(gender)
+  ) {
     resolvedGender = gender;
   }
 

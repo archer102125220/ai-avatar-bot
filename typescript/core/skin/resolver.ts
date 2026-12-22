@@ -7,6 +7,7 @@ import type {
   Skin3DGestureConfig
 } from './types';
 import {
+  GENDER_MAP,
   DEFAULT_VRMA_ROOT_PATH,
   DEFAULT_3D_GESTURE_MAP,
   DEFAULT_3D_POOLS
@@ -47,42 +48,50 @@ export function resolveCascadeValue<T>(
   }
 
   // 1. Check gender-specific override
-  if (gender === 'female' && typeof cascade.female === 'object' && cascade.female !== null) {
+  if (
+    gender === GENDER_MAP.female &&
+    typeof cascade.female === 'object' &&
+    cascade.female !== null
+  ) {
     if (key in cascade.female) {
       return cascade.female[key];
     }
     const lowerKey = key.toLowerCase();
-    for (const [k, v] of Object.entries(cascade.female)) {
-      if (k.toLowerCase() === lowerKey) {
-        return v;
+    for (const [entryKey, entryValue] of Object.entries(cascade.female)) {
+      if (entryKey.toLowerCase() === lowerKey) {
+        return entryValue;
       }
     }
-  } else if (gender === 'male' && typeof cascade.male === 'object' && cascade.male !== null) {
+  } else if (
+    gender === GENDER_MAP.male &&
+    typeof cascade.male === 'object' &&
+    cascade.male !== null
+  ) {
     if (key in cascade.male) {
       return cascade.male[key];
     }
     const lowerKey = key.toLowerCase();
-    for (const [k, v] of Object.entries(cascade.male)) {
-      if (k.toLowerCase() === lowerKey) {
-        return v;
+    for (const [entryKey, entryValue] of Object.entries(cascade.male)) {
+      if (entryKey.toLowerCase() === lowerKey) {
+        return entryValue;
       }
     }
   }
 
   // 2. Fall back to base dictionary
   if (key in cascade) {
-    const val = (cascade as Record<string, T>)[key];
-    if (val !== undefined) {
-      return val;
+    const directValue = (cascade as Record<string, T>)[key];
+    if (directValue !== undefined) {
+      return directValue;
     }
   }
   const lowerKey = key.toLowerCase();
-  for (const [k, v] of Object.entries(cascade)) {
-    if (k === 'female' || k === 'male') {
+  for (const [entryKey, entryValue] of Object.entries(cascade)) {
+    if ((Object.values(GENDER_MAP) as string[]).includes(entryKey)) {
       continue;
     }
-    if (k.toLowerCase() === lowerKey && v !== undefined) {
-      return v as T;
+    if (entryKey.toLowerCase() === lowerKey && entryValue !== undefined) {
+      return entryValue as T;
     }
   }
 
@@ -292,24 +301,24 @@ export function resolveAll3DPools(
   const talkingPool = resolve3DActionPool(config.talkingPool, DEFAULT_3D_POOLS.talkingPool, options);
 
   const defaultVariants =
-    gender === 'female'
+    gender === GENDER_MAP.female
       ? DEFAULT_3D_POOLS.idleVariants.female
       : DEFAULT_3D_POOLS.idleVariants.male;
 
   const userVariants =
-    gender === 'female'
+    gender === GENDER_MAP.female
       ? config.idleVariants?.female
       : config.idleVariants?.male;
 
   const idleVariants = resolve3DActionPool(userVariants, defaultVariants, options);
 
   const defaultGreeting =
-    gender === 'female'
+    gender === GENDER_MAP.female
       ? DEFAULT_3D_POOLS.greetings.female
       : DEFAULT_3D_POOLS.greetings.male;
 
   const userGreeting =
-    gender === 'female'
+    gender === GENDER_MAP.female
       ? config.greetings?.female
       : config.greetings?.male;
 

@@ -25,6 +25,7 @@ import type {
 import type { UiDom } from '@/core/ui';
 import type {
   AiAvatarWidget,
+  AvatarBotOptions,
   AvatarBotStore,
   AvatarBotStoreState
 } from '@/core/orchestrator/types';
@@ -3105,6 +3106,273 @@ describe('Orchestrator Engine Factory', () => {
       );
       expect(spanWarnEl.textContent).toContain('2D 啟動失敗：2D boot boom');
       expect(spanWarnEl.getAttribute('css-is-show')).toBe('true');
+    });
+
+    it('should sync explicit locale and brainGender on prebuilt brainEngine while preserving defaults when omitted (P4 4-B)', async () => {
+      rootStore.setState({ locale: 'en-US', brainGender: 'male' });
+
+      const createValidPrebuiltBrain = (
+        locale: string,
+        gender: 'female' | 'male'
+      ) =>
+        ({
+          locale,
+          gender,
+          avatarMode: 'companion',
+          setLocale: vi.fn(),
+          setGender: vi.fn(),
+          addChatMessage: vi.fn(),
+          updateChatMessage: vi.fn(),
+          answerQuestion: vi.fn(),
+          getWelcomeText: vi.fn(),
+          buildLLMMessages: vi.fn(),
+          classifyEmotion: vi.fn(),
+          applyEmotionFromText: vi.fn(),
+          memory: { clear: vi.fn(), data: { history: [] } },
+          llm: {},
+          aiProvider: { isReady: false },
+          chatLog: []
+        }) as unknown as BrainEngine;
+
+      const prebuiltBrainWithExplicit = createValidPrebuiltBrain(
+        'zh-TW',
+        'female'
+      );
+
+      const resExplicit = await setupBrainEngine({
+        options: {
+          locale: 'en-US',
+          brainGender: 'male',
+          customEngines: { brain: prebuiltBrainWithExplicit }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+      });
+
+      expect(resExplicit).toBe(prebuiltBrainWithExplicit);
+      expect(prebuiltBrainWithExplicit.setLocale).toHaveBeenCalledWith('en-US');
+      expect(prebuiltBrainWithExplicit.setGender).toHaveBeenCalledWith('male');
+
+      const prebuiltBrainOmitted = createValidPrebuiltBrain('ja-JP', 'female');
+
+      const resOmitted = await setupBrainEngine({
+        options: {
+          gender: 'male',
+          customEngines: { brain: prebuiltBrainOmitted }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+      });
+
+      expect(resOmitted).toBe(prebuiltBrainOmitted);
+      expect(prebuiltBrainOmitted.setLocale).not.toHaveBeenCalled();
+      expect(prebuiltBrainOmitted.setGender).not.toHaveBeenCalled();
+    });
+
+    it('should sync explicit locale and speechGender on prebuilt speech, tts, and stt engines while preserving defaults when omitted (P4 4-B & T4)', async () => {
+      rootStore.setState({ locale: 'en-US', speechGender: 'male' });
+
+      // 1. Prebuilt speechEngine: explicit locale + speechGender
+      const prebuiltSpeech = {
+        locale: 'zh-TW',
+        gender: 'female',
+        speak: vi.fn(),
+        stopSpeaking: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        beginSpeech: vi.fn(() => 1),
+        pushSpeech: vi.fn(),
+        endSpeech: vi.fn(),
+        setLocale: vi.fn(),
+        setGender: vi.fn(),
+        isSpeaking: false,
+        isListening: false
+      } as unknown as SpeechEngine;
+
+      await setupSpeechEngine({
+        options: {
+          locale: 'en-US',
+          speechGender: 'male',
+          customEngines: { speech: prebuiltSpeech }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'en-US-AndrewNeural'
+      });
+
+      expect(prebuiltSpeech.setLocale).toHaveBeenCalledWith('en-US');
+      expect(prebuiltSpeech.setGender).toHaveBeenCalledWith('male');
+
+      // 2. Prebuilt speechEngine: omitted locale + speechGender -> preserved
+      const prebuiltSpeechOmitted = {
+        locale: 'ja-JP',
+        gender: 'female',
+        speak: vi.fn(),
+        stopSpeaking: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        beginSpeech: vi.fn(() => 1),
+        pushSpeech: vi.fn(),
+        endSpeech: vi.fn(),
+        setLocale: vi.fn(),
+        setGender: vi.fn(),
+        isSpeaking: false,
+        isListening: false
+      } as unknown as SpeechEngine;
+
+      await setupSpeechEngine({
+        options: {
+          gender: 'male',
+          customEngines: { speech: prebuiltSpeechOmitted }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
+      });
+
+      expect(prebuiltSpeechOmitted.setLocale).not.toHaveBeenCalled();
+      expect(prebuiltSpeechOmitted.setGender).not.toHaveBeenCalled();
+
+      // 3. Single-side prebuilt tts + stt: explicit locale + speechGender
+      const prebuiltTts = {
+        locale: 'zh-TW',
+        isSpeaking: false,
+        isMuted: false,
+        playbackRate: 1,
+        speak: vi.fn(),
+        stop: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        setGender: vi.fn(),
+        setLocale: vi.fn(),
+        preloadAudio: vi.fn(),
+        getState: vi.fn(() => ({ gender: 'female', neuralVoice: '' })),
+        setState: vi.fn(),
+        subscribe: vi.fn(() => vi.fn())
+      };
+      const prebuiltStt = {
+        locale: 'zh-TW',
+        isListening: false,
+        consecutiveNoSpeechCount: 0,
+        setLocale: vi.fn(),
+        startListening: vi.fn(async () => {}),
+        stopListening: vi.fn(),
+        getState: vi.fn(() => ({ isListening: false })),
+        setState: vi.fn(),
+        subscribe: vi.fn(() => vi.fn())
+      };
+
+      await setupSpeechEngine({
+        options: {
+          locale: 'en-US',
+          speechGender: 'male',
+          customEngines: {
+            tts: prebuiltTts as unknown as NonNullable<
+              AvatarBotOptions['customEngines']
+            >['tts'],
+            stt: prebuiltStt as unknown as NonNullable<
+              AvatarBotOptions['customEngines']
+            >['stt']
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'en-US-AndrewNeural'
+      });
+
+      expect(prebuiltTts.setLocale).toHaveBeenCalledWith('en-US');
+      expect(prebuiltTts.setGender).toHaveBeenCalledWith('male');
+      expect(prebuiltStt.setLocale).toHaveBeenCalledWith('en-US');
+
+      // 4. Single-side prebuilt tts + stt: omitted locale + speechGender -> preserved
+      prebuiltTts.setLocale.mockClear();
+      prebuiltTts.setGender.mockClear();
+      prebuiltStt.setLocale.mockClear();
+
+      await setupSpeechEngine({
+        options: {
+          gender: 'male',
+          customEngines: {
+            tts: prebuiltTts as unknown as NonNullable<
+              AvatarBotOptions['customEngines']
+            >['tts'],
+            stt: prebuiltStt as unknown as NonNullable<
+              AvatarBotOptions['customEngines']
+            >['stt']
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
+      });
+
+      expect(prebuiltTts.setLocale).not.toHaveBeenCalled();
+      expect(prebuiltTts.setGender).not.toHaveBeenCalled();
+      expect(prebuiltStt.setLocale).not.toHaveBeenCalled();
+    });
+
+    it('should never auto-call setGender on prebuilt skinEngine during boot handoff (P4 4-B)', async () => {
+      rootStore.setState({ gender: 'male', skinGender: 'male' });
+      const stageEl = document.createElement('div');
+      const prebuiltSkin = {
+        stageEl,
+        engineMode: '2d',
+        gender: 'female',
+        has2D: true,
+        has3D: true,
+        setEmotion: vi.fn(),
+        setIsSpeaking: vi.fn(),
+        setGender: vi.fn(),
+        loadVRMFile: vi.fn(),
+        switchMode: vi.fn(),
+        playGesture: vi.fn(),
+        destroy: vi.fn()
+      } as unknown as SkinEngine;
+
+      const res = await setupSkinEngine({
+        options: {
+          gender: 'male',
+          skinGender: 'male',
+          customEngines: { skin: prebuiltSkin }
+        },
+        widget: mockWidget,
+        rootStore,
+        getEngines,
+        getUiDom,
+        stageEl
+      });
+
+      expect(res).toBe(prebuiltSkin);
+      expect(prebuiltSkin.setGender).not.toHaveBeenCalled();
     });
   });
 });

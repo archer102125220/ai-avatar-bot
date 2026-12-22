@@ -186,7 +186,9 @@ export async function initSpeechEngine(
   let ttsEngine: TTSEngine | null = null;
 
   const resolvedGender: Gender =
-    options.gender === GENDER_MAP.male || options.gender === GENDER_MAP.female
+    typeof options.gender === 'string' &&
+    options.gender !== '' &&
+    (Object.values(GENDER_MAP) as string[]).includes(options.gender)
       ? options.gender
       : GENDER_MAP.female;
 

@@ -117,6 +117,9 @@ export function initSkinEngine(
     return;
   }
 
+  let currentComputeMouth: SkinComputeMouthFn | null =
+    typeof computeMouth === 'function' ? computeMouth : null;
+
   const safeLive2dUrl =
     typeof live2dUrl === 'string' && live2dUrl !== ''
       ? live2dUrl
@@ -415,12 +418,12 @@ export function initSkinEngine(
       };
     },
 
-    get computeMouth(): SkinComputeMouthFn {
-      return (...args: Parameters<SkinComputeMouthFn>) => {
-        if (typeof computeMouth === 'function') {
-          return computeMouth(...args);
-        }
-      };
+    get computeMouth(): SkinComputeMouthFn | undefined {
+      return currentComputeMouth !== null ? currentComputeMouth : undefined;
+    },
+    set computeMouth(newComputeMouth: SkinComputeMouthFn | null | undefined) {
+      currentComputeMouth =
+        typeof newComputeMouth === 'function' ? newComputeMouth : null;
     },
 
     get onMounted(): SkinMountedCallback {

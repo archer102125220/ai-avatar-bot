@@ -189,6 +189,28 @@ describe('Unit Test: core/skin/skin-state-mutations.js (State & Parameter Update
   });
 
   describe('computeMouth and Property Setters', () => {
+    it('should return undefined when computeMouth is omitted and allow dynamic binding/clearing via setter (P4 4-A)', async () => {
+      const engine: SkinEngine = initSkinEngine({
+        stageEl
+      }) as SkinEngine;
+
+      expect(engine.computeMouth).toBeUndefined();
+
+      const dynamicFn = vi.fn().mockReturnValue(0.62);
+      engine.computeMouth = dynamicFn;
+      expect(engine.computeMouth).toBe(dynamicFn);
+      expect(await engine.computeMouth?.(engine)).toBe(0.62);
+      expect(dynamicFn).toHaveBeenCalledWith(engine);
+
+      engine.computeMouth = undefined;
+      expect(engine.computeMouth).toBeUndefined();
+
+      engine.computeMouth = dynamicFn;
+      expect(engine.computeMouth).toBe(dynamicFn);
+      (engine as unknown as { computeMouth: null }).computeMouth = null;
+      expect(engine.computeMouth).toBeUndefined();
+    });
+
     it('should bind custom computeMouth function and evaluate amplitude', async () => {
       const computeMouthMock = vi.fn().mockReturnValue(0.75);
       const engine: SkinEngine = initSkinEngine({

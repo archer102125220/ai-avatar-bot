@@ -1,6 +1,11 @@
 import { initBrainEngine, validateBrainEngine } from '@/core/brain';
 import { assignPropertySafely } from '@/core/utils';
-import { initSpeechEngine, validateSpeechEngine } from '@/core/speech';
+import {
+  initSpeechEngine,
+  validateSpeechEngine,
+  validateTTSEngine,
+  validateSTTEngine
+} from '@/core/speech';
 import {
   initToolsEngine,
   validateToolsEngine,
@@ -26,9 +31,15 @@ import {
   DEFAULT_TTS_ENDPOINT,
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   ENGINE_MODE_MAP,
-  AI_PROVIDER_STATUS_MAP
+  AI_PROVIDER_STATUS_MAP,
+  GENDER_MAP
 } from '@/core/constants';
-import type { AvatarMode, EngineMode, LlmOomFallbackInfo } from '@/core/types';
+import type {
+  AvatarMode,
+  EngineMode,
+  Gender,
+  LlmOomFallbackInfo
+} from '@/core/types';
 import {
   initUi,
   setHistoryOpen,
@@ -84,6 +95,10 @@ import type { StreamPipeline } from './pipeline-stream';
  * Module-private constant; not exported as part of the public SDK API.
  */
 const LIVE2D_HIT_EVENT = 'hit';
+
+const isValidGender = (value: unknown): value is Gender =>
+  typeof value === 'string' &&
+  (Object.values(GENDER_MAP) as string[]).includes(value);
 
 export interface SetupI18nParams {
   options: AvatarBotOptions;
@@ -1038,19 +1053,46 @@ export async function setupBrainEngine({
         aiProviderError: null
       });
     }
-    if (
-      isPrebuiltCustomBrain === true &&
-      typeof options.avatarMode === 'string' &&
-      options.avatarMode !== ''
-    ) {
-      const targetAvatarMode = rootStore.getState().avatarMode;
-      if (brainEngine.avatarMode !== targetAvatarMode) {
-        assignPropertySafely(
-          brainEngine,
-          'avatarMode',
-          targetAvatarMode,
-          'brainEngine'
-        );
+    if (isPrebuiltCustomBrain === true) {
+      if (typeof options.avatarMode === 'string' && options.avatarMode !== '') {
+        const targetAvatarMode = rootStore.getState().avatarMode;
+        if (brainEngine.avatarMode !== targetAvatarMode) {
+          assignPropertySafely(
+            brainEngine,
+            'avatarMode',
+            targetAvatarMode,
+            'brainEngine'
+          );
+        }
+      }
+
+      if (
+        typeof options.locale === 'string' &&
+        options.locale !== '' &&
+        typeof brainEngine.setLocale === 'function'
+      ) {
+        const targetLocale = rootStore.getState().locale;
+        if (
+          typeof targetLocale === 'string' &&
+          targetLocale !== '' &&
+          brainEngine.locale !== targetLocale
+        ) {
+          brainEngine.setLocale(targetLocale);
+        }
+      }
+
+      if (
+        isValidGender(options.brainGender) === true &&
+        typeof brainEngine.setGender === 'function'
+      ) {
+        const storeBrainGender = rootStore.getState().brainGender;
+        const targetBrainGender: Gender =
+          isValidGender(storeBrainGender) === true
+            ? storeBrainGender
+            : options.brainGender;
+        if (brainEngine.gender !== targetBrainGender) {
+          brainEngine.setGender(targetBrainGender);
+        }
       }
     }
   }
@@ -1242,17 +1284,50 @@ export async function setupSpeechEngine({
     }
   };
 
+  const customSpeech = customEngines.speech;
+  const isPrebuiltCustomSpeech =
+    typeof customSpeech === 'object' && customSpeech !== null;
+
   if (
-    typeof customEngines.speech === 'function' ||
-    (typeof customEngines.speech === 'object' && customEngines.speech !== null)
+    typeof customSpeech === 'function' ||
+    (typeof customSpeech === 'object' && customSpeech !== null)
   ) {
     try {
       const customInstance =
-        typeof customEngines.speech === 'function'
-          ? await customEngines.speech(speechOptions, widget)
-          : customEngines.speech;
+        typeof customSpeech === 'function'
+          ? await customSpeech(speechOptions, widget)
+          : customSpeech;
       const validation = validateSpeechEngine(customInstance);
       if (validation.isValid === true) {
+        if (isPrebuiltCustomSpeech === true) {
+          if (
+            typeof options.locale === 'string' &&
+            options.locale !== '' &&
+            typeof customInstance.setLocale === 'function'
+          ) {
+            const targetLocale = rootStore.getState().locale;
+            if (
+              typeof targetLocale === 'string' &&
+              targetLocale !== '' &&
+              customInstance.locale !== targetLocale
+            ) {
+              customInstance.setLocale(targetLocale);
+            }
+          }
+          if (
+            isValidGender(options.speechGender) === true &&
+            typeof customInstance.setGender === 'function'
+          ) {
+            const storeSpeechGender = rootStore.getState().speechGender;
+            const targetSpeechGender: Gender =
+              isValidGender(storeSpeechGender) === true
+                ? storeSpeechGender
+                : options.speechGender;
+            if (customInstance.gender !== targetSpeechGender) {
+              customInstance.setGender(targetSpeechGender);
+            }
+          }
+        }
         return customInstance;
       }
       console.error(
@@ -1267,7 +1342,62 @@ export async function setupSpeechEngine({
     }
   }
 
-  return await initSpeechEngine(speechOptions);
+  const speechEngine = await initSpeechEngine(speechOptions);
+
+  const isPrebuiltCustomTts =
+    typeof customTts === 'object' &&
+    customTts !== null &&
+    validateTTSEngine(customTts).isValid === true;
+  const isPrebuiltCustomStt =
+    typeof customStt === 'object' &&
+    customStt !== null &&
+    validateSTTEngine(customStt).isValid === true;
+
+  const hasExplicitLocale =
+    typeof options.locale === 'string' && options.locale !== '';
+  const targetLocale = rootStore.getState().locale;
+
+  if (
+    hasExplicitLocale === true &&
+    typeof targetLocale === 'string' &&
+    targetLocale !== ''
+  ) {
+    if (
+      isPrebuiltCustomTts === true &&
+      typeof customTts.setLocale === 'function' &&
+      customTts.locale !== targetLocale
+    ) {
+      customTts.setLocale(targetLocale);
+    }
+    if (
+      isPrebuiltCustomStt === true &&
+      typeof customStt.setLocale === 'function' &&
+      customStt.locale !== targetLocale
+    ) {
+      customStt.setLocale(targetLocale);
+    }
+  }
+
+  if (
+    isPrebuiltCustomTts === true &&
+    isValidGender(options.speechGender) === true &&
+    typeof customTts.setGender === 'function'
+  ) {
+    const storeSpeechGender = rootStore.getState().speechGender;
+    const targetSpeechGender: Gender =
+      isValidGender(storeSpeechGender) === true
+        ? storeSpeechGender
+        : options.speechGender;
+    const currentTtsGender =
+      typeof customTts.getState === 'function'
+        ? customTts.getState()?.gender
+        : undefined;
+    if (currentTtsGender !== targetSpeechGender) {
+      customTts.setGender(targetSpeechGender);
+    }
+  }
+
+  return speechEngine;
 }
 
 export interface SetupToolsParams {

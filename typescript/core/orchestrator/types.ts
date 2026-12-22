@@ -118,8 +118,18 @@ export interface CustomI18nContext {
  * - Core engines (`brain`, `speech`, `tools`, `skin`) and nested speech engines (`tts`, `stt`) receive `(options, widget)`.
  * - UI engine (`ui`) receives `(container, stageEl, i18nEngine, widget)` (backward-compatible with 3-arg factories; `widget.uiDom` and downstream engines are populated after `ui` returns).
  * - I18n engine (`i18n`, earliest in boot sequence) receives `(options, context)` where `context.getWidget()` lazily returns `AiAvatarWidget | null`.
+ *
+ * **Factory Function (Recommended) vs. Pre-built Instance Handoff Contract:**
+ * - Passing a **factory function** receives the orchestrator's pre-wired options and lifecycle callbacks (recommended for full event/pipeline integration, especially when replacing only one side of `tts`/`stt`).
+ * - Passing a **pre-built instance** preserves its own initialization settings; explicit top-level `options.locale`, `options.avatarMode`, `options.brainGender`, and `options.speechGender` are safely synced on boot without clobbering unstated defaults.
+ * - Pre-built `skin` instances intentionally skip boot `setGender()` so custom 2D/3D models are never overwritten; instead, the orchestrator automatically attaches `#stage` `<canvas>` tap delegation and bridges `computeMouth` when unset.
  */
 export interface CustomEnginesConfig {
+  /**
+   * Custom Skin engine instance or factory.
+   * When passing a pre-built instance, boot handoff never auto-calls `setGender()` (preserving custom 2D/3D models),
+   * attaches `#stage` `<canvas>` `pointerdown` tap delegation, and auto-bridges `computeMouth` to `speechEngine.computeMouth()` only if unset.
+   */
   skin?:
     | SkinEngine
     | ((
@@ -140,6 +150,7 @@ export interface CustomEnginesConfig {
    * and health-status subscribers. When providing a custom or pre-built Brain engine, either forward
    * `brainOptions` lifecycle callbacks via a factory function or explicitly sync
    * `widget.store.setState({ aiProviderStatus })` whenever provider connectivity changes.
+   * Pre-built instances sync explicit top-level `avatarMode`, `locale`, and `brainGender` on boot.
    */
   brain?:
     | BrainEngine
@@ -148,6 +159,10 @@ export interface CustomEnginesConfig {
         widget: AiAvatarWidget
       ) => Promise<BrainEngine> | BrainEngine)
     | null;
+  /**
+   * Custom Speech engine instance or factory.
+   * Pre-built instances sync explicit top-level `locale` and `speechGender` on boot.
+   */
   speech?:
     | SpeechEngine
     | ((
@@ -155,6 +170,12 @@ export interface CustomEnginesConfig {
         widget: AiAvatarWidget
       ) => Promise<SpeechEngine> | SpeechEngine)
     | null;
+  /**
+   * Custom Speech-to-Text (STT) engine instance or factory (used when `customEngines.speech` is not set).
+   * Strongly prefer a factory function `(sttOptions, widget) => ...` so `onResult`, `onBargeIn`,
+   * `onStatusChange`, and `onError` callbacks remain connected to the default `SpeechEngine` & `TTSEngine`.
+   * Pre-built instances sync explicit top-level `locale` on boot.
+   */
   stt?:
     | STTEngine
     | ((
@@ -162,6 +183,12 @@ export interface CustomEnginesConfig {
         widget: AiAvatarWidget
       ) => Promise<STTEngine> | STTEngine)
     | null;
+  /**
+   * Custom Text-to-Speech (TTS) engine instance or factory (used when `customEngines.speech` is not set).
+   * Strongly prefer a factory function `(ttsOptions, widget) => ...` so `onSpeakStart`, `onSpeaking`,
+   * `onSpeakEnd`, and `onSpeechWait` callbacks remain connected to the default `SpeechEngine` & `STTEngine`.
+   * Pre-built instances sync explicit top-level `locale` and `speechGender` on boot.
+   */
   tts?:
     | TTSEngine
     | ((

@@ -1,6 +1,7 @@
 import {
   ENGINE_MODE_MAP,
   FIT_MODE_MAP,
+  GENDER_MAP,
   DEFAULT_FIT_MODE,
   DEFAULT_VRMA_ROOT_PATH,
   DEFAULT_3D_HALF_CAMERA_FOV,
@@ -236,7 +237,9 @@ export async function bootVRM(
         ? skinEngine.getState().gender
         : skinEngine.gender;
     const currentGender: Gender =
-      resolvedGender === 'female' || resolvedGender === 'male'
+      typeof resolvedGender === 'string' &&
+      resolvedGender !== '' &&
+      (Object.values(GENDER_MAP) as string[]).includes(resolvedGender)
         ? resolvedGender
         : 'common';
 
