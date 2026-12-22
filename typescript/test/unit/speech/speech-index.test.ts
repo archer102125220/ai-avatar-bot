@@ -928,5 +928,106 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
         {}
       );
     });
+
+    it('should protect frozen customEngines.tts/stt writes, tolerate undefined getState(), sync isListening to store, and catch async startListening rejection', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const captured: {
+        sttOptions: {
+          onStatusChange?: (
+            isListening: boolean,
+            statusMessage?: string
+          ) => void;
+        } | null;
+        listeningListener: ((val: boolean) => void) | null;
+      } = {
+        sttOptions: null,
+        listeningListener: null
+      };
+
+      const frozenTts = Object.freeze({
+        speak: vi.fn(),
+        stop: vi.fn(),
+        computeMouth: vi.fn(() => 0.25),
+        setGender: vi.fn(),
+        setLocale: vi.fn(),
+        isSpeaking: false,
+        isMuted: false,
+        playbackRate: 1.0,
+        getState: vi.fn(() => undefined)
+      });
+
+      const frozenStt = Object.freeze({
+        isListening: false,
+        consecutiveNoSpeechCount: 0,
+        startListening: vi.fn(() => Promise.reject(new Error('Mic denied'))),
+        stopListening: vi.fn(),
+        subscribe: vi.fn((key: string, cb: (val: boolean) => void) => {
+          if (key === 'isListening') {
+            captured.listeningListener = cb;
+          }
+          return () => {};
+        })
+      });
+
+      try {
+        const speechEngine = await initSpeechEngine({
+          locale: 'zh-TW',
+          gender: GENDER_MAP.female,
+          customEngines: {
+            tts: frozenTts as unknown as NonNullable<
+              NonNullable<
+                Parameters<typeof initSpeechEngine>[0]
+              >['customEngines']
+            >['tts'],
+            stt: ((opts: unknown) => {
+              captured.sttOptions = opts as typeof captured.sttOptions;
+              return frozenStt;
+            }) as unknown as NonNullable<
+              NonNullable<
+                Parameters<typeof initSpeechEngine>[0]
+              >['customEngines']
+            >['stt']
+          }
+        });
+
+        // P2 + T2: frozen tts/stt writes & undefined getState() must not throw
+        expect(() => {
+          speechEngine.isMuted = true;
+          speechEngine.playbackRate = 1.4;
+          speechEngine.neuralVoice = 'en-US-JennyNeural';
+          speechEngine.consecutiveNoSpeechCount = 3;
+        }).not.toThrow();
+        expect(warnSpy).toHaveBeenCalled();
+
+        // T1: speechEngine.store isListening syncs from both onStatusChange and sttEngine.subscribe('isListening')
+        const listeningEvents: boolean[] = [];
+        speechEngine.subscribe('isListening', (val) => {
+          listeningEvents.push(Boolean(val));
+        });
+
+        captured.sttOptions?.onStatusChange?.(true, 'listening');
+        expect(speechEngine.getState().isListening).toBe(true);
+
+        captured.listeningListener?.(false);
+        expect(speechEngine.getState().isListening).toBe(false);
+        expect(listeningEvents).toEqual([true, false]);
+
+        // T3: async sttEngine.startListening() rejection is caught cleanly
+        captured.sttOptions?.onStatusChange?.(true, 'listening');
+        expect(speechEngine.getState().isListening).toBe(true);
+
+        speechEngine.startListening();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(speechEngine.getState().isListening).toBe(false);
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[AvatarBot] sttEngine.startListening failed:',
+          expect.any(Error)
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 });

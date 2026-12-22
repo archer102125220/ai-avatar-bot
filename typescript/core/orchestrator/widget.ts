@@ -259,7 +259,12 @@ export function createAvatarWidget({
             console.warn('[AvatarBot] widget.playGesture failed:', error);
           }
         } else {
-          skinEngine.gestureName = gestureName;
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            gestureName,
+            'skinEngine'
+          );
         }
       }
     },
@@ -442,7 +447,12 @@ export function createAvatarWidget({
             typeof brain?.memory === 'object' &&
             brain.memory.enabled !== newEnableMemory
           ) {
-            brain.memory.enabled = newEnableMemory;
+            assignPropertySafely(
+              brain.memory,
+              'enabled',
+              newEnableMemory,
+              'brainEngine.memory'
+            );
           }
         }
       }
@@ -467,7 +477,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.isolateModeHistory !== newIsolateModeHistory
           ) {
-            brain.isolateModeHistory = newIsolateModeHistory;
+            assignPropertySafely(
+              brain,
+              'isolateModeHistory',
+              newIsolateModeHistory,
+              'brainEngine'
+            );
           }
         }
       }
@@ -492,7 +507,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.enableAiProvider !== newEnableAiProvider
           ) {
-            brain.enableAiProvider = newEnableAiProvider;
+            assignPropertySafely(
+              brain,
+              'enableAiProvider',
+              newEnableAiProvider,
+              'brainEngine'
+            );
           }
         }
       }
@@ -515,7 +535,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.preloadWebLLM !== newPreloadWebLLM
           ) {
-            brain.preloadWebLLM = newPreloadWebLLM;
+            assignPropertySafely(
+              brain,
+              'preloadWebLLM',
+              newPreloadWebLLM,
+              'brainEngine'
+            );
           }
         }
       }
@@ -540,7 +565,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.autoFallbackWebLLM !== newAutoFallbackWebLLM
           ) {
-            brain.autoFallbackWebLLM = newAutoFallbackWebLLM;
+            assignPropertySafely(
+              brain,
+              'autoFallbackWebLLM',
+              newAutoFallbackWebLLM,
+              'brainEngine'
+            );
           }
         }
       }
@@ -565,7 +595,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.enableAutoContinue !== newEnableAutoContinue
           ) {
-            brain.enableAutoContinue = newEnableAutoContinue;
+            assignPropertySafely(
+              brain,
+              'enableAutoContinue',
+              newEnableAutoContinue,
+              'brainEngine'
+            );
           }
         }
       }
@@ -594,7 +629,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.maxAutoContinuations !== newMax
           ) {
-            brain.maxAutoContinuations = newMax;
+            assignPropertySafely(
+              brain,
+              'maxAutoContinuations',
+              newMax,
+              'brainEngine'
+            );
           }
         }
       }
@@ -624,7 +664,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.autoContinueMode !== newMode
           ) {
-            brain.autoContinueMode = newMode;
+            assignPropertySafely(
+              brain,
+              'autoContinueMode',
+              newMode,
+              'brainEngine'
+            );
           }
         }
       }
@@ -652,7 +697,12 @@ export function createAvatarWidget({
             typeof brain === 'object' &&
             brain.autoContinuePrompt !== newPrompt
           ) {
-            brain.autoContinuePrompt = newPrompt;
+            assignPropertySafely(
+              brain,
+              'autoContinuePrompt',
+              newPrompt,
+              'brainEngine'
+            );
           }
         }
       }
@@ -689,7 +739,7 @@ export function createAvatarWidget({
                 normalized.showThinkingInBubble ||
               brain.reasoning?.promptDirective !== normalized.promptDirective)
           ) {
-            brain.reasoning = normalized;
+            assignPropertySafely(brain, 'reasoning', normalized, 'brainEngine');
           }
         }
       }

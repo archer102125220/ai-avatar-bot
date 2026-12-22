@@ -1,5 +1,6 @@
 import { AVATAR_MODE_MAP } from '@/core/constants';
 import { resolveLocalized } from '@/core/i18n';
+import { assignPropertySafely } from '@/core/utils';
 import { callOptionEvent } from './options';
 import type {
   AiAvatarWidget,
@@ -43,9 +44,9 @@ export function createTapAvatarHandler({
       return;
     }
     if (speechEngine !== null && typeof speechEngine === 'object') {
-      speechEngine.onTapTimer = true;
+      assignPropertySafely(speechEngine, 'onTapTimer', true, 'speechEngine');
       setTimeout(() => {
-        speechEngine.onTapTimer = false;
+        assignPropertySafely(speechEngine, 'onTapTimer', false, 'speechEngine');
       }, 400);
     }
 
@@ -192,7 +193,12 @@ export function createTapAvatarHandler({
     }
 
     if (speechEngine !== null && typeof speechEngine === 'object') {
-      speechEngine.spokenAudioText = greeting;
+      assignPropertySafely(
+        speechEngine,
+        'spokenAudioText',
+        greeting,
+        'speechEngine'
+      );
     }
   };
 }

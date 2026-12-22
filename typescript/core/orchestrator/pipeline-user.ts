@@ -1,3 +1,4 @@
+import { assignPropertySafely } from '@/core/utils';
 import { notifyWidgetError } from './options';
 import type {
   AiAvatarWidget,
@@ -42,10 +43,14 @@ export function createUserPipeline({
         brainEngine.addChatMessage('user', text);
       }
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenDisplayText =
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
           typeof i18nEngine?.t === 'function'
             ? i18nEngine.t('brain.userPrefix', { text })
-            : '你：' + text;
+            : '你：' + text,
+          'speechEngine'
+        );
       }
     }
 
@@ -88,10 +93,14 @@ export function createUserPipeline({
           brainEngine.memory.clear();
         }
         if (speechEngine !== null && typeof speechEngine === 'object') {
-          speechEngine.spokenAudioText =
+          assignPropertySafely(
+            speechEngine,
+            'spokenAudioText',
             typeof i18nEngine?.t === 'function'
               ? i18nEngine.t('brain.wipeMemory')
-              : '好，我把記憶都清掉了，我們重新認識吧！';
+              : '好，我把記憶都清掉了，我們重新認識吧！',
+            'speechEngine'
+          );
         }
         return;
       }
@@ -114,7 +123,12 @@ export function createUserPipeline({
         routedTool.ambiguous.length > 0
       ) {
         if (speechEngine !== null && typeof speechEngine === 'object') {
-          speechEngine.isProcessing = false;
+          assignPropertySafely(
+            speechEngine,
+            'isProcessing',
+            false,
+            'speechEngine'
+          );
         }
         toolsEngine.offerToolChoices(text, routedTool.ambiguous, {
           skinEngine,
@@ -128,7 +142,12 @@ export function createUserPipeline({
       }
       if (typeof routedTool?.match === 'object' && routedTool.match !== null) {
         if (speechEngine !== null && typeof speechEngine === 'object') {
-          speechEngine.isProcessing = false;
+          assignPropertySafely(
+            speechEngine,
+            'isProcessing',
+            false,
+            'speechEngine'
+          );
         }
         toolsEngine.prepareTool(
           routedTool.match.tool,
@@ -152,12 +171,17 @@ export function createUserPipeline({
     }
 
     if (speechEngine !== null && typeof speechEngine === 'object') {
-      speechEngine.isProcessing = true;
+      assignPropertySafely(speechEngine, 'isProcessing', true, 'speechEngine');
     }
 
     if (typeof skinEngine === 'object' && skinEngine !== null) {
       if (skinEngine.gestureName !== undefined) {
-        skinEngine.gestureName = 'thinking';
+        assignPropertySafely(
+          skinEngine,
+          'gestureName',
+          'thinking',
+          'skinEngine'
+        );
       }
       if (typeof skinEngine.setEmotion === 'function') {
         skinEngine.setEmotion('thinking');
@@ -171,7 +195,12 @@ export function createUserPipeline({
         currentSkin !== null &&
         currentSkin.gestureName === 'thinking'
       ) {
-        currentSkin.gestureName = 'neutral';
+        assignPropertySafely(
+          currentSkin,
+          'gestureName',
+          'neutral',
+          'skinEngine'
+        );
       }
     };
 
@@ -184,7 +213,12 @@ export function createUserPipeline({
         typeof currentSpeech === 'object' &&
         currentSpeech.isSpeaking !== true
       ) {
-        currentSpeech.isProcessing = false;
+        assignPropertySafely(
+          currentSpeech,
+          'isProcessing',
+          false,
+          'speechEngine'
+        );
       }
       const resolvedWidget = getWidget();
       notifyWidgetError(resolvedWidget, error, 'Answer pipeline error');
@@ -220,7 +254,12 @@ export function createUserPipeline({
         typeof speechEngine === 'object' &&
         speechEngine.isSpeaking !== true
       ) {
-        speechEngine.isProcessing = false;
+        assignPropertySafely(
+          speechEngine,
+          'isProcessing',
+          false,
+          'speechEngine'
+        );
       }
     }
   };

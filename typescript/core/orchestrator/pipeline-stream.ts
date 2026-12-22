@@ -1,5 +1,5 @@
 import { drainSentences } from '@/core/speech';
-import { isNonProductionEnv } from '@/core/utils';
+import { assignPropertySafely, isNonProductionEnv } from '@/core/utils';
 import { callOptionEvent } from './options';
 import type { AiAvatarWidget, AvatarBotOptions, GetEnginesFn } from './types';
 import type {
@@ -86,7 +86,12 @@ export function createStreamPipeline({
     }
     if (typeof skinEngine === 'object' && skinEngine !== null) {
       if (skinEngine.gestureName === 'thinking') {
-        skinEngine.gestureName = 'neutral';
+        assignPropertySafely(
+          skinEngine,
+          'gestureName',
+          'neutral',
+          'skinEngine'
+        );
       }
     }
     const widgetInstance = resolveWidget();
@@ -109,7 +114,12 @@ export function createStreamPipeline({
     onStreamStart() {
       const { speechEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.isProcessing = true;
+        assignPropertySafely(
+          speechEngine,
+          'isProcessing',
+          true,
+          'speechEngine'
+        );
       }
       isThinkingState = false;
       hasSpeechStarted = false;
@@ -122,11 +132,21 @@ export function createStreamPipeline({
       isThinkingState = true;
       const { speechEngine, skinEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.isProcessing = true;
+        assignPropertySafely(
+          speechEngine,
+          'isProcessing',
+          true,
+          'speechEngine'
+        );
       }
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (skinEngine.gestureName !== undefined) {
-          skinEngine.gestureName = 'thinking';
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            'thinking',
+            'skinEngine'
+          );
         }
         if (typeof skinEngine.setEmotion === 'function') {
           skinEngine.setEmotion('thinking');
@@ -169,7 +189,12 @@ export function createStreamPipeline({
       const { skinEngine } = getEngines();
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (skinEngine.gestureName === 'thinking') {
-          skinEngine.gestureName = 'neutral';
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            'neutral',
+            'skinEngine'
+          );
         }
         if (typeof skinEngine.setEmotion === 'function') {
           skinEngine.setEmotion('neutral');
@@ -214,7 +239,12 @@ export function createStreamPipeline({
       ) {
         streamSpeechState.sentenceBuffer += chunkDelta;
         drainSentences(streamSpeechState, false);
-        speechEngine.spokenDisplayText = streamSpeechState.sentenceBuffer;
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          streamSpeechState.sentenceBuffer,
+          'speechEngine'
+        );
       }
 
       callOptionEvent(
@@ -281,7 +311,12 @@ export function createStreamPipeline({
         speechEngine.isMuted === true
       ) {
         drainSentences(streamSpeechState, true);
-        speechEngine.spokenDisplayText = fullText;
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          fullText,
+          'speechEngine'
+        );
         if (typeof speechEngine?.onUtteranceEnd === 'function') {
           speechEngine.onUtteranceEnd();
         }
@@ -294,7 +329,12 @@ export function createStreamPipeline({
 
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (skinEngine.gestureName === 'thinking') {
-          skinEngine.gestureName = 'neutral';
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            'neutral',
+            'skinEngine'
+          );
         }
       }
 
@@ -303,7 +343,12 @@ export function createStreamPipeline({
 
       if (safeFullText !== '') {
         if (speechEngine !== null && typeof speechEngine === 'object') {
-          speechEngine.spokenDisplayText = safeFullText;
+          assignPropertySafely(
+            speechEngine,
+            'spokenDisplayText',
+            safeFullText,
+            'speechEngine'
+          );
         }
         if (typeof widgetInstance?.uiDom?.updateBubble === 'function') {
           widgetInstance.uiDom.updateBubble(safeFullText, {
@@ -369,7 +414,12 @@ export function createStreamPipeline({
         if (typeof skinEngine.setEmotion === 'function') {
           skinEngine.setEmotion('thinking');
         } else if (skinEngine.gestureName !== undefined) {
-          skinEngine.gestureName = 'thinking';
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            'thinking',
+            'skinEngine'
+          );
         }
       }
       callOptionEvent(options, resolveWidget(), 'onAutoContinueWait', info);
@@ -411,11 +461,21 @@ export function createStreamPipeline({
       autoContinueState.accumulatedText = '';
       if (typeof skinEngine === 'object' && skinEngine !== null) {
         if (skinEngine.gestureName === 'thinking') {
-          skinEngine.gestureName = 'neutral';
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            'neutral',
+            'skinEngine'
+          );
         }
       }
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.isProcessing = false;
+        assignPropertySafely(
+          speechEngine,
+          'isProcessing',
+          false,
+          'speechEngine'
+        );
       }
       const widgetInstance = resolveWidget();
       if (typeof widgetInstance?.uiDom?.updateBubble === 'function') {
@@ -452,7 +512,12 @@ export function createStreamPipeline({
           if (typeof skinEngine.setEmotion === 'function') {
             skinEngine.setEmotion('thinking');
           } else if (skinEngine.gestureName !== undefined) {
-            skinEngine.gestureName = 'thinking';
+            assignPropertySafely(
+              skinEngine,
+              'gestureName',
+              'thinking',
+              'skinEngine'
+            );
           }
         }
         callOptionEvent(options, resolveWidget(), 'onAutoContinueWait', {

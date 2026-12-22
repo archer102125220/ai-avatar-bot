@@ -549,10 +549,14 @@ export async function setupBrainEngine({
     onLlmLoading(...args: unknown[]) {
       const { speechEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenDisplayText =
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
           typeof i18nEngine?.t === 'function'
             ? i18nEngine.t('brain.llm.loading')
-            : '開始下載 AI 大腦（約 1GB，只需第一次）…';
+            : '開始下載 AI 大腦（約 1GB，只需第一次）…',
+          'speechEngine'
+        );
       }
       return callOptionEvent(options, widget, 'onLlmLoading', ...args);
     },
@@ -593,8 +597,18 @@ export async function setupBrainEngine({
           ? i18nEngine.t('brain.llm.loaded')
           : 'AI 大腦啟用完成，現在我可以聊得更自然囉！';
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenAudioText = loadedMsg;
-        speechEngine.spokenDisplayText = loadedMsg;
+        assignPropertySafely(
+          speechEngine,
+          'spokenAudioText',
+          loadedMsg,
+          'speechEngine'
+        );
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          loadedMsg,
+          'speechEngine'
+        );
       }
       return callOptionEvent(options, widget, 'onLlmLoaded', ...args);
     },
@@ -614,12 +628,16 @@ export async function setupBrainEngine({
           : String(error || '');
 
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenDisplayText =
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
           typeof i18nEngine?.t === 'function'
             ? i18nEngine.t('brain.llm.error', {
                 error: errorMsg
               })
-            : 'AI 大腦載入失敗：' + errorMsg;
+            : 'AI 大腦載入失敗：' + errorMsg,
+          'speechEngine'
+        );
       }
       notifyWidgetError(widget, error, errorMsg || 'WebLLM load error');
       return callOptionEvent(options, widget, 'onLlmLoadError', error, ...args);
@@ -727,14 +745,18 @@ export async function setupBrainEngine({
           const { brainEngine: currentBrain, speechEngine: currentSpeech } =
             getEngines();
           if (currentSpeech !== null && typeof currentSpeech === 'object') {
-            currentSpeech.spokenDisplayText =
+            assignPropertySafely(
+              currentSpeech,
+              'spokenDisplayText',
               typeof i18nEngine?.t === 'function'
                 ? i18nEngine.t('brain.aiProvider.connectedMsg', {
                     model: currentBrain?.aiProvider?.model
                   })
                 : '已接上 AI 伺服器大腦（' +
-                  currentBrain?.aiProvider?.model +
-                  '）🧠 問我問題吧！';
+                    currentBrain?.aiProvider?.model +
+                    '）🧠 問我問題吧！',
+              'speechEngine'
+            );
           }
         }, 1300);
       }
@@ -860,7 +882,12 @@ export async function setupBrainEngine({
         skinEngine !== null &&
         skinEngine.gestureName === 'thinking'
       ) {
-        skinEngine.gestureName = 'neutral';
+        assignPropertySafely(
+          skinEngine,
+          'gestureName',
+          'neutral',
+          'skinEngine'
+        );
       }
       if (typeof speechEngine?.speak === 'function') {
         speechEngine.speak(text);
@@ -884,13 +911,23 @@ export async function setupBrainEngine({
     onSpokenDisplayTextChange(text: string) {
       const { speechEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenDisplayText = text;
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          text,
+          'speechEngine'
+        );
       }
     },
     onSpokenAudioTextChange(text: string) {
       const { speechEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenAudioText = text;
+        assignPropertySafely(
+          speechEngine,
+          'spokenAudioText',
+          text,
+          'speechEngine'
+        );
       }
     },
     onSentimentChange(sentiment: string, ...args: unknown[]) {
@@ -899,7 +936,12 @@ export async function setupBrainEngine({
         if (typeof skinEngine.setEmotion === 'function') {
           skinEngine.setEmotion(sentiment);
         } else if (skinEngine.gestureName !== undefined) {
-          skinEngine.gestureName = sentiment;
+          assignPropertySafely(
+            skinEngine,
+            'gestureName',
+            sentiment,
+            'skinEngine'
+          );
         }
       }
       return callOptionEvent(
@@ -1616,8 +1658,12 @@ export async function setupSkinEngine({
       const { brainEngine, speechEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
         const welcomeMsg = await brainEngine?.getWelcomeText();
-        speechEngine.spokenDisplayText =
-          typeof welcomeMsg === 'string' ? welcomeMsg : '';
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          typeof welcomeMsg === 'string' ? welcomeMsg : '',
+          'speechEngine'
+        );
       }
       if (typeof widget.onReady === 'function') {
         widget.onReady(widget);
@@ -1664,7 +1710,12 @@ export async function setupSkinEngine({
           : String(error || '');
       const { speechEngine } = getEngines();
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenDisplayText = errorMsg;
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          errorMsg,
+          'speechEngine'
+        );
       }
       notifyWidgetError(widget, error, errorMsg);
       return callOptionEvent(
@@ -1693,7 +1744,12 @@ export async function setupSkinEngine({
       }
 
       if (speechEngine !== null && typeof speechEngine === 'object') {
-        speechEngine.spokenDisplayText = '換上你的角色了！🎭';
+        assignPropertySafely(
+          speechEngine,
+          'spokenDisplayText',
+          '換上你的角色了！🎭',
+          'speechEngine'
+        );
       }
       callOptionEvent(
         options,

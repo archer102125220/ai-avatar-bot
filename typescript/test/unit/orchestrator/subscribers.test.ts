@@ -801,5 +801,70 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       localStore.setState({ autoContinuePrompt: null });
       expect(localBrain.autoContinuePrompt).toBeNull();
     });
+
+    it('should not throw when synchronizing rootStore changes onto frozen brainEngine and speechEngine', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const localStore = createTestRootStore({
+        avatarMode: 'assistant',
+        modes: {
+          vip: { voice: 'en-US-AriaNeural' }
+        }
+      });
+
+      const frozenBrain = Object.freeze({
+        avatarMode: 'assistant',
+        modes: { vip: { voice: 'en-US-AriaNeural' } },
+        memory: Object.freeze({ enabled: true }),
+        isolateModeHistory: false,
+        enableAiProvider: false,
+        preloadWebLLM: false,
+        autoFallbackWebLLM: true,
+        enableAutoContinue: false,
+        maxAutoContinuations: 3,
+        autoContinueMode: 'stream',
+        autoContinuePrompt: null,
+        reasoning: Object.freeze({ mode: 'auto', showThinkingInBubble: true })
+      });
+      const frozenSpeech = Object.freeze({
+        neuralVoice: 'zh-TW-HsiaoChenNeural',
+        isListening: false,
+        isContinuousSession: false
+      });
+
+      try {
+        setupStoreSubscribers({
+          widget: mockWidget,
+          rootStore: localStore,
+          i18nEngine,
+          getUiDom,
+          getEngines: () =>
+            ({
+              ...mockEngines,
+              brainEngine: frozenBrain,
+              speechEngine: frozenSpeech
+            }) as unknown as ReturnType<typeof getEngines>
+        });
+
+        expect(() => {
+          localStore.setState({
+            avatarMode: 'vip',
+            enableMemory: false,
+            isolateModeHistory: true,
+            enableAiProvider: true,
+            preloadWebLLM: true,
+            autoFallbackWebLLM: false,
+            enableAutoContinue: true,
+            maxAutoContinuations: 5,
+            autoContinueMode: 'buffered',
+            autoContinuePrompt: 'continue',
+            reasoning: { mode: 'always', showThinkingInBubble: false }
+          });
+        }).not.toThrow();
+
+        expect(warnSpy).toHaveBeenCalled();
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 });

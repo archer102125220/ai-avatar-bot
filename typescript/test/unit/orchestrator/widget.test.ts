@@ -1713,4 +1713,66 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
     expect(localWidget.aiProviderHeaders).toEqual({ 'X-Frozen': '1' });
     warnSpy.mockRestore();
   });
+
+  it('should guard drift-recovery brain setters and fallback playGesture against frozen sub-engines', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const frozenBrain = Object.freeze({
+      memory: Object.freeze({ enabled: false }),
+      isolateModeHistory: true,
+      enableAiProvider: true,
+      preloadWebLLM: true,
+      autoFallbackWebLLM: false,
+      enableAutoContinue: true,
+      maxAutoContinuations: 9,
+      autoContinueMode: 'buffered',
+      autoContinuePrompt: 'frozen',
+      reasoning: Object.freeze({ mode: 'always', showThinkingInBubble: false })
+    });
+    const frozenSkin = Object.freeze({
+      gestureName: 'neutral'
+    });
+
+    const localWidget = createAvatarWidget({
+      options: {},
+      container,
+      rootStore,
+      i18nEngine,
+      getUiDom,
+      getEngines: () =>
+        ({
+          ...mockEngines,
+          brainEngine: frozenBrain,
+          skinEngine: frozenSkin
+        }) as unknown as ReturnType<
+          Parameters<typeof createAvatarWidget>[0]['getEngines']
+        >,
+      handleUser: mockHandleUser
+    });
+
+    try {
+      // Trigger drift-recovery paths (setting same value as rootStore while frozenBrain diverges)
+      expect(() => {
+        localWidget.enableMemory = rootStore.getState().enableMemory;
+        localWidget.isolateModeHistory =
+          rootStore.getState().isolateModeHistory;
+        localWidget.enableAiProvider = rootStore.getState().enableAiProvider;
+        localWidget.preloadWebLLM = rootStore.getState().preloadWebLLM;
+        localWidget.autoFallbackWebLLM =
+          rootStore.getState().autoFallbackWebLLM;
+        localWidget.enableAutoContinue =
+          rootStore.getState().enableAutoContinue;
+        localWidget.maxAutoContinuations =
+          rootStore.getState().maxAutoContinuations;
+        localWidget.autoContinueMode = rootStore.getState().autoContinueMode;
+        localWidget.autoContinuePrompt =
+          rootStore.getState().autoContinuePrompt;
+        localWidget.reasoning = rootStore.getState().reasoning;
+      }).not.toThrow();
+
+      await expect(localWidget.playGesture('wave')).resolves.toBeUndefined();
+      expect(warnSpy).toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
 });

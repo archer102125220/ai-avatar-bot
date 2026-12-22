@@ -51,7 +51,12 @@ export function setupStoreSubscribers({
       brainEngine !== null &&
       typeof newAvatarMode === 'string'
     ) {
-      brainEngine.avatarMode = newAvatarMode;
+      assignPropertySafely(
+        brainEngine,
+        'avatarMode',
+        newAvatarMode,
+        'brainEngine'
+      );
     }
 
     // 1. 模式專屬語音角色 (voice) 連動切換與切回還原（優先讀 brainEngine.modes，並退回 rootStore.modes 兼容自訂精簡大腦）
@@ -81,9 +86,19 @@ export function setupStoreSubscribers({
           ) {
             voiceBeforeModeOverride = speechEngine.neuralVoice;
           }
-          speechEngine.neuralVoice = modeVoice;
+          assignPropertySafely(
+            speechEngine,
+            'neuralVoice',
+            modeVoice,
+            'speechEngine'
+          );
         } else if (voiceBeforeModeOverride !== null) {
-          speechEngine.neuralVoice = voiceBeforeModeOverride;
+          assignPropertySafely(
+            speechEngine,
+            'neuralVoice',
+            voiceBeforeModeOverride,
+            'speechEngine'
+          );
           voiceBeforeModeOverride = null;
         }
       }
@@ -116,7 +131,12 @@ export function setupStoreSubscribers({
       typeof newEnableMemory === 'boolean' &&
       brainEngine.memory.enabled !== newEnableMemory
     ) {
-      brainEngine.memory.enabled = newEnableMemory;
+      assignPropertySafely(
+        brainEngine.memory,
+        'enabled',
+        newEnableMemory,
+        'brainEngine.memory'
+      );
     }
   });
 
@@ -128,7 +148,12 @@ export function setupStoreSubscribers({
       typeof newIsolateModeHistory === 'boolean' &&
       brainEngine.isolateModeHistory !== newIsolateModeHistory
     ) {
-      brainEngine.isolateModeHistory = newIsolateModeHistory;
+      assignPropertySafely(
+        brainEngine,
+        'isolateModeHistory',
+        newIsolateModeHistory,
+        'brainEngine'
+      );
     }
   });
 
@@ -140,7 +165,12 @@ export function setupStoreSubscribers({
       typeof newEnableAiProvider === 'boolean' &&
       brainEngine.enableAiProvider !== newEnableAiProvider
     ) {
-      brainEngine.enableAiProvider = newEnableAiProvider;
+      assignPropertySafely(
+        brainEngine,
+        'enableAiProvider',
+        newEnableAiProvider,
+        'brainEngine'
+      );
     }
   });
 
@@ -152,7 +182,12 @@ export function setupStoreSubscribers({
       typeof newPreloadWebLLM === 'boolean' &&
       brainEngine.preloadWebLLM !== newPreloadWebLLM
     ) {
-      brainEngine.preloadWebLLM = newPreloadWebLLM;
+      assignPropertySafely(
+        brainEngine,
+        'preloadWebLLM',
+        newPreloadWebLLM,
+        'brainEngine'
+      );
     }
   });
 
@@ -164,7 +199,12 @@ export function setupStoreSubscribers({
       typeof newAutoFallbackWebLLM === 'boolean' &&
       brainEngine.autoFallbackWebLLM !== newAutoFallbackWebLLM
     ) {
-      brainEngine.autoFallbackWebLLM = newAutoFallbackWebLLM;
+      assignPropertySafely(
+        brainEngine,
+        'autoFallbackWebLLM',
+        newAutoFallbackWebLLM,
+        'brainEngine'
+      );
     }
   });
 
@@ -176,7 +216,12 @@ export function setupStoreSubscribers({
       typeof newEnableAutoContinue === 'boolean' &&
       brainEngine.enableAutoContinue !== newEnableAutoContinue
     ) {
-      brainEngine.enableAutoContinue = newEnableAutoContinue;
+      assignPropertySafely(
+        brainEngine,
+        'enableAutoContinue',
+        newEnableAutoContinue,
+        'brainEngine'
+      );
     }
   });
 
@@ -188,7 +233,12 @@ export function setupStoreSubscribers({
       typeof newMaxAutoContinuations === 'number' &&
       brainEngine.maxAutoContinuations !== newMaxAutoContinuations
     ) {
-      brainEngine.maxAutoContinuations = newMaxAutoContinuations;
+      assignPropertySafely(
+        brainEngine,
+        'maxAutoContinuations',
+        newMaxAutoContinuations,
+        'brainEngine'
+      );
     }
   });
 
@@ -200,7 +250,12 @@ export function setupStoreSubscribers({
       typeof newAutoContinueMode === 'string' &&
       brainEngine.autoContinueMode !== newAutoContinueMode
     ) {
-      brainEngine.autoContinueMode = newAutoContinueMode;
+      assignPropertySafely(
+        brainEngine,
+        'autoContinueMode',
+        newAutoContinueMode,
+        'brainEngine'
+      );
     }
   });
 
@@ -213,7 +268,12 @@ export function setupStoreSubscribers({
         isValidAutoContinuePromptValue(newAutoContinuePrompt) === true) &&
       brainEngine.autoContinuePrompt !== newAutoContinuePrompt
     ) {
-      brainEngine.autoContinuePrompt = newAutoContinuePrompt;
+      assignPropertySafely(
+        brainEngine,
+        'autoContinuePrompt',
+        newAutoContinuePrompt,
+        'brainEngine'
+      );
     }
   });
 
@@ -226,7 +286,12 @@ export function setupStoreSubscribers({
       newReasoning !== null &&
       brainEngine.reasoning !== newReasoning
     ) {
-      brainEngine.reasoning = newReasoning;
+      assignPropertySafely(
+        brainEngine,
+        'reasoning',
+        newReasoning,
+        'brainEngine'
+      );
     }
   });
 

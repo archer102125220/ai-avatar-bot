@@ -1,5 +1,6 @@
 import { DEFAULT_TTS_ENDPOINT, GENDER_MAP } from '@/core/constants';
 import { createBaseStore } from '@/core/store';
+import { assignPropertySafely } from '@/core/utils';
 import type { Gender } from '@/core/types';
 import { getSttMessage, initDefaultSTTEngine, validateSTTEngine } from './stt';
 import {
@@ -298,7 +299,7 @@ export async function initSpeechEngine(
 
   const syncNeuralVoiceFromTts = (): void => {
     if (ttsEngine !== null && typeof ttsEngine.getState === 'function') {
-      const ttsNeuralVoice = ttsEngine.getState().neuralVoice;
+      const ttsNeuralVoice = ttsEngine.getState()?.neuralVoice;
       if (
         typeof ttsNeuralVoice === 'string' &&
         ttsNeuralVoice !== '' &&
@@ -328,13 +329,13 @@ export async function initSpeechEngine(
 
   store.subscribe('isMuted', (isMuted: boolean) => {
     if (ttsEngine !== null) {
-      ttsEngine.isMuted = isMuted;
+      assignPropertySafely(ttsEngine, 'isMuted', isMuted, 'ttsEngine');
     }
   });
 
   store.subscribe('playbackRate', (newRate: number) => {
     if (ttsEngine !== null) {
-      ttsEngine.playbackRate = newRate;
+      assignPropertySafely(ttsEngine, 'playbackRate', newRate, 'ttsEngine');
     }
   });
 
@@ -344,7 +345,7 @@ export async function initSpeechEngine(
       ttsEngine !== null &&
       typeof ttsEngine.setState === 'function' &&
       (typeof ttsEngine.getState !== 'function' ||
-        ttsEngine.getState().neuralVoice !== resolvedVoice)
+        ttsEngine.getState()?.neuralVoice !== resolvedVoice)
     ) {
       ttsEngine.setState({ neuralVoice: resolvedVoice });
     }
@@ -519,7 +520,7 @@ export async function initSpeechEngine(
           : 1.0;
       store.setState({ playbackRate: safeRate });
       if (ttsEngine !== null && ttsEngine.playbackRate !== safeRate) {
-        ttsEngine.playbackRate = safeRate;
+        assignPropertySafely(ttsEngine, 'playbackRate', safeRate, 'ttsEngine');
       }
     },
 
@@ -533,7 +534,12 @@ export async function initSpeechEngine(
     },
     set consecutiveNoSpeechCount(value: number) {
       if (sttEngine !== null) {
-        sttEngine.consecutiveNoSpeechCount = value;
+        assignPropertySafely(
+          sttEngine,
+          'consecutiveNoSpeechCount',
+          value,
+          'sttEngine'
+        );
       }
     },
 
@@ -674,7 +680,18 @@ export async function initSpeechEngine(
         sttEngine !== null &&
         typeof sttEngine.startListening === 'function'
       ) {
-        sttEngine.startListening();
+        const startResult: unknown = sttEngine.startListening();
+        if (
+          typeof startResult === 'object' &&
+          startResult !== null &&
+          'catch' in startResult &&
+          typeof (startResult as Promise<void>).catch === 'function'
+        ) {
+          (startResult as Promise<void>).catch((error: unknown) => {
+            store.setState({ isListening: false });
+            console.warn('[AvatarBot] sttEngine.startListening failed:', error);
+          });
+        }
       }
     },
 
@@ -844,6 +861,7 @@ export async function initSpeechEngine(
       }
     },
     onStatusChange: (isListening: boolean, statusMessage?: string) => {
+      store.setState({ isListening });
       emitMicStateChange(isListening, speechEngine.isContinuousSession);
       if (typeof statusMessage === 'string' && statusMessage !== '') {
         emitVoiceStatusChange(
@@ -881,6 +899,12 @@ export async function initSpeechEngine(
   }
   if (sttEngine === null) {
     sttEngine = initDefaultSTTEngine(sttOptions);
+  }
+
+  if (typeof sttEngine.subscribe === 'function') {
+    sttEngine.subscribe('isListening', (isListeningState: boolean) => {
+      store.setState({ isListening: isListeningState });
+    });
   }
 
   return speechEngine;
