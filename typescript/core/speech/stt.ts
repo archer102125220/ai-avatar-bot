@@ -171,18 +171,36 @@ export interface InternalSTTEngineState extends STTEngineState {
 export function initDefaultSTTEngine(
   options: STTEngineOptions = {}
 ): STTEngine {
-  const {
-    onResult,
-    onMicLevel,
-    onBargeIn,
-    onError,
-    onStatusChange,
-    onNoSpeechAbort,
-    getAssistantActive,
-    getSpeechDuration,
-    getContinuousSession,
-    locale = DEFAULT_LOCALE
-  } = options;
+  const { locale = DEFAULT_LOCALE } = options;
+
+  let currentOnResult =
+    typeof options.onResult === 'function' ? options.onResult : undefined;
+  let currentOnMicLevel =
+    typeof options.onMicLevel === 'function' ? options.onMicLevel : undefined;
+  let currentOnBargeIn =
+    typeof options.onBargeIn === 'function' ? options.onBargeIn : undefined;
+  let currentOnError =
+    typeof options.onError === 'function' ? options.onError : undefined;
+  let currentOnStatusChange =
+    typeof options.onStatusChange === 'function'
+      ? options.onStatusChange
+      : undefined;
+  let currentOnNoSpeechAbort =
+    typeof options.onNoSpeechAbort === 'function'
+      ? options.onNoSpeechAbort
+      : undefined;
+  let currentGetAssistantActive =
+    typeof options.getAssistantActive === 'function'
+      ? options.getAssistantActive
+      : undefined;
+  let currentGetSpeechDuration =
+    typeof options.getSpeechDuration === 'function'
+      ? options.getSpeechDuration
+      : undefined;
+  let currentGetContinuousSession =
+    typeof options.getContinuousSession === 'function'
+      ? options.getContinuousSession
+      : undefined;
 
   const initialLocale =
     typeof locale === 'string' && locale !== '' ? locale : DEFAULT_LOCALE;
@@ -236,15 +254,17 @@ export function initDefaultSTTEngine(
     const levelAmp = Math.min(1, rms * 8);
 
     const isContinuousSession =
-      typeof getContinuousSession === 'function'
-        ? getContinuousSession()
+      typeof currentGetContinuousSession === 'function'
+        ? currentGetContinuousSession()
         : false;
     const showVoiceUI =
       isContinuousSession === true || state.isListening === true;
 
     let stateString = '';
     const isAssistantActive =
-      typeof getAssistantActive === 'function' ? getAssistantActive() : false;
+      typeof currentGetAssistantActive === 'function'
+        ? currentGetAssistantActive()
+        : false;
 
     if (isAssistantActive === true) {
       stateString = 'speaking';
@@ -254,12 +274,14 @@ export function initDefaultSTTEngine(
       stateString = 'listening';
     }
 
-    if (typeof onMicLevel === 'function') {
-      onMicLevel(rms, showVoiceUI, stateString, levelAmp);
+    if (typeof currentOnMicLevel === 'function') {
+      currentOnMicLevel(rms, showVoiceUI, stateString, levelAmp);
     }
 
     const speechDuration =
-      typeof getSpeechDuration === 'function' ? getSpeechDuration() : 0;
+      typeof currentGetSpeechDuration === 'function'
+        ? currentGetSpeechDuration()
+        : 0;
     const immuneBargeIn = speechDuration < 1200;
 
     if (
@@ -278,8 +300,8 @@ export function initDefaultSTTEngine(
     ) {
       state.lastBargeIn = performance.now();
       state.voiceFrames = 0;
-      if (typeof onBargeIn === 'function') {
-        onBargeIn();
+      if (typeof currentOnBargeIn === 'function') {
+        currentOnBargeIn();
       }
     }
 
@@ -357,12 +379,12 @@ export function initDefaultSTTEngine(
       } catch (_closeError) {}
     }
     state.micAudioCtx = null;
-    if (typeof onMicLevel === 'function') {
+    if (typeof currentOnMicLevel === 'function') {
       const isContinuousSession =
-        typeof getContinuousSession === 'function'
-          ? getContinuousSession()
+        typeof currentGetContinuousSession === 'function'
+          ? currentGetContinuousSession()
           : false;
-      onMicLevel(0, isContinuousSession, '', 0);
+      currentOnMicLevel(0, isContinuousSession, '', 0);
     }
   };
 
@@ -414,6 +436,74 @@ export function initDefaultSTTEngine(
       state.consecutiveNoSpeechCount = safeValue;
     },
 
+    get onResult() {
+      return currentOnResult;
+    },
+    set onResult(listener: STTEngineOptions['onResult']) {
+      currentOnResult = typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onMicLevel() {
+      return currentOnMicLevel;
+    },
+    set onMicLevel(listener: STTEngineOptions['onMicLevel']) {
+      currentOnMicLevel = typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onBargeIn() {
+      return currentOnBargeIn;
+    },
+    set onBargeIn(listener: STTEngineOptions['onBargeIn']) {
+      currentOnBargeIn = typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onError() {
+      return currentOnError;
+    },
+    set onError(listener: STTEngineOptions['onError']) {
+      currentOnError = typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onStatusChange() {
+      return currentOnStatusChange;
+    },
+    set onStatusChange(listener: STTEngineOptions['onStatusChange']) {
+      currentOnStatusChange =
+        typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onNoSpeechAbort() {
+      return currentOnNoSpeechAbort;
+    },
+    set onNoSpeechAbort(listener: STTEngineOptions['onNoSpeechAbort']) {
+      currentOnNoSpeechAbort =
+        typeof listener === 'function' ? listener : undefined;
+    },
+
+    get getAssistantActive() {
+      return currentGetAssistantActive;
+    },
+    set getAssistantActive(getter: STTEngineOptions['getAssistantActive']) {
+      currentGetAssistantActive =
+        typeof getter === 'function' ? getter : undefined;
+    },
+
+    get getSpeechDuration() {
+      return currentGetSpeechDuration;
+    },
+    set getSpeechDuration(getter: STTEngineOptions['getSpeechDuration']) {
+      currentGetSpeechDuration =
+        typeof getter === 'function' ? getter : undefined;
+    },
+
+    get getContinuousSession() {
+      return currentGetContinuousSession;
+    },
+    set getContinuousSession(getter: STTEngineOptions['getContinuousSession']) {
+      currentGetContinuousSession =
+        typeof getter === 'function' ? getter : undefined;
+    },
+
     async startListening(): Promise<void> {
       const speechWindow =
         typeof window === 'object' && window !== null
@@ -425,8 +515,8 @@ export function initDefaultSTTEngine(
 
       if (typeof SpeechRecognition !== 'function') {
         const unsupportedMessage = getSttMessage(engine.locale, 'unsupported');
-        if (typeof onError === 'function') {
-          onError(unsupportedMessage, false);
+        if (typeof currentOnError === 'function') {
+          currentOnError(unsupportedMessage, false);
         }
         return;
       }
@@ -439,8 +529,8 @@ export function initDefaultSTTEngine(
       }
 
       try {
-        if (typeof onStatusChange === 'function') {
-          onStatusChange(
+        if (typeof currentOnStatusChange === 'function') {
+          currentOnStatusChange(
             false,
             getSttMessage(engine.locale, 'requestPermission')
           );
@@ -448,8 +538,8 @@ export function initDefaultSTTEngine(
         await ensureMicMonitor();
       } catch (_permissionError) {
         const micErrorMessage = getSttMessage(engine.locale, 'micError');
-        if (typeof onError === 'function') {
-          onError(micErrorMessage, true);
+        if (typeof currentOnError === 'function') {
+          currentOnError(micErrorMessage, true);
         }
         return;
       }
@@ -464,8 +554,11 @@ export function initDefaultSTTEngine(
         state.isListening = true;
         store.setState({ isListening: true });
         state.interimStartTime = 0;
-        if (typeof onStatusChange === 'function') {
-          onStatusChange(true, getSttMessage(engine.locale, 'listening'));
+        if (typeof currentOnStatusChange === 'function') {
+          currentOnStatusChange(
+            true,
+            getSttMessage(engine.locale, 'listening')
+          );
         }
       };
 
@@ -473,13 +566,13 @@ export function initDefaultSTTEngine(
         const wasListening = state.isListening;
         state.isListening = false;
         store.setState({ isListening: false });
-        if (typeof onStatusChange === 'function') {
-          onStatusChange(false, '', state.isAborted);
+        if (typeof currentOnStatusChange === 'function') {
+          currentOnStatusChange(false, '', state.isAborted);
         }
 
         const isContinuousSession =
-          typeof getContinuousSession === 'function'
-            ? getContinuousSession()
+          typeof currentGetContinuousSession === 'function'
+            ? currentGetContinuousSession()
             : false;
         if (isContinuousSession === false && wasListening === true) {
           stopMicMonitor();
@@ -499,8 +592,8 @@ export function initDefaultSTTEngine(
             engine.locale,
             'permissionDenied'
           );
-          if (typeof onError === 'function') {
-            onError(permissionDeniedMessage, true);
+          if (typeof currentOnError === 'function') {
+            currentOnError(permissionDeniedMessage, true);
           }
           return;
         }
@@ -508,15 +601,15 @@ export function initDefaultSTTEngine(
         if (recognitionError === 'no-speech') {
           engine.consecutiveNoSpeechCount += 1;
           const isContinuousSession =
-            typeof getContinuousSession === 'function'
-              ? getContinuousSession()
+            typeof currentGetContinuousSession === 'function'
+              ? currentGetContinuousSession()
               : false;
           if (
             engine.consecutiveNoSpeechCount >= 4 &&
             isContinuousSession === true
           ) {
-            if (typeof onNoSpeechAbort === 'function') {
-              onNoSpeechAbort();
+            if (typeof currentOnNoSpeechAbort === 'function') {
+              currentOnNoSpeechAbort();
             }
             return;
           }
@@ -525,8 +618,8 @@ export function initDefaultSTTEngine(
         const noSpeechMessage = getSttMessage(engine.locale, 'noSpeech', {
           error: recognitionError
         });
-        if (typeof onError === 'function') {
-          onError(noSpeechMessage, false);
+        if (typeof currentOnError === 'function') {
+          currentOnError(noSpeechMessage, false);
         }
       };
 
@@ -557,8 +650,8 @@ export function initDefaultSTTEngine(
 
         if (isFinal === true) {
           state.interimStartTime = 0;
-          if (typeof onResult === 'function') {
-            onResult(recognizedText, true, false);
+          if (typeof currentOnResult === 'function') {
+            currentOnResult(recognizedText, true, false);
           }
           return;
         }
@@ -573,14 +666,14 @@ export function initDefaultSTTEngine(
           try {
             recognitionInstance.stop();
           } catch (_stopError) {}
-          if (typeof onResult === 'function') {
-            onResult(recognizedText, true, false);
+          if (typeof currentOnResult === 'function') {
+            currentOnResult(recognizedText, true, false);
           }
           return;
         }
 
-        if (typeof onResult === 'function') {
-          onResult(recognizedText, false, true);
+        if (typeof currentOnResult === 'function') {
+          currentOnResult(recognizedText, false, true);
         }
       };
 
@@ -609,8 +702,8 @@ export function initDefaultSTTEngine(
               ? (startError as { message: string }).message
               : String(startError)
         });
-        if (typeof onError === 'function') {
-          onError(startFailedMessage, false);
+        if (typeof currentOnError === 'function') {
+          currentOnError(startFailedMessage, false);
         }
       }
     },
