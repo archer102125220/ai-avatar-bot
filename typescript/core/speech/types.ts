@@ -135,8 +135,8 @@ export interface STTEngineOptions {
  * Speech-to-Text (STT) engine controller.
  */
 export interface STTEngine extends SubscribableStore<STTEngineState> {
-  /** Current language locale. */
-  locale: string;
+  /** Current language locale (read-only; update via `setLocale()`). */
+  readonly locale: string;
   /** Sets active language locale. */
   setLocale(locale: string): void;
   /** Whether microphone is actively listening. */
@@ -147,7 +147,83 @@ export interface STTEngine extends SubscribableStore<STTEngineState> {
   startListening(): Promise<void>;
   /** Stops microphone listening. */
   stopListening(): void;
+  /** Optional runtime callback fired when speech recognition produces text results. */
+  onResult?: (text: string, isFinal: boolean, isInterim?: boolean) => void;
+  /** Optional runtime callback fired with real-time microphone volume level and speech activity state. */
+  onMicLevel?: (
+    rms: number,
+    showVoiceUI: boolean,
+    stateString: string,
+    levelAmp: number
+  ) => void;
+  /** Optional runtime callback fired when user voice barge-in is detected. */
+  onBargeIn?: () => void;
+  /** Optional runtime callback fired when speech recognition encounters an error. */
+  onError?: (errorMessage: string, isNotAllowed: boolean) => void;
+  /** Optional runtime callback fired when speech recognition listening state changes. */
+  onStatusChange?: (
+    isListening: boolean,
+    statusMessage?: string,
+    isAborted?: boolean
+  ) => void;
+  /** Optional runtime callback fired when recognition stops due to consecutive no-speech timeouts. */
+  onNoSpeechAbort?: () => void;
+  /** Optional runtime callback checking whether avatar assistant is currently active / speaking. */
+  getAssistantActive?: () => boolean;
+  /** Optional runtime callback returning assistant speech duration in ms. */
+  getSpeechDuration?: () => number;
+  /** Optional runtime callback returning whether a continuous voice conversation session is active. */
+  getContinuousSession?: () => boolean;
 }
+
+/**
+ * Per-locale neural voice mapping: either a fixed voice ID string or a gender-keyed map.
+ */
+export type NeuralVoiceGenderMap =
+  | string
+  | {
+      female?: string;
+      male?: string;
+      [gender: string]: string | undefined;
+    };
+
+/**
+ * Declarative Neural TTS voice configuration.
+ * - `string`: single initial voice ID (subsequent `setLocale()` / `setGender()` fall back to built-in `localeVoice()`).
+ * - JSON object: locale-to-gender map (`{ 'zh-TW': { female: '...', male: '...' }, 'en-US': '...' }`) or flat gender map (`{ female: '...', male: '...' }`), preserved across locale/gender switches.
+ * - Function resolver: `(locale, gender) => voiceId`.
+ */
+export type NeuralVoiceConfig =
+  | string
+  | Record<string, NeuralVoiceGenderMap | undefined>
+  | ((locale: string, gender: Gender) => string);
+
+/**
+ * Context passed to a custom `fetchAudio` / `ttsFetchAudio` handler.
+ */
+export interface TTSFetchAudioContext {
+  /** Resolved neural voice model identifier for the current locale and gender. */
+  voice: string;
+  /** Active language locale code. */
+  locale: string;
+  /** Active voice gender ('female' | 'male'). */
+  gender: Gender;
+  /** Configured TTS API endpoint URL (may be empty if unused by custom fetcher). */
+  endpoint: string;
+  /** AbortSignal triggered when ongoing speech is cancelled or interrupted. */
+  signal: AbortSignal;
+}
+
+/**
+ * Custom audio fetcher callback for Neural TTS synthesis.
+ * Return an `ArrayBuffer` (decodable by `AudioContext.decodeAudioData`), or return `null`
+ * to gracefully fall back to browser `SpeechSynthesis` for that sentence without logging an error
+ * or disabling neural TTS.
+ */
+export type TTSFetchAudioFn = (
+  text: string,
+  context: TTSFetchAudioContext
+) => Promise<ArrayBuffer | null> | ArrayBuffer | null;
 
 /**
  * Options for TTS speech synthesis playback.
@@ -209,8 +285,14 @@ export interface TTSEngineState {
 export interface TTSEngineOptions {
   /** Neural TTS API endpoint URL. */
   ttsEndpoint?: string;
-  /** Neural voice model identifier. */
-  neuralVoice?: string;
+  /** Neural voice model identifier, locale/gender JSON mapping, or resolver function. */
+  neuralVoice?: NeuralVoiceConfig;
+  /** Custom audio fetcher replacing default GET `?voice=&text=` request while preserving queue, lip sync, and browser fallback. */
+  fetchAudio?: TTSFetchAudioFn;
+  /** Initial speech playback rate multiplier (positive finite number, default `1.0`). */
+  playbackRate?: number;
+  /** Initial muted state (default `false`). */
+  isMuted?: boolean;
   /** Voice gender ('female' | 'male'). */
   gender?: Gender;
   /** Language locale code. */
@@ -235,7 +317,7 @@ export interface TTSEngine extends SubscribableStore<TTSEngineState> {
   readonly isSpeaking: boolean;
   /** Whether audio is muted. */
   isMuted: boolean;
-  /** Current language locale code. */
+  /** Current language locale code (read-only; update via `setLocale()`). */
   readonly locale: string;
   /** TTS playback rate multiplier. */
   playbackRate: number;
@@ -250,7 +332,7 @@ export interface TTSEngine extends SubscribableStore<TTSEngineState> {
   /** Sets speech language locale. */
   setLocale(locale: string): void;
   /** Preloads and caches audio buffer for the given text. */
-  preloadAudio(text: string): Promise<AudioBuffer | null>;
+  preloadAudio?(text: string): Promise<AudioBuffer | null>;
   /** Begins a new speech sequence stream. */
   beginSpeech?(): number;
   /** Pushes a text chunk to speech queue. */
@@ -261,6 +343,16 @@ export interface TTSEngine extends SubscribableStore<TTSEngineState> {
   ): void;
   /** Ends speech sequence stream. */
   endSpeech?(speechSequenceId: number): void;
+  /** Optional runtime callback fired once when a speech utterance/stream begins speaking its first audio chunk. */
+  onSpeakStart?: (audioText?: string) => void;
+  /** Optional runtime callback fired each time a speech sentence/chunk begins playing. */
+  onSpeaking?: (audioText?: string) => void;
+  /** Optional runtime callback fired when speech synthesis playback completes. */
+  onSpeakEnd?: () => void;
+  /** Optional runtime callback fired when speech queue is waiting for next streaming text chunk. */
+  onSpeechWait?: (speechSequenceId?: number) => void;
+  /** Optional runtime callback fired when currently spoken subtitle text changes. */
+  onSpokenDisplayTextChange?: (text: string) => void;
 }
 
 /**
@@ -305,15 +397,23 @@ export interface SpeechEngineOptions {
   customEngines?: {
     stt?:
       | STTEngine
-      | ((options: STTEngineOptions) => Promise<STTEngine> | STTEngine);
+      | ((options: STTEngineOptions) => Promise<STTEngine> | STTEngine)
+      | null;
     tts?:
       | TTSEngine
-      | ((options: TTSEngineOptions) => Promise<TTSEngine> | TTSEngine);
+      | ((options: TTSEngineOptions) => Promise<TTSEngine> | TTSEngine)
+      | null;
   };
   /** TTS API endpoint URL. */
   ttsEndpoint?: string;
-  /** Neural voice model name identifier. */
-  neuralVoice?: string;
+  /** Neural voice model identifier, locale/gender JSON mapping, or resolver function. */
+  neuralVoice?: NeuralVoiceConfig;
+  /** Custom audio fetcher passed to the underlying TTS engine. */
+  ttsFetchAudio?: TTSFetchAudioFn;
+  /** Initial speech playback rate multiplier (positive finite number, default `1.0`). */
+  playbackRate?: number;
+  /** Initial muted state (default `false`). */
+  isMuted?: boolean;
   /** Language locale code (e.g., 'zh-TW', 'en-US'). */
   locale?: string;
   /** Initial speech voice gender ('female' | 'male'). */
@@ -360,8 +460,12 @@ export interface SpeechEngineOptions {
  * Central speech orchestrator controlling Speech-to-Text (STT) and Text-to-Speech (TTS).
  */
 export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
-  /** Current speech gender. */
-  gender: Gender;
+  /** Underlying Text-to-Speech (TTS) sub-engine instance (read-only). */
+  readonly ttsEngine?: TTSEngine | null;
+  /** Underlying Speech-to-Text (STT) sub-engine instance (read-only). */
+  readonly sttEngine?: STTEngine | null;
+  /** Current speech gender (read-only; update via `setGender()`). */
+  readonly gender: Gender;
   /** Sets speech voice gender. */
   setGender(gender: Gender): void;
   /** TTS synthesis endpoint. */
@@ -412,8 +516,8 @@ export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
   startListening(): void;
   /** Preloads and caches audio buffer for the given text. */
   preloadAudio(text: string): Promise<AudioBuffer | null> | void;
-  /** Active language locale. */
-  locale: string;
+  /** Active language locale (read-only; update via `setLocale()`). */
+  readonly locale: string;
   /** Sets speech language locale. */
   setLocale(locale: string): void;
   /** Begins a new speech utterance stream and returns sequence ID. */

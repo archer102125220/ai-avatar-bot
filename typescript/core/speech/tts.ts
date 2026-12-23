@@ -1012,7 +1012,9 @@ export function initDefaultTTSEngine(
       state.cachedAudioBuffer === null &&
       speechItem.text === cachedKeyText
     ) {
-      engine.preloadAudio(speechItem.text);
+      if (typeof engine.preloadAudio === 'function') {
+        engine.preloadAudio(speechItem.text);
+      }
       speakBrowserChunk(speechItem.text, speechSequenceId, handleChunkDone);
       return;
     }

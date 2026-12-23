@@ -408,7 +408,7 @@ describe('Unit Test: core/speech/tts.js', () => {
       (
         tts as unknown as { setState: (s: Record<string, unknown>) => void }
       ).setState({ neuralDisabled: true });
-      const resNull = await tts.preloadAudio('哈囉');
+      const resNull = await tts.preloadAudio?.('哈囉');
       expect(resNull).toBeNull();
 
       (
@@ -441,12 +441,12 @@ describe('Unit Test: core/speech/tts.js', () => {
       });
       global.fetch = fetchSpy;
 
-      const buffer = await tts.preloadAudio('歡迎光臨');
+      const buffer = await tts.preloadAudio?.('歡迎光臨');
       expect(buffer).toBe(mockAudioBuffer);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
       // cached retrieval via preloadAudio
-      const cached = await tts.preloadAudio('歡迎光臨');
+      const cached = await tts.preloadAudio?.('歡迎光臨');
       expect(cached).toBe(mockAudioBuffer);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -548,7 +548,7 @@ describe('Unit Test: core/speech/tts.js', () => {
       const tts: TTSEngine = initDefaultTTSEngine({
         ttsEndpoint: 'https://tts.example.com/api'
       });
-      await expect(tts.preloadAudio('太短的音訊')).rejects.toThrow(
+      await expect(tts.preloadAudio?.('太短的音訊')).rejects.toThrow(
         'audio too small'
       );
 
@@ -557,7 +557,9 @@ describe('Unit Test: core/speech/tts.js', () => {
         ok: false,
         status: 503
       });
-      await expect(tts.preloadAudio('伺服器錯誤')).rejects.toThrow('http 503');
+      await expect(tts.preloadAudio?.('伺服器錯誤')).rejects.toThrow(
+        'http 503'
+      );
     });
 
     it('should fallback to browser speech synthesis when ttsEndpoint is empty', async () => {
