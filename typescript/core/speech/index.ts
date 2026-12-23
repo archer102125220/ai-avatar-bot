@@ -19,9 +19,44 @@ import type {
   STTEngine,
   TTSEngine,
   TTSEngineOptions,
+  TTSEngineState,
   TTSSpeakOptions,
   SpokenAudioState
 } from './types';
+
+interface OriginalTtsCallbacks {
+  onSpeakStart?: TTSEngineOptions['onSpeakStart'];
+  onSpeaking?: TTSEngineOptions['onSpeaking'];
+  onSpeakEnd?: TTSEngineOptions['onSpeakEnd'];
+  onSpeechWait?: TTSEngineOptions['onSpeechWait'];
+  onSpokenDisplayTextChange?: TTSEngineOptions['onSpokenDisplayTextChange'];
+}
+
+const prebuiltTtsOriginalCallbacks = new WeakMap<
+  object,
+  OriginalTtsCallbacks
+>();
+
+function chainCallback<TArgs extends unknown[]>(
+  originalFn: ((...args: TArgs) => void) | undefined,
+  coordinatorFn: ((...args: TArgs) => void) | undefined
+): (...args: TArgs) => void {
+  return (...args: TArgs): void => {
+    if (typeof originalFn === 'function') {
+      try {
+        originalFn(...args);
+      } finally {
+        if (typeof coordinatorFn === 'function') {
+          coordinatorFn(...args);
+        }
+      }
+      return;
+    }
+    if (typeof coordinatorFn === 'function') {
+      coordinatorFn(...args);
+    }
+  };
+}
 
 export * from './types';
 export * from './tts';
@@ -300,6 +335,9 @@ export async function initSpeechEngine(
     }
   });
 
+  let isSyncingFromSubEngine = false;
+  let isStoppingTts = false;
+
   const syncNeuralVoiceFromTts = (): void => {
     if (ttsEngine !== null && typeof ttsEngine.getState === 'function') {
       const ttsNeuralVoice = ttsEngine.getState()?.neuralVoice;
@@ -308,12 +346,20 @@ export async function initSpeechEngine(
         ttsNeuralVoice !== '' &&
         store.getState().neuralVoice !== ttsNeuralVoice
       ) {
-        store.setState({ neuralVoice: ttsNeuralVoice });
+        isSyncingFromSubEngine = true;
+        try {
+          store.setState({ neuralVoice: ttsNeuralVoice });
+        } finally {
+          isSyncingFromSubEngine = false;
+        }
       }
     }
   };
 
   store.subscribe('gender', (newGender: Gender) => {
+    if (isSyncingFromSubEngine === true) {
+      return;
+    }
     if (ttsEngine !== null && typeof ttsEngine.setGender === 'function') {
       ttsEngine.setGender(newGender);
       syncNeuralVoiceFromTts();
@@ -321,6 +367,9 @@ export async function initSpeechEngine(
   });
 
   store.subscribe('locale', (newLocale: string) => {
+    if (isSyncingFromSubEngine === true) {
+      return;
+    }
     if (sttEngine !== null && typeof sttEngine.setLocale === 'function') {
       sttEngine.setLocale(newLocale);
     }
@@ -331,18 +380,27 @@ export async function initSpeechEngine(
   });
 
   store.subscribe('isMuted', (isMuted: boolean) => {
+    if (isSyncingFromSubEngine === true) {
+      return;
+    }
     if (ttsEngine !== null) {
       assignPropertySafely(ttsEngine, 'isMuted', isMuted, 'ttsEngine');
     }
   });
 
   store.subscribe('playbackRate', (newRate: number) => {
+    if (isSyncingFromSubEngine === true) {
+      return;
+    }
     if (ttsEngine !== null) {
       assignPropertySafely(ttsEngine, 'playbackRate', newRate, 'ttsEngine');
     }
   });
 
   store.subscribe('ttsEndpoint', (newEndpoint: string) => {
+    if (isSyncingFromSubEngine === true) {
+      return;
+    }
     const resolvedEndpoint = typeof newEndpoint === 'string' ? newEndpoint : '';
     if (
       ttsEngine !== null &&
@@ -355,6 +413,9 @@ export async function initSpeechEngine(
   });
 
   store.subscribe('neuralVoice', (newVoice?: string) => {
+    if (isSyncingFromSubEngine === true) {
+      return;
+    }
     const resolvedVoice = newVoice || '';
     if (
       ttsEngine !== null &&
@@ -466,22 +527,199 @@ export async function initSpeechEngine(
   if (ttsEngine === null) {
     ttsEngine = initDefaultTTSEngine(ttsOptions);
   }
-  syncNeuralVoiceFromTts();
 
-  if (typeof ttsEngine.subscribe === 'function') {
-    let prevTtsSpeaking = ttsEngine.isSpeaking === true;
-    ttsEngine.subscribe('isSpeaking', (isSpeakingState: boolean) => {
-      const nextSpeaking = isSpeakingState === true;
-      const updates: Partial<InternalSpeechStoreState> = {
-        isSpeaking: nextSpeaking
-      };
-      if (prevTtsSpeaking === false && nextSpeaking === true) {
-        updates.assistantSpeechStartedAt = performance.now();
+  const isPrebuiltCustomTts =
+    typeof customEngines?.tts === 'object' &&
+    customEngines.tts !== null &&
+    ttsEngine === customEngines.tts;
+
+  let didChainOnSpeakEnd = false;
+
+  if (isPrebuiltCustomTts === true) {
+    const ttsState =
+      typeof ttsEngine.getState === 'function'
+        ? ttsEngine.getState()
+        : undefined;
+    const reverseSyncUpdates: Partial<InternalSpeechStoreState> = {};
+
+    const existingIsMuted =
+      typeof ttsEngine.isMuted === 'boolean'
+        ? ttsEngine.isMuted
+        : typeof ttsState?.isMuted === 'boolean'
+          ? ttsState.isMuted
+          : undefined;
+    if (typeof existingIsMuted === 'boolean') {
+      reverseSyncUpdates.isMuted = existingIsMuted;
+    }
+
+    const existingPlaybackRate =
+      typeof ttsEngine.playbackRate === 'number' &&
+      Number.isFinite(ttsEngine.playbackRate) === true &&
+      ttsEngine.playbackRate > 0
+        ? ttsEngine.playbackRate
+        : typeof ttsState?.playbackRate === 'number' &&
+            Number.isFinite(ttsState.playbackRate) === true &&
+            ttsState.playbackRate > 0
+          ? ttsState.playbackRate
+          : undefined;
+    if (typeof existingPlaybackRate === 'number') {
+      reverseSyncUpdates.playbackRate = existingPlaybackRate;
+    }
+
+    if (
+      typeof ttsState?.neuralVoice === 'string' &&
+      ttsState.neuralVoice !== ''
+    ) {
+      reverseSyncUpdates.neuralVoice = ttsState.neuralVoice;
+    }
+
+    if (
+      typeof ttsState?.gender === 'string' &&
+      ttsState.gender !== '' &&
+      (Object.values(GENDER_MAP) as string[]).includes(ttsState.gender)
+    ) {
+      reverseSyncUpdates.gender = ttsState.gender;
+    }
+
+    const existingLocale =
+      typeof ttsEngine.locale === 'string' && ttsEngine.locale !== ''
+        ? ttsEngine.locale
+        : typeof ttsState?.locale === 'string' && ttsState.locale !== ''
+          ? ttsState.locale
+          : undefined;
+    if (typeof existingLocale === 'string') {
+      reverseSyncUpdates.locale = existingLocale;
+    }
+
+    if (typeof ttsState?.ttsEndpoint === 'string') {
+      reverseSyncUpdates.ttsEndpoint = ttsState.ttsEndpoint;
+    }
+
+    if (Object.keys(reverseSyncUpdates).length > 0) {
+      isSyncingFromSubEngine = true;
+      try {
+        store.setState(reverseSyncUpdates);
+      } finally {
+        isSyncingFromSubEngine = false;
       }
-      prevTtsSpeaking = nextSpeaking;
-      store.setState(updates);
-    });
+    }
+
+    if (typeof isMuted === 'boolean') {
+      const didApplyMuted =
+        ttsEngine.isMuted === isMuted ||
+        assignPropertySafely(ttsEngine, 'isMuted', isMuted, 'ttsEngine');
+      if (didApplyMuted === true && store.getState().isMuted !== isMuted) {
+        isSyncingFromSubEngine = true;
+        try {
+          store.setState({ isMuted });
+        } finally {
+          isSyncingFromSubEngine = false;
+        }
+      }
+    }
+
+    if (
+      typeof playbackRate === 'number' &&
+      Number.isFinite(playbackRate) === true &&
+      playbackRate > 0
+    ) {
+      const didApplyRate =
+        ttsEngine.playbackRate === playbackRate ||
+        assignPropertySafely(
+          ttsEngine,
+          'playbackRate',
+          playbackRate,
+          'ttsEngine'
+        );
+      if (
+        didApplyRate === true &&
+        store.getState().playbackRate !== playbackRate
+      ) {
+        isSyncingFromSubEngine = true;
+        try {
+          store.setState({ playbackRate });
+        } finally {
+          isSyncingFromSubEngine = false;
+        }
+      }
+    }
+
+    let originals = prebuiltTtsOriginalCallbacks.get(ttsEngine);
+    if (originals === undefined) {
+      originals = {
+        onSpeakStart:
+          typeof ttsEngine.onSpeakStart === 'function'
+            ? ttsEngine.onSpeakStart
+            : undefined,
+        onSpeaking:
+          typeof ttsEngine.onSpeaking === 'function'
+            ? ttsEngine.onSpeaking
+            : undefined,
+        onSpeakEnd:
+          typeof ttsEngine.onSpeakEnd === 'function'
+            ? ttsEngine.onSpeakEnd
+            : undefined,
+        onSpeechWait:
+          typeof ttsEngine.onSpeechWait === 'function'
+            ? ttsEngine.onSpeechWait
+            : undefined,
+        onSpokenDisplayTextChange:
+          typeof ttsEngine.onSpokenDisplayTextChange === 'function'
+            ? ttsEngine.onSpokenDisplayTextChange
+            : undefined
+      };
+      prebuiltTtsOriginalCallbacks.set(ttsEngine, originals);
+    }
+
+    if ('onSpeakStart' in ttsEngine) {
+      assignPropertySafely(
+        ttsEngine,
+        'onSpeakStart',
+        chainCallback(originals.onSpeakStart, ttsOptions.onSpeakStart),
+        'ttsEngine'
+      );
+    }
+    if ('onSpeaking' in ttsEngine) {
+      assignPropertySafely(
+        ttsEngine,
+        'onSpeaking',
+        chainCallback(originals.onSpeaking, ttsOptions.onSpeaking),
+        'ttsEngine'
+      );
+    }
+    if ('onSpeakEnd' in ttsEngine) {
+      didChainOnSpeakEnd = assignPropertySafely(
+        ttsEngine,
+        'onSpeakEnd',
+        chainCallback(originals.onSpeakEnd, ttsOptions.onSpeakEnd),
+        'ttsEngine'
+      );
+    }
+    if ('onSpeechWait' in ttsEngine) {
+      assignPropertySafely(
+        ttsEngine,
+        'onSpeechWait',
+        chainCallback(originals.onSpeechWait, ttsOptions.onSpeechWait),
+        'ttsEngine'
+      );
+    }
+    if ('onSpokenDisplayTextChange' in ttsEngine) {
+      assignPropertySafely(
+        ttsEngine,
+        'onSpokenDisplayTextChange',
+        chainCallback(
+          originals.onSpokenDisplayTextChange,
+          ttsOptions.onSpokenDisplayTextChange
+        ),
+        'ttsEngine'
+      );
+    }
+  } else {
+    syncNeuralVoiceFromTts();
   }
+
+  const shouldUseSpeakingEndFallback =
+    isPrebuiltCustomTts === true && didChainOnSpeakEnd === false;
 
   const speechEngine: InternalSpeechEngine = {
     subscribe: store.subscribe,
@@ -651,7 +889,12 @@ export async function initSpeechEngine(
       spokenAudioSpeakingNotifiedSeq = null;
       store.setState({ isSpeaking: false });
       if (ttsEngine !== null) {
-        ttsEngine.stop();
+        isStoppingTts = true;
+        try {
+          ttsEngine.stop();
+        } finally {
+          isStoppingTts = false;
+        }
       }
     },
 
@@ -828,6 +1071,43 @@ export async function initSpeechEngine(
       }
     }
   };
+
+  if (typeof ttsEngine.subscribe === 'function') {
+    let prevTtsSpeaking = ttsEngine.isSpeaking === true;
+    ttsEngine.subscribe('isSpeaking', (isSpeakingState: boolean) => {
+      const nextSpeaking = isSpeakingState === true;
+      const updates: Partial<InternalSpeechStoreState> = {
+        isSpeaking: nextSpeaking
+      };
+      if (prevTtsSpeaking === false && nextSpeaking === true) {
+        updates.assistantSpeechStartedAt = performance.now();
+      }
+      const wasSpeaking = prevTtsSpeaking;
+      prevTtsSpeaking = nextSpeaking;
+      store.setState(updates);
+
+      if (
+        shouldUseSpeakingEndFallback === true &&
+        isStoppingTts === false &&
+        wasSpeaking === true &&
+        nextSpeaking === false
+      ) {
+        const ttsState =
+          typeof ttsEngine?.getState === 'function'
+            ? (ttsEngine.getState() as
+                | (Partial<TTSEngineState> & { speechEnded?: boolean })
+                | undefined)
+            : undefined;
+        const hasPendingQueue =
+          Array.isArray(ttsState?.speechQueue) &&
+          ttsState.speechQueue.length > 0;
+        const isStreamOpen = ttsState?.speechEnded === false;
+        if (hasPendingQueue === false && isStreamOpen === false) {
+          speechEngine._onTTSSpeakEnd();
+        }
+      }
+    });
+  }
 
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
