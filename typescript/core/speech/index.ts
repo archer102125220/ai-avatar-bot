@@ -1,4 +1,8 @@
-import { DEFAULT_TTS_ENDPOINT, GENDER_MAP } from '@/core/constants';
+import {
+  DEFAULT_LOCALE,
+  DEFAULT_TTS_ENDPOINT,
+  GENDER_MAP
+} from '@/core/constants';
 import { createBaseStore } from '@/core/store';
 import { assignPropertySafely } from '@/core/utils';
 import type { Gender } from '@/core/types';
@@ -195,7 +199,7 @@ export async function initSpeechEngine(
   const resolvedLocale =
     typeof options.locale === 'string' && options.locale !== ''
       ? options.locale
-      : 'zh-TW';
+      : DEFAULT_LOCALE;
 
   const resolvedNeuralVoice =
     typeof neuralVoice === 'string' && neuralVoice !== ''

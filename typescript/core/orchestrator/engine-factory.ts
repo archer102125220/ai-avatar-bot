@@ -32,6 +32,7 @@ import {
   DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
   ENGINE_MODE_MAP,
   AI_PROVIDER_STATUS_MAP,
+  DEFAULT_LOCALE,
   GENDER_MAP
 } from '@/core/constants';
 import type {
@@ -113,9 +114,10 @@ export async function setupI18nEngine({
   options,
   getWidget
 }: SetupI18nParams): Promise<I18nEngine> {
-  const { locale = 'zh-TW', customEngines = {} } = options;
+  const { locale = DEFAULT_LOCALE, customEngines = {} } = options;
   const i18nOptions: I18nEngineOptions = {
-    locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
+    locale:
+      typeof locale === 'string' && locale !== '' ? locale : DEFAULT_LOCALE,
     messages: options.i18nMessages,
     localeLabels: options.localeLabels
   };

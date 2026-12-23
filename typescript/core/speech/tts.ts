@@ -1,10 +1,15 @@
 import {
   GENDER_MAP,
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
   DEFAULT_FEMALE_NEURAL_VOICE,
   DEFAULT_MALE_NEURAL_VOICE
 } from '@/core/constants';
 import { createBaseStore } from '@/core/store';
+import type { Gender } from '@/core/types';
 import type {
+  NeuralVoiceConfig,
+  NeuralVoiceGenderMap,
   TTSEngine,
   TTSEngineOptions,
   TTSEngineState,
@@ -69,7 +74,7 @@ export function validateTTSEngine(engine: unknown): {
  */
 export function loadVoice(
   gender: string,
-  locale: string = 'zh-TW'
+  locale: string = DEFAULT_LOCALE
 ): SpeechSynthesisVoice | null {
   if (
     typeof window === 'undefined' ||
@@ -158,55 +163,65 @@ export function loadVoice(
     );
   }
 
-  if (gender === GENDER_MAP.male) {
-    // 階梯 1：優先繁體中文男聲 (zh-TW / zh-HK，例如 Windows 雲哲、志偉；macOS/iOS Danny)
-    matchedVoice =
-      findMatchingVoice(
-        /(YunJhe|YunJian|YunXia|雲哲|雲健|雲夏|Zhiwei|志偉|Danny).*zh[-_](TW|HK)/i
-      ) || findMatchingVoice(/(YunJhe|雲哲|Zhiwei|志偉|Danny)/i);
-
-    // 階梯 2：次選簡體中文男聲 (例如 macOS/iOS 內建之 Liang 梁、Bowen 博文；Windows 之 Yunxi 雲希、Kangkang 康康)
-    if (matchedVoice === undefined) {
-      matchedVoice = findMatchingVoice(
-        /(Liang|Bowen|Dawei|Yunxi|Yunyang|Kangkang|梁|博文|大衛|雲希|雲揚|康康).*zh/i
-      );
-    }
-
-    // 階梯 3：泛用男聲標籤 (如包含 'Male' 或 '男' 之中文語音)
-    if (matchedVoice === undefined) {
-      matchedVoice = findMatchingVoice(/(Male|男).*zh/i);
-    }
-
-    // 階梯 4（保底）：若設備完全無男聲，先排除已知女聲再尋找，若無才退回任何中文語音
-    if (matchedVoice === undefined) {
+  if (normalizedLocale.startsWith('zh') === true) {
+    if (gender === GENDER_MAP.male) {
+      // 階梯 1：優先繁體中文男聲 (zh-TW / zh-HK，例如 Windows 雲哲、志偉；macOS/iOS Danny)
       matchedVoice =
-        voices.find(
-          (voice) =>
-            /zh/i.test(voice.lang) === true &&
-            !/(HsiaoChen|HsiaoYu|Mei-Jia|Ting-Ting|Sin-ji|Yating|Hanhan|曉臻|曉雨|美佳|婷婷|善知|雅婷|涵涵|Female|女)/i.test(
-              voice.name
-            )
+        findMatchingVoice(
+          /(YunJhe|YunJian|YunXia|雲哲|雲健|雲夏|Zhiwei|志偉|Danny).*zh[-_](TW|HK)/i
+        ) || findMatchingVoice(/(YunJhe|雲哲|Zhiwei|志偉|Danny)/i);
+
+      // 階梯 2：次選簡體中文男聲 (例如 macOS/iOS 內建之 Liang 梁、Bowen 博文；Windows 之 Yunxi 雲希、Kangkang 康康)
+      if (matchedVoice === undefined) {
+        matchedVoice = findMatchingVoice(
+          /(Liang|Bowen|Dawei|Yunxi|Yunyang|Kangkang|梁|博文|大衛|雲希|雲揚|康康).*zh/i
+        );
+      }
+
+      // 階梯 3：泛用男聲標籤 (如包含 'Male' 或 '男' 之中文語音)
+      if (matchedVoice === undefined) {
+        matchedVoice = findMatchingVoice(/(Male|男).*zh/i);
+      }
+
+      // 階梯 4（保底）：若設備完全無男聲，先排除已知女聲再尋找，若無才退回任何中文語音
+      if (matchedVoice === undefined) {
+        matchedVoice =
+          voices.find(
+            (voice) =>
+              /zh/i.test(voice.lang) === true &&
+              !/(HsiaoChen|HsiaoYu|Mei-Jia|Ting-Ting|Sin-ji|Yating|Hanhan|曉臻|曉雨|美佳|婷婷|善知|雅婷|涵涵|Female|女)/i.test(
+                voice.name
+              )
+          ) ||
+          findMatchingVoice(/Microsoft.*zh[-_]TW/i) ||
+          findMatchingVoice(/zh[-_]TW/i) ||
+          findMatchingVoice(/^zh/i) ||
+          voices.find((voice) => /zh/i.test(voice.lang) === true);
+      }
+
+      return matchedVoice || null;
+    } else if (gender === GENDER_MAP.female) {
+      // 繁體中文女聲 (Windows: HsiaoChen, HsiaoYu, Yating; macOS/iOS: Mei-Jia)
+      matchedVoice =
+        findMatchingVoice(
+          /(HsiaoChen|HsiaoYu|Mei-Jia|Yating|Hanhan|曉臻|曉雨|美佳|雅婷|涵涵).*zh/i
         ) ||
+        findMatchingVoice(
+          /(Xiaoxiao|Xiaoyi|Ting-Ting|Sin-ji|曉曉|曉伊|婷婷|善知).*zh/i
+        ) ||
+        findMatchingVoice(/(Female|女).*zh/i);
+
+      return (
+        matchedVoice ||
         findMatchingVoice(/Microsoft.*zh[-_]TW/i) ||
         findMatchingVoice(/zh[-_]TW/i) ||
         findMatchingVoice(/^zh/i) ||
-        voices.find((voice) => /zh/i.test(voice.lang) === true);
+        voices.find((voice) => /zh/i.test(voice.lang) === true) ||
+        null
+      );
     }
 
-    return matchedVoice || null;
-  } else if (gender === GENDER_MAP.female) {
-    // 繁體中文女聲 (Windows: HsiaoChen, HsiaoYu, Yating; macOS/iOS: Mei-Jia)
-    matchedVoice =
-      findMatchingVoice(
-        /(HsiaoChen|HsiaoYu|Mei-Jia|Yating|Hanhan|曉臻|曉雨|美佳|雅婷|涵涵).*zh/i
-      ) ||
-      findMatchingVoice(
-        /(Xiaoxiao|Xiaoyi|Ting-Ting|Sin-ji|曉曉|曉伊|婷婷|善知).*zh/i
-      ) ||
-      findMatchingVoice(/(Female|女).*zh/i);
-
     return (
-      matchedVoice ||
       findMatchingVoice(/Microsoft.*zh[-_]TW/i) ||
       findMatchingVoice(/zh[-_]TW/i) ||
       findMatchingVoice(/^zh/i) ||
@@ -215,13 +230,48 @@ export function loadVoice(
     );
   }
 
-  return (
-    findMatchingVoice(/Microsoft.*zh[-_]TW/i) ||
-    findMatchingVoice(/zh[-_]TW/i) ||
-    findMatchingVoice(/^zh/i) ||
-    voices.find((voice) => /zh/i.test(voice.lang) === true) ||
-    null
-  );
+  // Dynamic match for any other custom locale (e.g. 'fr-FR', 'de-DE', 'es-ES')
+  const normalizedLangTag = normalizedLocale.replace(/_/g, '-');
+  const langPrefix = normalizedLangTag.split('-')[0];
+
+  const exactLocaleMatch =
+    voices.find(
+      (voice) =>
+        voice.lang.replace(/_/g, '-').toLowerCase() === normalizedLangTag &&
+        !/Google/i.test(voice.name)
+    ) ||
+    voices.find(
+      (voice) =>
+        voice.lang.replace(/_/g, '-').toLowerCase() === normalizedLangTag
+    );
+
+  if (exactLocaleMatch !== undefined) {
+    return exactLocaleMatch;
+  }
+
+  if (langPrefix !== '') {
+    const prefixLocaleMatch =
+      voices.find((voice) => {
+        const voiceLang = voice.lang.replace(/_/g, '-').toLowerCase();
+        return (
+          (voiceLang === langPrefix ||
+            voiceLang.startsWith(`${langPrefix}-`)) &&
+          !/Google/i.test(voice.name)
+        );
+      }) ||
+      voices.find((voice) => {
+        const voiceLang = voice.lang.replace(/_/g, '-').toLowerCase();
+        return (
+          voiceLang === langPrefix || voiceLang.startsWith(`${langPrefix}-`)
+        );
+      });
+
+    if (prefixLocaleMatch !== undefined) {
+      return prefixLocaleMatch;
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -318,6 +368,123 @@ export function localeVoice(
 }
 
 /**
+ * Extracts a neural voice ID string from a per-locale entry (fixed string or gender map).
+ */
+function extractVoiceFromGenderMap(
+  entry: NeuralVoiceGenderMap | undefined,
+  gender: Gender
+): string {
+  if (typeof entry === 'string') {
+    const trimmed = entry.trim();
+    if (trimmed !== '') {
+      return trimmed;
+    }
+    return '';
+  }
+  if (typeof entry === 'object' && entry !== null) {
+    const genderVoice = entry[gender];
+    if (typeof genderVoice === 'string' && genderVoice.trim() !== '') {
+      return genderVoice.trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * Resolves a neural voice identifier from a declarative `NeuralVoiceConfig` (string, JSON map, or resolver function)
+ * for the given locale and gender, falling back to built-in `localeVoice()`.
+ *
+ * Resolution priority:
+ * 1. Function resolver `(locale, gender) => voiceId`
+ * 2. Non-empty string (initial voice ID)
+ * 3. JSON object: exact locale key (case-insensitive) -> language prefix key -> flat gender key (`{ female, male }`)
+ * 4. Built-in `localeVoice(locale, gender)`
+ *
+ * @param config - Neural voice string, locale/gender JSON map, or resolver function.
+ * @param locale - Target language locale code (e.g. 'zh-TW', 'en-US', 'fr-FR').
+ * @param gender - Target character voice gender ('female' | 'male').
+ * @returns Resolved neural voice model identifier string.
+ */
+export function resolveNeuralVoice(
+  config?: NeuralVoiceConfig | null,
+  locale?: string,
+  gender: Gender = GENDER_MAP.female
+): string {
+  const resolvedLocale =
+    typeof locale === 'string' && locale.trim() !== ''
+      ? locale.trim()
+      : DEFAULT_LOCALE;
+  const resolvedGender: Gender =
+    typeof gender === 'string' && gender !== '' ? gender : GENDER_MAP.female;
+
+  if (typeof config === 'function') {
+    const dynamicVoice = config(resolvedLocale, resolvedGender);
+    if (typeof dynamicVoice === 'string' && dynamicVoice.trim() !== '') {
+      return dynamicVoice.trim();
+    }
+    return localeVoice(resolvedLocale, resolvedGender);
+  }
+
+  if (typeof config === 'string') {
+    const trimmed = config.trim();
+    if (trimmed !== '') {
+      return trimmed;
+    }
+    return localeVoice(resolvedLocale, resolvedGender);
+  }
+
+  if (
+    typeof config === 'object' &&
+    config !== null &&
+    Array.isArray(config) === false
+  ) {
+    const normalizedLocaleLower = resolvedLocale
+      .replace(/_/g, '-')
+      .toLowerCase();
+    const langPrefix = normalizedLocaleLower.split('-')[0];
+    const configKeys = Object.keys(config);
+
+    // 1. Exact locale key (case-insensitive)
+    const exactKey = configKeys.find(
+      (key) => key.replace(/_/g, '-').toLowerCase() === normalizedLocaleLower
+    );
+    if (typeof exactKey === 'string') {
+      const matched = extractVoiceFromGenderMap(
+        config[exactKey],
+        resolvedGender
+      );
+      if (matched !== '') {
+        return matched;
+      }
+    }
+
+    // 2. Language prefix key (e.g. 'fr' for 'fr-FR')
+    if (langPrefix !== '' && langPrefix !== normalizedLocaleLower) {
+      const prefixKey = configKeys.find(
+        (key) => key.replace(/_/g, '-').toLowerCase() === langPrefix
+      );
+      if (typeof prefixKey === 'string') {
+        const matched = extractVoiceFromGenderMap(
+          config[prefixKey],
+          resolvedGender
+        );
+        if (matched !== '') {
+          return matched;
+        }
+      }
+    }
+
+    // 3. Flat gender key (e.g. { female: '...', male: '...' })
+    const flatGenderEntry = config[resolvedGender];
+    if (typeof flatGenderEntry === 'string' && flatGenderEntry.trim() !== '') {
+      return flatGenderEntry.trim();
+    }
+  }
+
+  return localeVoice(resolvedLocale, resolvedGender);
+}
+
+/**
  * Creates and initializes the default Text-to-Speech (TTS) engine.
  * Manages neural voice API fetching, Web Audio playback, browser SpeechSynthesis fallback, and real-time lip sync viseme computation.
  *
@@ -330,27 +497,58 @@ export function initDefaultTTSEngine(
   const {
     ttsEndpoint = '',
     neuralVoice = '',
+    fetchAudio,
+    playbackRate,
+    isMuted,
     gender = GENDER_MAP.female,
-    locale = 'zh-TW',
-    onSpeakStart,
-    onSpeaking,
-    onSpeakEnd,
-    onSpeechWait,
-    onSpokenDisplayTextChange
+    locale = DEFAULT_LOCALE
   } = options;
 
-  const resolvedNeuralVoice =
-    typeof neuralVoice === 'string' && neuralVoice !== ''
+  let currentOnSpeakStart = options.onSpeakStart;
+  let currentOnSpeaking = options.onSpeaking;
+  let currentOnSpeakEnd = options.onSpeakEnd;
+  let currentOnSpeechWait = options.onSpeechWait;
+  let currentOnSpokenDisplayTextChange = options.onSpokenDisplayTextChange;
+
+  const customFetchAudio = typeof fetchAudio === 'function' ? fetchAudio : null;
+
+  // Preserve JSON map or function resolver across setLocale() / setGender().
+  // A plain string neuralVoice applies on initialization only, preserving built-in localeVoice() switching on locale/gender change.
+  const persistentVoiceConfig: NeuralVoiceConfig | null =
+    typeof neuralVoice === 'function' ||
+    (typeof neuralVoice === 'object' &&
+      neuralVoice !== null &&
+      Array.isArray(neuralVoice) === false)
       ? neuralVoice
-      : localeVoice(locale, gender);
+      : null;
+
+  const initialLocale =
+    typeof locale === 'string' && locale.trim() !== ''
+      ? locale.trim()
+      : DEFAULT_LOCALE;
+
+  const resolvedNeuralVoice = resolveNeuralVoice(
+    neuralVoice,
+    initialLocale,
+    gender
+  );
+
+  const resolvedPlaybackRate =
+    typeof playbackRate === 'number' &&
+    Number.isFinite(playbackRate) === true &&
+    playbackRate > 0
+      ? playbackRate
+      : 1.0;
+
+  const resolvedIsMuted = isMuted === true;
 
   const store = createBaseStore<InternalTTSEngineState>({
-    ttsEndpoint,
+    ttsEndpoint: typeof ttsEndpoint === 'string' ? ttsEndpoint : '',
     neuralVoice: resolvedNeuralVoice,
     gender,
-    locale,
+    locale: initialLocale,
     isSpeaking: false,
-    isMuted: false,
+    isMuted: resolvedIsMuted,
     speechQueue: [],
     audioCtx: null,
     browserVoice: null,
@@ -365,7 +563,7 @@ export function initDefaultTTSEngine(
     audioCacheKey: null,
     audioPrep: null,
     cachedAudioBuffer: null,
-    playbackRate: 1.0,
+    playbackRate: resolvedPlaybackRate,
     mouthTarget: 0.7,
     mouthValue: 0,
     audioMouth: 0,
@@ -375,6 +573,23 @@ export function initDefaultTTSEngine(
   const state = store.getState();
   const activeTTSAbortControllers = new Set<AbortController>();
   let activeUtterance: SpeechSynthesisUtterance | null = null;
+
+  const hasNeuralSource = (): boolean => {
+    if (customFetchAudio !== null) {
+      return true;
+    }
+    const currentEndpoint = store.getState().ttsEndpoint;
+    return typeof currentEndpoint === 'string' && currentEndpoint.trim() !== '';
+  };
+
+  store.subscribe('ttsEndpoint', (nextEndpoint: string) => {
+    if (typeof nextEndpoint === 'string' && nextEndpoint.trim() !== '') {
+      state.neuralDisabled = false;
+      state.audioCacheKey = null;
+      state.audioPrep = null;
+      state.cachedAudioBuffer = null;
+    }
+  });
 
   const buildAudioCacheKey = (targetText: string): string => {
     const currentState = store.getState();
@@ -464,8 +679,8 @@ export function initDefaultTTSEngine(
 
     speak(text: string, speakOptions: TTSSpeakOptions = {}): void {
       if (this.isMuted === true) {
-        if (typeof onSpeakEnd === 'function') {
-          onSpeakEnd();
+        if (typeof currentOnSpeakEnd === 'function') {
+          currentOnSpeakEnd();
         }
         return;
       }
@@ -473,9 +688,9 @@ export function initDefaultTTSEngine(
       const safeText = (typeof text === 'string' ? text : '').slice(0, 600);
       if (
         speakOptions.updateDisplay !== false &&
-        typeof onSpokenDisplayTextChange === 'function'
+        typeof currentOnSpokenDisplayTextChange === 'function'
       ) {
-        onSpokenDisplayTextChange(safeText);
+        currentOnSpokenDisplayTextChange(safeText);
       }
 
       const speechSequenceId = this.beginSpeech ? this.beginSpeech() : 1;
@@ -572,7 +787,11 @@ export function initDefaultTTSEngine(
       const currentLocale = store.getState().locale;
       store.setState({
         gender: newGender,
-        neuralVoice: localeVoice(currentLocale, newGender),
+        neuralVoice: resolveNeuralVoice(
+          persistentVoiceConfig,
+          currentLocale,
+          newGender
+        ),
         browserVoice: loadVoice(newGender, currentLocale)
       });
     },
@@ -581,26 +800,78 @@ export function initDefaultTTSEngine(
       const currentLocale = store.getState().locale;
       return typeof currentLocale === 'string' && currentLocale !== ''
         ? currentLocale
-        : 'zh-TW';
+        : DEFAULT_LOCALE;
     },
 
     setLocale(localeStr: string): void {
-      const targetLocale = typeof localeStr === 'string' ? localeStr : '';
-      const matchedLocale =
-        ['zh-TW', 'en-US', 'ja-JP', 'ko-KR'].find(
-          (supportedLocale) =>
-            supportedLocale.toLowerCase() === targetLocale.toLowerCase()
-        ) || 'zh-TW';
+      const trimmedLocale =
+        typeof localeStr === 'string' ? localeStr.trim() : '';
+      const builtInMatched = SUPPORTED_LOCALES.find(
+        (supportedLocale) =>
+          supportedLocale.toLowerCase() === trimmedLocale.toLowerCase()
+      );
+      const nextLocale =
+        typeof builtInMatched === 'string'
+          ? builtInMatched
+          : trimmedLocale !== ''
+            ? trimmedLocale
+            : DEFAULT_LOCALE;
       const currentGender = store.getState().gender;
       store.setState({
-        locale: matchedLocale,
-        neuralVoice: localeVoice(matchedLocale, currentGender),
-        browserVoice: loadVoice(currentGender, matchedLocale)
+        locale: nextLocale,
+        neuralVoice: resolveNeuralVoice(
+          persistentVoiceConfig,
+          nextLocale,
+          currentGender
+        ),
+        browserVoice: loadVoice(currentGender, nextLocale)
       });
     },
 
+    get onSpeakStart() {
+      return currentOnSpeakStart;
+    },
+    set onSpeakStart(listener: ((audioText?: string) => void) | undefined) {
+      currentOnSpeakStart =
+        typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onSpeaking() {
+      return currentOnSpeaking;
+    },
+    set onSpeaking(listener: ((audioText?: string) => void) | undefined) {
+      currentOnSpeaking = typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onSpeakEnd() {
+      return currentOnSpeakEnd;
+    },
+    set onSpeakEnd(listener: (() => void) | undefined) {
+      currentOnSpeakEnd = typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onSpeechWait() {
+      return currentOnSpeechWait;
+    },
+    set onSpeechWait(
+      listener: ((speechSequenceId?: number) => void) | undefined
+    ) {
+      currentOnSpeechWait =
+        typeof listener === 'function' ? listener : undefined;
+    },
+
+    get onSpokenDisplayTextChange() {
+      return currentOnSpokenDisplayTextChange;
+    },
+    set onSpokenDisplayTextChange(
+      listener: ((text: string) => void) | undefined
+    ) {
+      currentOnSpokenDisplayTextChange =
+        typeof listener === 'function' ? listener : undefined;
+    },
+
     preloadAudio(text: string): Promise<AudioBuffer | null> {
-      if (state.neuralDisabled === true) {
+      if (state.neuralDisabled === true || hasNeuralSource() === false) {
         return Promise.resolve(null);
       }
       const currentState = store.getState();
@@ -663,7 +934,10 @@ export function initDefaultTTSEngine(
   const fetchTTSBuffer = async (
     text: string,
     isPersistent: boolean = false
-  ): Promise<AudioBuffer> => {
+  ): Promise<AudioBuffer | null> => {
+    if (hasNeuralSource() === false) {
+      return null;
+    }
     const audioContext = await getAudioContext();
     if (audioContext === null) {
       throw new Error('AudioContext not available');
@@ -673,9 +947,29 @@ export function initDefaultTTSEngine(
     if (isPersistent !== true) {
       activeTTSAbortControllers.add(abortController);
     }
-    const querySeparator =
-      currentState.ttsEndpoint.indexOf('?') < 0 ? '?' : '&';
     try {
+      if (customFetchAudio !== null) {
+        const customArrayBuffer = await customFetchAudio(text, {
+          voice: currentState.neuralVoice,
+          locale: currentState.locale,
+          gender: currentState.gender,
+          endpoint: currentState.ttsEndpoint,
+          signal: abortController.signal
+        });
+        if (customArrayBuffer === null) {
+          return null;
+        }
+        if (
+          customArrayBuffer instanceof ArrayBuffer === false ||
+          customArrayBuffer.byteLength === 0
+        ) {
+          throw new Error('audio too small');
+        }
+        return await audioContext.decodeAudioData(customArrayBuffer);
+      }
+
+      const querySeparator =
+        currentState.ttsEndpoint.indexOf('?') < 0 ? '?' : '&';
       const response = await fetch(
         currentState.ttsEndpoint +
           querySeparator +
@@ -701,7 +995,11 @@ export function initDefaultTTSEngine(
   };
 
   const prefetchSpeech = (speechSequenceId: number): void => {
-    if (speechSequenceId !== state.speakSeq || state.neuralDisabled === true) {
+    if (
+      speechSequenceId !== state.speakSeq ||
+      state.neuralDisabled === true ||
+      hasNeuralSource() === false
+    ) {
       return;
     }
     for (const queueItem of state.speechQueue.slice(0, 2)) {
@@ -764,12 +1062,12 @@ export function initDefaultTTSEngine(
     const safeText = typeof text === 'string' ? text : '';
     if (currentState.hasStartedSpeaking !== true) {
       currentState.hasStartedSpeaking = true;
-      if (typeof onSpeakStart === 'function') {
-        onSpeakStart(safeText);
+      if (typeof currentOnSpeakStart === 'function') {
+        currentOnSpeakStart(safeText);
       }
     }
-    if (typeof onSpeaking === 'function') {
-      onSpeaking(safeText);
+    if (typeof currentOnSpeaking === 'function') {
+      currentOnSpeaking(safeText);
     }
 
     function runAudioVisualizationLoop(): void {
@@ -943,12 +1241,12 @@ export function initDefaultTTSEngine(
       const safeText = typeof text === 'string' ? text : '';
       if (currentState.hasStartedSpeaking !== true) {
         currentState.hasStartedSpeaking = true;
-        if (typeof onSpeakStart === 'function') {
-          onSpeakStart(safeText);
+        if (typeof currentOnSpeakStart === 'function') {
+          currentOnSpeakStart(safeText);
         }
       }
-      if (typeof onSpeaking === 'function') {
-        onSpeaking(safeText);
+      if (typeof currentOnSpeaking === 'function') {
+        currentOnSpeaking(safeText);
       }
       currentState.speakBrowserTimer = setTimeout(() => {
         try {
@@ -980,13 +1278,13 @@ export function initDefaultTTSEngine(
     if (speechItem === undefined) {
       if (state.speechEnded === true) {
         store.setState({ isSpeaking: false });
-        if (typeof onSpeakEnd === 'function') {
-          onSpeakEnd();
+        if (typeof currentOnSpeakEnd === 'function') {
+          currentOnSpeakEnd();
         }
       } else {
         store.setState({ isSpeaking: false });
-        if (typeof onSpeechWait === 'function') {
-          onSpeechWait(speechSequenceId);
+        if (typeof currentOnSpeechWait === 'function') {
+          currentOnSpeechWait(speechSequenceId);
         }
       }
       return;
@@ -1020,7 +1318,11 @@ export function initDefaultTTSEngine(
     }
 
     let audioBuffer: AudioBuffer | null = null;
-    if (state.neuralDisabled !== true && speechItem.error === null) {
+    if (
+      state.neuralDisabled !== true &&
+      hasNeuralSource() === true &&
+      speechItem.error === null
+    ) {
       if (
         state.audioCacheKey === itemCacheKey &&
         state.cachedAudioBuffer !== null

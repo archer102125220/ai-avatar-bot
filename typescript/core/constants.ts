@@ -1212,6 +1212,7 @@ export const DEFAULT_2D_MOTION_ALIASES: Record<string, string[]> = {
 // I18n Constants & Types Re-export (二次導出：單一真實來源為 ./i18n/constants 與 ./i18n/types)
 // ============================================================================
 export {
+  LOCALE_MAP,
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   LOCALE_LABELS,

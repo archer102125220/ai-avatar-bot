@@ -16,6 +16,7 @@ import { createBaseStore } from '@/core/store';
 import {
   AVATAR_MODE_MAP,
   DEFAULT_AVATAR_MODE,
+  DEFAULT_LOCALE,
   GENDER_MAP,
   DEFAULT_GENDER,
   DEFAULT_ENABLE_MODEL_DROP,
@@ -316,7 +317,7 @@ export function normalizeOptions(
       rawEnableSkinModeToggle = DEFAULT_ENABLE_SKIN_MODE_TOGGLE,
     isMinimal = false,
     isIframe = false,
-    locale = 'zh-TW',
+    locale = DEFAULT_LOCALE,
     gender = '',
     brainGender = null,
     speechGender = null,
@@ -394,7 +395,8 @@ export function normalizeOptions(
   }
 
   const defaultI18nOptions = {
-    locale: typeof locale === 'string' && locale !== '' ? locale : 'zh-TW',
+    locale:
+      typeof locale === 'string' && locale !== '' ? locale : DEFAULT_LOCALE,
     messages: rawOptions.i18nMessages,
     localeLabels: rawOptions.localeLabels
   };
@@ -460,7 +462,7 @@ export function normalizeOptions(
       ? i18nEngine.locale
       : typeof locale === 'string' && locale !== ''
         ? locale
-        : 'zh-TW';
+        : DEFAULT_LOCALE;
 
   const safeSpeechGender: Gender | null =
     typeof speechGender === 'string' &&

@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, LOCALE_MAP } from '@/core/constants';
 import { createBaseStore } from '@/core/store';
 import type {
   ISpeechRecognition,
@@ -46,7 +47,7 @@ export function validateSTTEngine(engine: unknown): {
  * Default localized message dictionary for the STT engine.
  */
 export const DEFAULT_STT_MESSAGES: Record<string, Record<string, string>> = {
-  'zh-TW': {
+  [LOCALE_MAP.ZH_TW]: {
     unsupported: '你的瀏覽器不支援語音辨識，建議用 Chrome 開喔。',
     requestPermission: '正在取得麥克風權限…',
     micError: '無法啟動語音功能，請檢查麥克風與瀏覽器設定。',
@@ -58,7 +59,7 @@ export const DEFAULT_STT_MESSAGES: Record<string, Record<string, string>> = {
     bgStop: '頁面進入背景，即時語音已停止。',
     noSpeechAbort: '連續幾次沒有聽到聲音，即時對話已暫停。'
   },
-  'en-US': {
+  [LOCALE_MAP.EN_US]: {
     unsupported:
       'Your browser does not support speech recognition. Chrome is recommended.',
     requestPermission: 'Requesting microphone permission...',
@@ -72,7 +73,7 @@ export const DEFAULT_STT_MESSAGES: Record<string, Record<string, string>> = {
     bgStop: 'Page entered background, voice session stopped.',
     noSpeechAbort: 'No speech detected multiple times, voice session paused.'
   },
-  'ja-JP': {
+  [LOCALE_MAP.JA_JP]: {
     unsupported:
       'お使いのブラウザは音声認識に対応していません。Chromeをお勧めします。',
     requestPermission: 'マイクの権限を取得中…',
@@ -86,7 +87,7 @@ export const DEFAULT_STT_MESSAGES: Record<string, Record<string, string>> = {
     bgStop: 'バックグラウンドに移動したため、音声対話を停止しました。',
     noSpeechAbort: '音声が検出されなかったため、対話を一時停止しました。'
   },
-  'ko-KR': {
+  [LOCALE_MAP.KO_KR]: {
     unsupported:
       '현재 브라우저는 음성 인식을 지원하지 않습니다. Chrome 브라우저를 권장합니다.',
     requestPermission: '마이크 권한 요청 중…',
@@ -117,13 +118,15 @@ export function getSttMessage(
   params: Record<string, unknown> = {}
 ): string {
   const currentLocale =
-    typeof locale === 'string' && locale !== '' ? locale : 'zh-TW';
+    typeof locale === 'string' && locale !== '' ? locale : DEFAULT_LOCALE;
   const targetKey = typeof key === 'string' ? key : '';
   const messageDictionary =
-    DEFAULT_STT_MESSAGES[currentLocale] || DEFAULT_STT_MESSAGES['zh-TW'] || {};
+    DEFAULT_STT_MESSAGES[currentLocale] ||
+    DEFAULT_STT_MESSAGES[DEFAULT_LOCALE] ||
+    {};
   let formattedMessage =
     messageDictionary[targetKey] ||
-    DEFAULT_STT_MESSAGES['zh-TW']?.[targetKey] ||
+    DEFAULT_STT_MESSAGES[DEFAULT_LOCALE]?.[targetKey] ||
     targetKey;
   if (typeof params === 'object' && params !== null) {
     for (const paramKey in params) {
@@ -178,11 +181,11 @@ export function initDefaultSTTEngine(
     getAssistantActive,
     getSpeechDuration,
     getContinuousSession,
-    locale = 'zh-TW'
+    locale = DEFAULT_LOCALE
   } = options;
 
   const initialLocale =
-    typeof locale === 'string' && locale !== '' ? locale : 'zh-TW';
+    typeof locale === 'string' && locale !== '' ? locale : DEFAULT_LOCALE;
 
   const store = createBaseStore<InternalSTTEngineState>({
     micStream: null,
@@ -376,12 +379,14 @@ export function initDefaultSTTEngine(
       const currentLocale = state.locale || store.getState().locale;
       return typeof currentLocale === 'string' && currentLocale !== ''
         ? currentLocale
-        : 'zh-TW';
+        : DEFAULT_LOCALE;
     },
 
     setLocale(newLocale: string): void {
       const targetLocale =
-        typeof newLocale === 'string' && newLocale !== '' ? newLocale : 'zh-TW';
+        typeof newLocale === 'string' && newLocale !== ''
+          ? newLocale
+          : DEFAULT_LOCALE;
       state.locale = targetLocale;
       store.setState({ locale: targetLocale });
       if (typeof state.recognition === 'object' && state.recognition !== null) {
@@ -452,7 +457,7 @@ export function initDefaultSTTEngine(
       const recognitionInstance = new SpeechRecognition();
       recognitionInstance.continuous = false;
       recognitionInstance.interimResults = true;
-      recognitionInstance.lang = engine.locale || 'zh-TW';
+      recognitionInstance.lang = engine.locale || DEFAULT_LOCALE;
       recognitionInstance.maxAlternatives = 1;
 
       recognitionInstance.onstart = (): void => {

@@ -2,6 +2,7 @@ import {
   AVATAR_MODE_MAP,
   BRAIN_ENGINE_TYPE_MAP,
   DEFAULT_AVATAR_MODE,
+  DEFAULT_LOCALE,
   REASONING_MODE_MAP,
   DATA_FENCE_TAG_MAP
 } from '@/core/constants';
@@ -37,11 +38,15 @@ export function getBrainMessage(
   if (typeof engine?.i18nEngine?.t === 'function') {
     return engine.i18nEngine.t(key, params);
   }
-  const locale = engine?.locale || 'zh-TW';
+  const locale = engine?.locale || DEFAULT_LOCALE;
   const localeDictionary =
-    DEFAULT_I18N_MESSAGES[locale] || DEFAULT_I18N_MESSAGES['zh-TW'] || {};
+    DEFAULT_I18N_MESSAGES[locale] ||
+    DEFAULT_I18N_MESSAGES[DEFAULT_LOCALE] ||
+    {};
   const messageValue =
-    localeDictionary[key] || DEFAULT_I18N_MESSAGES['zh-TW']?.[key] || key;
+    localeDictionary[key] ||
+    DEFAULT_I18N_MESSAGES[DEFAULT_LOCALE]?.[key] ||
+    key;
   if (typeof messageValue === 'string') {
     return formatParams(messageValue, params);
   }
@@ -67,7 +72,7 @@ export async function getWelcomeText(
   brainEngine: BrainEngine | Record<string, unknown> | null | undefined
 ): Promise<string> {
   const engine = brainEngine as Partial<BrainEngine> | undefined;
-  const locale = engine?.locale || 'zh-TW';
+  const locale = engine?.locale || DEFAULT_LOCALE;
   const templateContext = {
     name: engine?.memory?.data?.name,
     locale
@@ -236,7 +241,7 @@ export function resolveAutoContinuePrompt(
   accumulatedText = ''
 ): string {
   const engine = brainEngine as Partial<BrainEngine> | undefined;
-  const locale = engine?.locale || 'zh-TW';
+  const locale = engine?.locale || DEFAULT_LOCALE;
   let defaultPrompt =
     '請接著你剛才尚未說完的內容，緊接著繼續往下說，不要重複前面的句子。';
   if (/en/i.test(locale)) {
@@ -288,7 +293,7 @@ export function resolveAutoContinuePrompt(
  * @param locale - Locale identifier.
  * @returns Localized thinking directive string.
  */
-export function getReasoningPromptDirective(locale = 'zh-TW'): string {
+export function getReasoningPromptDirective(locale = DEFAULT_LOCALE): string {
   if (/en/i.test(locale)) {
     return [
       '[Thinking Format Requirements]',
@@ -618,7 +623,7 @@ export function buildDefaultLLMMessages(
   engineType: string = BRAIN_ENGINE_TYPE_MAP.AI_PROVIDER
 ): Promise<LLMMessage[]> | LLMMessage[] {
   const engine = brainEngine as Partial<BrainEngine>;
-  const locale = engine?.locale || 'zh-TW';
+  const locale = engine?.locale || DEFAULT_LOCALE;
   const resolvedLimit =
     typeof engine.knowledgeLimit === 'number' &&
     Number.isFinite(engine.knowledgeLimit) === true

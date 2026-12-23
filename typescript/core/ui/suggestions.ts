@@ -1,5 +1,5 @@
 import { resolveLocalized } from '@/core/i18n';
-import { AVATAR_MODE_MAP } from '@/core/constants';
+import { AVATAR_MODE_MAP, DEFAULT_LOCALE } from '@/core/constants';
 import type { UiContext } from './types';
 
 /**
@@ -26,7 +26,7 @@ export function renderSuggestions(context: UiContext | null = null): void {
       ? context.locale
       : typeof i18n?.locale === 'string' && i18n.locale !== ''
         ? i18n.locale
-        : 'zh-TW';
+        : DEFAULT_LOCALE;
 
   const templateContext = { locale, avatarMode: context?.avatarMode };
 

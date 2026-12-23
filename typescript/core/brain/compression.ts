@@ -10,7 +10,8 @@ import {
   DEFAULT_SUMMARY_RECENT_TURNS,
   DEFAULT_SUMMARY_MAX_CHARS,
   CHAT_ROLE_MAP,
-  BRAIN_ENGINE_TYPE_MAP
+  BRAIN_ENGINE_TYPE_MAP,
+  DEFAULT_LOCALE
 } from '@/core/constants';
 import type { BrainCompressionOptions, LLMMessage } from './types';
 
@@ -369,7 +370,7 @@ export function slidingWindowCompressor({
 export async function generateRollingSummary({
   oldSummary = '',
   newTurns = [],
-  locale = 'zh-TW',
+  locale = DEFAULT_LOCALE,
   llmChat = null,
   customGenerator = null
 }: {

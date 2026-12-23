@@ -1,4 +1,4 @@
-import { SUPPORTED_LOCALES } from '@/core/i18n';
+import { DEFAULT_LOCALE, LOCALE_MAP, SUPPORTED_LOCALES } from '@/core/i18n';
 import { STATE_MAP, AVATAR_MODE_MAP } from '@/core/constants';
 import { assignPropertySafely } from '@/core/utils';
 import { setHistoryOpen, renderHistory } from './history';
@@ -183,9 +183,9 @@ export function bindUiEvent(context: UiContext | null = null): void {
 
   if (uiDom.langButtonEl instanceof HTMLElement) {
     uiDom.langButtonEl.onclick = () => {
-      const locales = SUPPORTED_LOCALES || ['zh-TW', 'en-US', 'ja-JP', 'ko-KR'];
+      const locales = SUPPORTED_LOCALES;
       const currentLocale =
-        context.locale || context.i18nEngine?.locale || 'zh-TW';
+        context.locale || context.i18nEngine?.locale || DEFAULT_LOCALE;
       const nextLocale =
         locales[(locales.indexOf(currentLocale) + 1) % locales.length];
 
@@ -201,11 +201,11 @@ export function bindUiEvent(context: UiContext | null = null): void {
       uiDom.toast?.(
         typeof context.i18nEngine?.t === 'function'
           ? context.i18nEngine.t('ui.lang.statusText')
-          : nextLocale === 'en-US'
+          : nextLocale === LOCALE_MAP.EN_US
             ? 'Language: English'
-            : nextLocale === 'ja-JP'
+            : nextLocale === LOCALE_MAP.JA_JP
               ? '言語：日本語'
-              : nextLocale === 'ko-KR'
+              : nextLocale === LOCALE_MAP.KO_KR
                 ? '언어: 한국어'
                 : '語言：繁體中文'
       );

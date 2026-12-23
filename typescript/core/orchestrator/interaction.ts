@@ -1,4 +1,4 @@
-import { AVATAR_MODE_MAP } from '@/core/constants';
+import { AVATAR_MODE_MAP, DEFAULT_LOCALE } from '@/core/constants';
 import { resolveLocalized } from '@/core/i18n';
 import { assignPropertySafely } from '@/core/utils';
 import { callOptionEvent } from './options';
@@ -76,7 +76,7 @@ export function createTapAvatarHandler({
         ? i18nEngine.locale
         : typeof stateLocale === 'string' && stateLocale !== ''
           ? stateLocale
-          : 'zh-TW';
+          : DEFAULT_LOCALE;
     const currentAvatarMode = String(rootStore.getState().avatarMode || '');
     const templateContext = {
       isMemoryEnabled: brainEngine?.memory?.enabled,

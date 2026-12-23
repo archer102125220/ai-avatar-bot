@@ -8,6 +8,7 @@ import {
   STATE_MAP,
   AVATAR_MODE_MAP,
   DEFAULT_AVATAR_MODE,
+  DEFAULT_LOCALE,
   DEFAULT_LLM_FALLBACK_MODEL,
   DEFAULT_LLM_MAX_TOKENS,
   DEFAULT_ENABLE_MEMORY,
@@ -255,7 +256,7 @@ export async function initBrainEngine(
       ? locale
       : typeof i18nEngine?.locale === 'string' && i18nEngine.locale !== ''
         ? i18nEngine.locale
-        : 'zh-TW';
+        : DEFAULT_LOCALE;
 
   const resolvedWebLlmModel =
     typeof webLlmModel === 'string' && webLlmModel !== ''
@@ -1068,7 +1069,7 @@ export function getCompanionFallbackResponse(
   question: string
 ): string {
   const engine = brainEngine as Partial<BrainEngine> & Record<string, unknown>;
-  const locale = engine?.locale || 'zh-TW';
+  const locale = engine?.locale || DEFAULT_LOCALE;
   const name =
     (engine?.memory?.data as { name?: string } | undefined)?.name || '';
   const templateContext = { question, name, locale };
@@ -1148,7 +1149,7 @@ export function getRetrievalAnswer(
   rawQuestion: string
 ): string {
   const engine = brainEngine as Partial<BrainEngine> & Record<string, unknown>;
-  const locale = engine?.locale || 'zh-TW';
+  const locale = engine?.locale || DEFAULT_LOCALE;
   const question = (rawQuestion || '').trim();
   if (question === '') {
     if (/en/i.test(locale)) {
