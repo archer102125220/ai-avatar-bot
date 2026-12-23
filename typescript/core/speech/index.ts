@@ -8,8 +8,7 @@ import { assignPropertySafely } from '@/core/utils';
 import type { Gender } from '@/core/types';
 import { getSttMessage, initDefaultSTTEngine, validateSTTEngine } from './stt';
 import {
-  splitSentences,
-  localeVoice,
+  resolveNeuralVoice,
   initDefaultTTSEngine,
   validateTTSEngine
 } from './tts';
@@ -19,19 +18,12 @@ import type {
   SpeechEngineState,
   STTEngine,
   TTSEngine,
+  TTSEngineOptions,
   TTSSpeakOptions,
   SpokenAudioState
 } from './types';
 
 export * from './types';
-export {
-  validateTTSEngine,
-  validateSTTEngine,
-  initDefaultSTTEngine,
-  initDefaultTTSEngine,
-  splitSentences,
-  getSttMessage
-};
 export * from './tts';
 export * from './stt';
 
@@ -83,30 +75,18 @@ export function validateSpeechEngine(engine: unknown): {
  * @returns Array of sentences ready for TTS synthesis.
  */
 export function drainSentences(
-  state: { buf?: string; sentenceBuffer?: string },
+  state: { sentenceBuffer: string },
   force: boolean = false
 ): string[] {
-  if (typeof state !== 'object' || state === null) {
+  if (
+    typeof state !== 'object' ||
+    state === null ||
+    typeof state.sentenceBuffer !== 'string'
+  ) {
     return [];
   }
 
-  const getSentenceBuffer = (): string =>
-    typeof state.buf === 'string'
-      ? state.buf
-      : typeof state.sentenceBuffer === 'string'
-        ? state.sentenceBuffer
-        : '';
-
-  const setSentenceBuffer = (value: string): void => {
-    if (typeof state.buf === 'string') {
-      state.buf = value;
-    }
-    if (typeof state.sentenceBuffer === 'string') {
-      state.sentenceBuffer = value;
-    }
-  };
-
-  let sentenceBuffer = getSentenceBuffer();
+  let sentenceBuffer = state.sentenceBuffer;
   const extractedSentences: string[] = [];
 
   while (sentenceBuffer.length > 0) {
@@ -156,7 +136,7 @@ export function drainSentences(
     sentenceBuffer = '';
   }
 
-  setSentenceBuffer(sentenceBuffer);
+  state.sentenceBuffer = sentenceBuffer;
   return extractedSentences;
 }
 
@@ -185,7 +165,14 @@ export interface InternalSpeechEngine extends SpeechEngine {
 export async function initSpeechEngine(
   options: SpeechEngineOptions = {}
 ): Promise<SpeechEngine> {
-  const { customEngines = {}, ttsEndpoint, neuralVoice } = options;
+  const {
+    customEngines = {},
+    ttsEndpoint,
+    neuralVoice,
+    ttsFetchAudio,
+    playbackRate,
+    isMuted
+  } = options;
   let sttEngine: STTEngine | null = null;
   let ttsEngine: TTSEngine | null = null;
 
@@ -201,10 +188,23 @@ export async function initSpeechEngine(
       ? options.locale
       : DEFAULT_LOCALE;
 
-  const resolvedNeuralVoice =
-    typeof neuralVoice === 'string' && neuralVoice !== ''
-      ? neuralVoice
-      : localeVoice(resolvedLocale, resolvedGender);
+  const resolvedTtsEndpoint =
+    typeof ttsEndpoint === 'string' ? ttsEndpoint : DEFAULT_TTS_ENDPOINT;
+
+  const resolvedNeuralVoice = resolveNeuralVoice(
+    neuralVoice,
+    resolvedLocale,
+    resolvedGender
+  );
+
+  const resolvedIsMuted = isMuted === true;
+
+  const resolvedPlaybackRate =
+    typeof playbackRate === 'number' &&
+    Number.isFinite(playbackRate) === true &&
+    playbackRate > 0
+      ? playbackRate
+      : 1.0;
 
   const store = createBaseStore<InternalSpeechStoreState>({
     isSpeaking: false,
@@ -216,14 +216,11 @@ export async function initSpeechEngine(
       options: {}
     },
     gender: resolvedGender,
-    ttsEndpoint:
-      typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
-        ? ttsEndpoint
-        : DEFAULT_TTS_ENDPOINT,
+    ttsEndpoint: resolvedTtsEndpoint,
     neuralVoice: resolvedNeuralVoice,
     speakSeq: 0,
-    isMuted: false,
-    playbackRate: 1.0,
+    isMuted: resolvedIsMuted,
+    playbackRate: resolvedPlaybackRate,
     isContinuousSession: false,
     isProcessing: false,
     assistantSpeechStartedAt: 0,
@@ -345,6 +342,18 @@ export async function initSpeechEngine(
     }
   });
 
+  store.subscribe('ttsEndpoint', (newEndpoint: string) => {
+    const resolvedEndpoint = typeof newEndpoint === 'string' ? newEndpoint : '';
+    if (
+      ttsEngine !== null &&
+      typeof ttsEngine.setState === 'function' &&
+      (typeof ttsEngine.getState !== 'function' ||
+        ttsEngine.getState()?.ttsEndpoint !== resolvedEndpoint)
+    ) {
+      ttsEngine.setState({ ttsEndpoint: resolvedEndpoint });
+    }
+  });
+
   store.subscribe('neuralVoice', (newVoice?: string) => {
     const resolvedVoice = newVoice || '';
     if (
@@ -379,19 +388,23 @@ export async function initSpeechEngine(
   });
 
   // --- TTS Setup ---
-  const ttsOptions = {
-    ttsEndpoint:
-      typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
-        ? ttsEndpoint
-        : DEFAULT_TTS_ENDPOINT,
-    neuralVoice: resolvedNeuralVoice,
+  const ttsOptions: TTSEngineOptions = {
+    ttsEndpoint: resolvedTtsEndpoint,
+    neuralVoice:
+      typeof neuralVoice !== 'undefined' ? neuralVoice : resolvedNeuralVoice,
+    fetchAudio: typeof ttsFetchAudio === 'function' ? ttsFetchAudio : undefined,
+    playbackRate: resolvedPlaybackRate,
+    isMuted: resolvedIsMuted,
     gender: store.getState().gender,
     locale: store.getState().locale,
     onSpokenDisplayTextChange: (audioText?: string) => {
       store.setState({ spokenDisplayText: audioText || '' });
     },
     onSpeakStart: (audioText?: string) => {
-      store.setState({ isSpeaking: true });
+      store.setState({
+        isSpeaking: true,
+        assistantSpeechStartedAt: performance.now()
+      });
       if (
         isSpokenAudioStateDispatching === true ||
         (spokenAudioStartNotifiedSeq !== null &&
@@ -456,8 +469,17 @@ export async function initSpeechEngine(
   syncNeuralVoiceFromTts();
 
   if (typeof ttsEngine.subscribe === 'function') {
+    let prevTtsSpeaking = ttsEngine.isSpeaking === true;
     ttsEngine.subscribe('isSpeaking', (isSpeakingState: boolean) => {
-      store.setState({ isSpeaking: isSpeakingState });
+      const nextSpeaking = isSpeakingState === true;
+      const updates: Partial<InternalSpeechStoreState> = {
+        isSpeaking: nextSpeaking
+      };
+      if (prevTtsSpeaking === false && nextSpeaking === true) {
+        updates.assistantSpeechStartedAt = performance.now();
+      }
+      prevTtsSpeaking = nextSpeaking;
+      store.setState(updates);
     });
   }
 
@@ -465,6 +487,14 @@ export async function initSpeechEngine(
     subscribe: store.subscribe,
     getState: store.getState,
     setState: store.setState,
+
+    get ttsEngine(): TTSEngine | null {
+      return ttsEngine;
+    },
+
+    get sttEngine(): STTEngine | null {
+      return sttEngine;
+    },
 
     get gender(): Gender {
       return store.getState().gender;

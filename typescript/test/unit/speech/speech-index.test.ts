@@ -51,15 +51,18 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
 
   describe('drainSentences', () => {
     it('should handle null or invalid state', () => {
-      expect(drainSentences(null as unknown as { buf?: string })).toEqual([]);
-      expect(drainSentences(undefined as unknown as { buf?: string })).toEqual(
-        []
-      );
+      expect(
+        drainSentences(null as unknown as { sentenceBuffer: string })
+      ).toEqual([]);
+      expect(
+        drainSentences(undefined as unknown as { sentenceBuffer: string })
+      ).toEqual([]);
     });
 
     it('should drain completed sentences ending with Chinese and English punctuation', () => {
       const state = {
-        buf: '你好呀！今天想聊什麼呢？Hello there. How are you?剩餘未結束'
+        sentenceBuffer:
+          '你好呀！今天想聊什麼呢？Hello there. How are you?剩餘未結束'
       };
       const sentences = drainSentences(state, false);
 
@@ -69,19 +72,20 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
         'Hello there.',
         'How are you?'
       ]);
-      expect(state.buf).toBe('剩餘未結束');
+      expect(state.sentenceBuffer).toBe('剩餘未結束');
     });
 
     it('should split at comma if buffer length >= 40 and comma index >= 12', () => {
       const state = {
-        buf: '這是一段非常長的句子並且超過了四十個字元的長度，這是逗號後面的後半段文字繼續延長'
+        sentenceBuffer:
+          '這是一段非常長的句子並且超過了四十個字元的長度，這是逗號後面的後半段文字繼續延長'
       };
       const sentences = drainSentences(state, false);
       expect(sentences.length).toBeGreaterThanOrEqual(1);
     });
 
     it('should cut at 80 characters if buffer length >= 80 without punctuation', () => {
-      const state = { buf: '長'.repeat(85) };
+      const state = { sentenceBuffer: '長'.repeat(85) };
       const sentences = drainSentences(state, false);
       expect(sentences.length).toBeGreaterThanOrEqual(1);
     });
@@ -583,18 +587,14 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       engine.endSpeech(seq);
       expect(endSpeechSpy).toHaveBeenCalledWith(seq);
 
-      // Test drainSentences with state having only sentenceBuffer or buf
-      const state1 = { buf: '文字。' };
+      // Test drainSentences with sentenceBuffer
+      const state1 = { sentenceBuffer: '文字。' };
       drainSentences(state1, false);
-      expect(state1.buf).toBe('');
-
-      const state2 = { sentenceBuffer: '文字。' };
-      drainSentences(state2, false);
-      expect(state2.sentenceBuffer).toBe('');
+      expect(state1.sentenceBuffer).toBe('');
 
       // Comma index < 12 with length >= 40
-      const state3 = { buf: '123,45' + 'a'.repeat(40) };
-      const sentences = drainSentences(state3, false);
+      const state2 = { sentenceBuffer: '123,45' + 'a'.repeat(40) };
+      const sentences = drainSentences(state2, false);
       expect(sentences).toEqual([]);
     });
 
