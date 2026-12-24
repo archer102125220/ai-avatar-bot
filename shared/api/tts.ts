@@ -25,11 +25,66 @@ const VOICES = new Set([
   'zh-TW-HsiaoYuNeural',
   'zh-TW-YunJheNeural',
   'zh-CN-XiaoxiaoNeural',
+  'zh-CN-YunxiNeural',
   'en-US-AriaNeural',
   'en-US-JennyNeural',
+  'en-US-GuyNeural',
   'ja-JP-NanamiNeural',
-  'ko-KR-SunHiNeural'
+  'ja-JP-KeitaNeural',
+  'ko-KR-SunHiNeural',
+  'ko-KR-InJoonNeural'
 ]);
+
+/* ---------------------------------------------------------------------
+ * 2026-12-23 上游事件紀錄（Microsoft Edge TTS — zh-TW-YunJheNeural）：
+ *  - 實測發現微軟非官方 Edge TTS WebSocket 端點對 `zh-TW-YunJheNeural`
+ *    會於連線約 3.3 秒後無任何音訊幀且未送出 `turn.end` 直接斷線，導致
+ *    `msedge-tts` 拋出 `Stream closed before the synthesis completed (no turn.end received)`
+ *    並使 `/api/tts` 固定回傳 HTTP 502。
+ *  - 同時間 `zh-TW-HsiaoChenNeural`、`zh-CN-YunxiNeural`、`ja-JP-KeitaNeural`、
+ *    `ko-KR-InJoonNeural` 等聲線皆可正常合成回傳 MP3。
+ *  - 因此於此處建立自動降級表：當主聲線合成失敗且存在降級聲線時，自動以
+ *    降級聲線重試一次（`zh-TW-YunJheNeural` -> `zh-CN-YunxiNeural`），
+ *    維持男聲體驗不中斷；待日後微軟上游恢復時，主聲線仍會優先成功。
+ * --------------------------------------------------------------------- */
+const VOICE_FALLBACK_MAP: Record<string, string> = {
+  'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural'
+};
+
+async function synthesizeSpeech(voice: string, text: string): Promise<Buffer> {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = await lib();
+  const tts = new MsEdgeTTS();
+  try {
+    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = await tts.toStream(escapeXml(text)); // escape 防 SSML 注入
+
+    return await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Uint8Array[] = [];
+      const timer = setTimeout(() => {
+        if (typeof audioStream.destroy === 'function') {
+          audioStream.destroy();
+        }
+        reject(new Error('tts timeout'));
+      }, 20000);
+      audioStream.on('data', (c: Buffer) => chunks.push(c));
+      audioStream.on('end', () => {
+        clearTimeout(timer);
+        const result = Buffer.concat(chunks);
+        if (result.length === 0) {
+          reject(new Error('empty audio stream'));
+          return;
+        }
+        resolve(result);
+      });
+      audioStream.on('error', (e: Error) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+    });
+  } finally {
+    tts.close();
+  }
+}
 
 function escapeXml(s: string) {
   return String(s)
@@ -126,41 +181,34 @@ export default async (req: IncomingMessage, res: ServerResponse) => {
       return;
     }
 
-    const { MsEdgeTTS, OUTPUT_FORMAT } = await lib();
-    const tts = new MsEdgeTTS();
+    let buf: Buffer;
+    let activeVoice = voice;
     try {
-      await tts.setMetadata(
-        voice,
-        OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
-      );
-      const { audioStream } = await tts.toStream(escapeXml(text)); // escape 防 SSML 注入
-
-      const buf = await new Promise<Buffer>((resolve, reject) => {
-        const chunks: Uint8Array[] = [];
-        const timer = setTimeout(() => {
-          try {
-            audioStream.destroy?.();
-          } catch (_e) {}
-          reject(new Error('tts timeout'));
-        }, 20000);
-        audioStream.on('data', (c: Buffer) => chunks.push(c));
-        audioStream.on('end', () => {
-          clearTimeout(timer);
-          resolve(Buffer.concat(chunks));
-        });
-        audioStream.on('error', (e: Error) => {
-          clearTimeout(timer);
-          reject(e);
-        });
-      });
-
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Cache-Control', 'public, max-age=86400'); // 同句快取一天
-      res.end(buf);
-    } finally {
-      tts.close();
+      buf = await synthesizeSpeech(voice, text);
+    } catch (primaryError: unknown) {
+      const fallbackVoice = VOICE_FALLBACK_MAP[voice];
+      if (
+        typeof fallbackVoice === 'string' &&
+        fallbackVoice !== '' &&
+        VOICES.has(fallbackVoice) === true
+      ) {
+        console.warn(
+          `[api/tts] Voice "${voice}" failed (${primaryError instanceof Error ? primaryError.message : String(primaryError)}); retrying with fallback "${fallbackVoice}".`
+        );
+        activeVoice = fallbackVoice;
+        buf = await synthesizeSpeech(fallbackVoice, text);
+      } else {
+        throw primaryError;
+      }
     }
+
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400'); // 同句快取一天
+    if (activeVoice !== voice) {
+      res.setHeader('X-TTS-Fallback-Voice', activeVoice);
+    }
+    res.end(buf);
   } catch (e: unknown) {
     res.statusCode = 502;
     res.end('tts error: ' + (e instanceof Error ? e.message : String(e)));
