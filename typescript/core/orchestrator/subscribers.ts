@@ -295,75 +295,65 @@ export function setupStoreSubscribers({
     }
   });
 
-  rootStore.subscribe('gender', (newGender) => {
-    if (typeof newGender !== 'string') {
-      return;
+  const resolveEffectiveGender = (
+    overrideGender: unknown,
+    fallbackGender: unknown
+  ): string => {
+    if (typeof overrideGender === 'string' && overrideGender !== '') {
+      return overrideGender;
     }
-    const { brainEngine, speechEngine, skinEngine } = getEngines();
-    const state = rootStore.getState();
-    if (
-      state.brainGender === null &&
-      typeof brainEngine?.setGender === 'function'
-    ) {
-      brainEngine.setGender(newGender);
-    }
-    if (
-      state.speechGender === null &&
-      typeof speechEngine?.setGender === 'function'
-    ) {
-      voiceBeforeModeOverride = null;
-      speechEngine.setGender(newGender);
-    }
-    if (
-      state.skinGender === null &&
-      typeof skinEngine?.setGender === 'function'
-    ) {
-      skinEngine.setGender(newGender);
-    }
-  });
+    return typeof fallbackGender === 'string' && fallbackGender !== ''
+      ? fallbackGender
+      : '';
+  };
 
-  rootStore.subscribe('brainGender', (newBrainGender) => {
-    const { brainEngine } = getEngines();
-    const state = rootStore.getState();
-    const resolvedGender =
-      typeof newBrainGender === 'string' && newBrainGender !== ''
-        ? newBrainGender
-        : typeof state.gender === 'string'
-          ? state.gender
-          : '';
-    if (typeof brainEngine?.setGender === 'function') {
-      brainEngine.setGender(resolvedGender);
+  rootStore.subscribe(
+    (state) => resolveEffectiveGender(state.brainGender, state.gender),
+    (nextGender) => {
+      if (nextGender === '') {
+        return;
+      }
+      const { brainEngine } = getEngines();
+      if (
+        typeof brainEngine?.setGender === 'function' &&
+        brainEngine.gender !== nextGender
+      ) {
+        brainEngine.setGender(nextGender);
+      }
     }
-  });
+  );
 
-  rootStore.subscribe('speechGender', (newSpeechGender) => {
-    const { speechEngine } = getEngines();
-    const state = rootStore.getState();
-    const resolvedGender =
-      typeof newSpeechGender === 'string' && newSpeechGender !== ''
-        ? newSpeechGender
-        : typeof state.gender === 'string'
-          ? state.gender
-          : '';
-    if (typeof speechEngine?.setGender === 'function') {
-      voiceBeforeModeOverride = null;
-      speechEngine.setGender(resolvedGender);
+  rootStore.subscribe(
+    (state) => resolveEffectiveGender(state.speechGender, state.gender),
+    (nextGender) => {
+      if (nextGender === '') {
+        return;
+      }
+      const { speechEngine } = getEngines();
+      if (typeof speechEngine?.setGender === 'function') {
+        voiceBeforeModeOverride = null;
+        if (speechEngine.gender !== nextGender) {
+          speechEngine.setGender(nextGender);
+        }
+      }
     }
-  });
+  );
 
-  rootStore.subscribe('skinGender', (newSkinGender) => {
-    const { skinEngine } = getEngines();
-    const state = rootStore.getState();
-    const resolvedGender =
-      typeof newSkinGender === 'string' && newSkinGender !== ''
-        ? newSkinGender
-        : typeof state.gender === 'string'
-          ? state.gender
-          : '';
-    if (typeof skinEngine?.setGender === 'function') {
-      skinEngine.setGender(resolvedGender);
+  rootStore.subscribe(
+    (state) => resolveEffectiveGender(state.skinGender, state.gender),
+    (nextGender) => {
+      if (nextGender === '') {
+        return;
+      }
+      const { skinEngine } = getEngines();
+      if (
+        typeof skinEngine?.setGender === 'function' &&
+        skinEngine.gender !== nextGender
+      ) {
+        skinEngine.setGender(nextGender);
+      }
     }
-  });
+  );
 
   rootStore.subscribe('locale', (newLocale) => {
     if (typeof newLocale !== 'string') {

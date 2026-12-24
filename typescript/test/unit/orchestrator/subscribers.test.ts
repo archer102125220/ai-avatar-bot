@@ -460,16 +460,23 @@ describe('Orchestrator Store & i18n Subscribers', () => {
       // 9999 is ignored, remains null
       expect(mockEngines.brainEngine.autoContinuePrompt).toBeNull();
 
-      // 4. resolvedGender when state.gender is also non-string -> fallback to ''
+      // 4. invalid/non-string effective gender is ignored without calling setGender('')
+      const callsBeforeInvalid = {
+        brain: mockEngines.brainEngine.setGender.mock.calls.length,
+        speech: mockEngines.speechEngine.setGender.mock.calls.length,
+        skin: mockEngines.skinEngine.setGender.mock.calls.length
+      };
       rootStore.setState({ gender: false as unknown as string });
-      rootStore.setState({ brainGender: '' });
-      expect(mockEngines.brainEngine.setGender).toHaveBeenCalledWith('');
-
-      rootStore.setState({ speechGender: '' });
-      expect(mockEngines.speechEngine.setGender).toHaveBeenCalledWith('');
-
-      rootStore.setState({ skinGender: '' });
-      expect(mockEngines.skinEngine.setGender).toHaveBeenCalledWith('');
+      rootStore.setState({ brainGender: '', speechGender: '', skinGender: '' });
+      expect(mockEngines.brainEngine.setGender.mock.calls.length).toBe(
+        callsBeforeInvalid.brain
+      );
+      expect(mockEngines.speechEngine.setGender.mock.calls.length).toBe(
+        callsBeforeInvalid.speech
+      );
+      expect(mockEngines.skinEngine.setGender.mock.calls.length).toBe(
+        callsBeforeInvalid.skin
+      );
 
       // 5. setupI18nSubscribers: companion avatarMode + label without shortLabel + fallback to newLocale + langButtonEl null
       const customLangBtn = document.createElement('button');
