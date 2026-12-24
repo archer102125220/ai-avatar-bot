@@ -1567,9 +1567,9 @@ describe('Orchestrator Engine Factory', () => {
         }),
         mockWidget
       );
+      // Factory retains full control of its returned tools list (O3 Option A)
       expect(asyncCustomTools.tools.map((t) => t.name)).toEqual([
-        'async_preset_tool',
-        'injected_async_tool'
+        'async_preset_tool'
       ]);
     });
 
@@ -3340,29 +3340,31 @@ describe('Orchestrator Engine Factory', () => {
       expect(prebuiltStt.setLocale).not.toHaveBeenCalled();
     });
 
-    it('should never auto-call setGender on prebuilt skinEngine during boot handoff (P4 4-B)', async () => {
-      rootStore.setState({ gender: 'male', skinGender: 'male' });
+    it('should sync explicit skinGender to prebuilt skinEngine during boot handoff while ignoring global gender (O4-B)', async () => {
       const stageEl = document.createElement('div');
-      const prebuiltSkin = {
-        stageEl,
-        engineMode: '2d',
-        gender: 'female',
-        has2D: true,
-        has3D: true,
-        setEmotion: vi.fn(),
-        setIsSpeaking: vi.fn(),
-        setGender: vi.fn(),
-        loadVRMFile: vi.fn(),
-        switchMode: vi.fn(),
-        playGesture: vi.fn(),
-        destroy: vi.fn()
-      } as unknown as SkinEngine;
+      const createPrebuiltSkin = () =>
+        ({
+          stageEl,
+          engineMode: '2d',
+          gender: 'female',
+          has2D: true,
+          has3D: true,
+          setEmotion: vi.fn(),
+          setIsSpeaking: vi.fn(),
+          setGender: vi.fn(),
+          loadVRMFile: vi.fn(),
+          switchMode: vi.fn(),
+          playGesture: vi.fn(),
+          destroy: vi.fn()
+        }) as unknown as SkinEngine;
 
-      const res = await setupSkinEngine({
+      // 1. Global gender alone must NOT mutate prebuilt skinEngine
+      rootStore.setState({ gender: 'male', skinGender: null });
+      const prebuiltSkinGlobalOnly = createPrebuiltSkin();
+      const resGlobal = await setupSkinEngine({
         options: {
           gender: 'male',
-          skinGender: 'male',
-          customEngines: { skin: prebuiltSkin }
+          customEngines: { skin: prebuiltSkinGlobalOnly }
         },
         widget: mockWidget,
         rootStore,
@@ -3370,9 +3372,26 @@ describe('Orchestrator Engine Factory', () => {
         getUiDom,
         stageEl
       });
+      expect(resGlobal).toBe(prebuiltSkinGlobalOnly);
+      expect(prebuiltSkinGlobalOnly.setGender).not.toHaveBeenCalled();
 
-      expect(res).toBe(prebuiltSkin);
-      expect(prebuiltSkin.setGender).not.toHaveBeenCalled();
+      // 2. Explicit skinGender syncs symmetrically to prebuilt skinEngine
+      rootStore.setState({ gender: 'female', skinGender: 'male' });
+      const prebuiltSkinExplicit = createPrebuiltSkin();
+      const resExplicit = await setupSkinEngine({
+        options: {
+          skinGender: 'male',
+          customEngines: { skin: prebuiltSkinExplicit }
+        },
+        widget: mockWidget,
+        rootStore,
+        getEngines,
+        getUiDom,
+        stageEl
+      });
+      expect(resExplicit).toBe(prebuiltSkinExplicit);
+      expect(prebuiltSkinExplicit.setGender).toHaveBeenCalledTimes(1);
+      expect(prebuiltSkinExplicit.setGender).toHaveBeenCalledWith('male');
     });
   });
 });

@@ -405,11 +405,13 @@ export function normalizeOptions(
   };
 
   let i18nEngine: I18nEngine | null = null;
+  const isPrebuiltCustomI18n =
+    typeof customEngines?.i18n === 'object' && customEngines?.i18n !== null;
   if (typeof prebuiltI18nEngine === 'object' && prebuiltI18nEngine !== null) {
     i18nEngine = prebuiltI18nEngine;
   } else if (
     typeof customEngines?.i18n === 'function' ||
-    (typeof customEngines?.i18n === 'object' && customEngines?.i18n !== null)
+    isPrebuiltCustomI18n === true
   ) {
     try {
       const i18nFactory = customEngines.i18n as
@@ -441,6 +443,15 @@ export function normalizeOptions(
         const validation = validateI18nEngine(customCandidate);
         if (validation.isValid === true) {
           i18nEngine = customCandidate as I18nEngine;
+          if (
+            isPrebuiltCustomI18n === true &&
+            typeof rawOptions.locale === 'string' &&
+            rawOptions.locale !== '' &&
+            typeof i18nEngine.setLocale === 'function' &&
+            i18nEngine.locale !== rawOptions.locale
+          ) {
+            i18nEngine.setLocale(rawOptions.locale);
+          }
         } else {
           console.error(
             `[AvatarBot] 自訂 i18nEngine 驗證失敗，缺少以下實作: ${validation.missing.join(', ')}。將退回使用預設引擎。`

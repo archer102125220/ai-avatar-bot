@@ -98,6 +98,9 @@ import type { StreamPipeline } from './pipeline-stream';
  */
 const LIVE2D_HIT_EVENT = 'hit';
 
+const modelTapBoundCanvases = new WeakMap<object, () => void>();
+const modelTapBoundAvatars = new WeakMap<object, () => void>();
+
 const isValidGender = (value: unknown): value is Gender =>
   typeof value === 'string' &&
   (Object.values(GENDER_MAP) as string[]).includes(value);
@@ -126,17 +129,30 @@ export async function setupI18nEngine({
     getWidget: typeof getWidget === 'function' ? getWidget : () => null
   };
 
+  const customI18n = customEngines.i18n;
+  const isPrebuiltCustomI18n =
+    typeof customI18n === 'object' && customI18n !== null;
+
   if (
-    typeof customEngines.i18n === 'function' ||
-    (typeof customEngines.i18n === 'object' && customEngines.i18n !== null)
+    typeof customI18n === 'function' ||
+    (typeof customI18n === 'object' && customI18n !== null)
   ) {
     try {
       const customInstance =
-        typeof customEngines.i18n === 'function'
-          ? await customEngines.i18n(i18nOptions, i18nContext)
-          : customEngines.i18n;
+        typeof customI18n === 'function'
+          ? await customI18n(i18nOptions, i18nContext)
+          : customI18n;
       const validation = validateI18nEngine(customInstance);
       if (validation.isValid === true) {
+        if (
+          isPrebuiltCustomI18n === true &&
+          typeof options.locale === 'string' &&
+          options.locale !== '' &&
+          typeof customInstance.setLocale === 'function' &&
+          customInstance.locale !== options.locale
+        ) {
+          customInstance.setLocale(options.locale);
+        }
         return customInstance;
       }
       console.error(
@@ -763,15 +779,21 @@ export async function setupBrainEngine({
           const { brainEngine: currentBrain, speechEngine: currentSpeech } =
             getEngines();
           if (currentSpeech !== null && typeof currentSpeech === 'object') {
+            const resolvedModelName =
+              aiProviderModelName !== ''
+                ? aiProviderModelName
+                : typeof currentBrain?.aiProvider?.model === 'string'
+                  ? currentBrain.aiProvider.model
+                  : '';
             assignPropertySafely(
               currentSpeech,
               'spokenDisplayText',
               typeof i18nEngine?.t === 'function'
                 ? i18nEngine.t('brain.aiProvider.connectedMsg', {
-                    model: currentBrain?.aiProvider?.model
+                    model: resolvedModelName
                   })
                 : '已接上 AI 伺服器大腦（' +
-                    currentBrain?.aiProvider?.model +
+                    resolvedModelName +
                     '）🧠 問我問題吧！',
               'speechEngine'
             );
@@ -1300,19 +1322,32 @@ export async function setupSpeechEngine({
       );
     },
     onSpeakStart: (text: string) => {
+      const { speechEngine, skinEngine } = getEngines();
+      if (
+        typeof speechEngine?.subscribe !== 'function' &&
+        typeof skinEngine === 'object' &&
+        skinEngine !== null &&
+        typeof skinEngine.setIsSpeaking === 'function'
+      ) {
+        skinEngine.setIsSpeaking(true);
+      }
       callOptionEvent(options, widget, 'onSpeakStart', text);
     },
     onSpeaking: (text: string) => {
       callOptionEvent(options, widget, 'onSpeaking', text);
     },
     onSpeakEnd: () => {
-      const { skinEngine } = getEngines();
-      if (
-        typeof skinEngine === 'object' &&
-        skinEngine !== null &&
-        typeof skinEngine.setEmotion === 'function'
-      ) {
-        skinEngine.setEmotion('neutral');
+      const { speechEngine, skinEngine } = getEngines();
+      if (typeof skinEngine === 'object' && skinEngine !== null) {
+        if (
+          typeof speechEngine?.subscribe !== 'function' &&
+          typeof skinEngine.setIsSpeaking === 'function'
+        ) {
+          skinEngine.setIsSpeaking(false);
+        }
+        if (typeof skinEngine.setEmotion === 'function') {
+          skinEngine.setEmotion('neutral');
+        }
       }
       callOptionEvent(options, widget, 'onSpeakEnd');
     }
@@ -1361,10 +1396,7 @@ export async function setupSpeechEngine({
               customInstance.setGender(targetSpeechGender);
             }
           }
-          if (
-            hasExplicitMuted === true &&
-            customInstance.isMuted !== isMuted
-          ) {
+          if (hasExplicitMuted === true && customInstance.isMuted !== isMuted) {
             assignPropertySafely(
               customInstance,
               'isMuted',
@@ -1798,16 +1830,19 @@ export async function setupToolsEngine({
 
   let toolsEngine: ToolsEngine | null = null;
   let useCustomToolsEngine = false;
+  const customToolsEngine = customEngines.tools;
+  const isPrebuiltCustomTools =
+    typeof customToolsEngine === 'object' && customToolsEngine !== null;
 
   if (
-    typeof customEngines.tools === 'function' ||
-    (typeof customEngines.tools === 'object' && customEngines.tools !== null)
+    typeof customToolsEngine === 'function' ||
+    (typeof customToolsEngine === 'object' && customToolsEngine !== null)
   ) {
     try {
       const customInstance =
-        typeof customEngines.tools === 'function'
-          ? await customEngines.tools(toolsOptions, widget)
-          : customEngines.tools;
+        typeof customToolsEngine === 'function'
+          ? await customToolsEngine(toolsOptions, widget)
+          : customToolsEngine;
 
       const validation = validateToolsEngine(customInstance);
       if (validation.isValid === true) {
@@ -1834,6 +1869,7 @@ export async function setupToolsEngine({
   if (toolsEngine !== null) {
     if (
       useCustomToolsEngine === true &&
+      isPrebuiltCustomTools === true &&
       Array.isArray(toolsEngine.tools) === true
     ) {
       const existingTools = toolsEngine.tools;
@@ -2093,6 +2129,15 @@ export async function setupSkinEngine({
         }
       }
 
+      const invokeTap = (): void => {
+        const { speechEngine } = getEngines();
+        if (typeof speechEngine?.triggerTap === 'function') {
+          speechEngine.triggerTap();
+        } else if (typeof widget?.tap === 'function') {
+          widget.tap();
+        }
+      };
+
       const resolvedAvatarModel = (
         typeof currentSkin?.avatarModel === 'object' &&
         currentSkin.avatarModel !== null
@@ -2107,26 +2152,29 @@ export async function setupSkinEngine({
         resolvedAvatarModel !== null &&
         typeof resolvedAvatarModel.on === 'function'
       ) {
-        resolvedAvatarModel.on(LIVE2D_HIT_EVENT, () => {
-          const { speechEngine } = getEngines();
-          if (typeof speechEngine?.triggerTap === 'function') {
-            speechEngine.triggerTap();
-          } else if (typeof widget?.tap === 'function') {
-            widget.tap();
-          }
-        });
+        const alreadyBoundAvatar =
+          modelTapBoundAvatars.has(resolvedAvatarModel);
+        modelTapBoundAvatars.set(resolvedAvatarModel, invokeTap);
+        if (alreadyBoundAvatar === false) {
+          resolvedAvatarModel.on(LIVE2D_HIT_EVENT, () => {
+            modelTapBoundAvatars.get(resolvedAvatarModel)?.();
+          });
+        }
       }
       const resolvedCanvas =
         currentSkin?.renderer?.canvas ?? renderer?.canvas ?? null;
-      if (typeof resolvedCanvas?.addEventListener === 'function') {
-        resolvedCanvas.addEventListener('pointerdown', () => {
-          const { speechEngine } = getEngines();
-          if (typeof speechEngine?.triggerTap === 'function') {
-            speechEngine.triggerTap();
-          } else if (typeof widget?.tap === 'function') {
-            widget.tap();
-          }
-        });
+      if (
+        typeof resolvedCanvas === 'object' &&
+        resolvedCanvas !== null &&
+        typeof resolvedCanvas.addEventListener === 'function'
+      ) {
+        const alreadyBoundCanvas = modelTapBoundCanvases.has(resolvedCanvas);
+        modelTapBoundCanvases.set(resolvedCanvas, invokeTap);
+        if (alreadyBoundCanvas === false) {
+          resolvedCanvas.addEventListener('pointerdown', () => {
+            modelTapBoundCanvases.get(resolvedCanvas)?.();
+          });
+        }
       }
       callOptionEvent(
         options,
@@ -2145,19 +2193,36 @@ export async function setupSkinEngine({
 
   let skinEngine: SkinEngine | null = null;
   let useCustomSkinEngine = false;
+  const customSkin = customEngines.skin;
+  const isPrebuiltCustomSkin =
+    typeof customSkin === 'object' && customSkin !== null;
 
   if (
-    typeof customEngines.skin === 'function' ||
-    (typeof customEngines.skin === 'object' && customEngines.skin !== null)
+    typeof customSkin === 'function' ||
+    (typeof customSkin === 'object' && customSkin !== null)
   ) {
     try {
       const customInstance =
-        typeof customEngines.skin === 'function'
-          ? await customEngines.skin(skinOptions, widget)
-          : customEngines.skin;
+        typeof customSkin === 'function'
+          ? await customSkin(skinOptions, widget)
+          : customSkin;
 
       const validation = validateSkinEngine(customInstance);
       if (validation.isValid === true) {
+        if (
+          isPrebuiltCustomSkin === true &&
+          isValidGender(options.skinGender) === true &&
+          typeof customInstance.setGender === 'function'
+        ) {
+          const storeSkinGender = rootStore.getState().skinGender;
+          const targetSkinGender: Gender =
+            isValidGender(storeSkinGender) === true
+              ? storeSkinGender
+              : options.skinGender;
+          if (customInstance.gender !== targetSkinGender) {
+            customInstance.setGender(targetSkinGender);
+          }
+        }
         skinEngine = customInstance;
         useCustomSkinEngine = true;
       } else {

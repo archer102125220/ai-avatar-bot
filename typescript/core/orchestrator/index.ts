@@ -35,7 +35,7 @@ export * from './pipeline-stream';
 export * from './interaction';
 export * from './engine-factory';
 
-const prebuiltSkinTapBoundStages = new WeakSet<HTMLElement>();
+const prebuiltSkinTapHandlers = new WeakMap<HTMLElement, () => void>();
 
 /**
  * Initializes, mounts, and wires together all subsystems of the AI Avatar Bot.
@@ -328,16 +328,19 @@ export async function initAvatarBot(
     skinEngine === options.customEngines.skin;
 
   if (isPrebuiltCustomSkin === true && skinEngine !== null) {
-    if (
-      skinEngine.stageEl instanceof HTMLElement &&
-      prebuiltSkinTapBoundStages.has(skinEngine.stageEl) === false
-    ) {
-      prebuiltSkinTapBoundStages.add(skinEngine.stageEl);
-      skinEngine.stageEl.addEventListener('pointerdown', (event: Event) => {
-        if (event.target instanceof HTMLCanvasElement) {
-          getWidget().tap();
-        }
+    if (skinEngine.stageEl instanceof HTMLElement) {
+      const stageTarget = skinEngine.stageEl;
+      const alreadyBound = prebuiltSkinTapHandlers.has(stageTarget);
+      prebuiltSkinTapHandlers.set(stageTarget, () => {
+        getWidget().tap();
       });
+      if (alreadyBound === false) {
+        stageTarget.addEventListener('pointerdown', (event: Event) => {
+          if (event.target instanceof HTMLCanvasElement) {
+            prebuiltSkinTapHandlers.get(stageTarget)?.();
+          }
+        });
+      }
     }
 
     if (typeof skinEngine.computeMouth !== 'function') {
