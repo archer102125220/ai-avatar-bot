@@ -55,7 +55,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
 
   if (uiDom.minimalEl instanceof HTMLElement) {
     uiDom.minimalEl.onclick = function () {
-      context.isMinimal = false;
+      assignPropertySafely(context, 'isMinimal', false, 'context');
       if ('isMinimal' in uiDom && uiDom.isMinimal !== false) {
         assignPropertySafely(uiDom, 'isMinimal', false, 'uiDom');
       }
@@ -70,7 +70,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
           context.onMinimalTrigger(true, context);
         }
       } else {
-        context.isMinimal = true;
+        assignPropertySafely(context, 'isMinimal', true, 'context');
         if ('isMinimal' in uiDom && uiDom.isMinimal !== true) {
           assignPropertySafely(uiDom, 'isMinimal', true, 'uiDom');
         }
@@ -94,11 +94,26 @@ export function bindUiEvent(context: UiContext | null = null): void {
           speechEngine.isListening !== true &&
           speechEngine.isProcessing !== true;
         if (isIdle === true) {
-          speechEngine.isContinuousSession = true;
-          speechEngine.consecutiveNoSpeechCount = 0;
+          assignPropertySafely(
+            speechEngine,
+            'isContinuousSession',
+            true,
+            'speechEngine'
+          );
+          assignPropertySafely(
+            speechEngine,
+            'consecutiveNoSpeechCount',
+            0,
+            'speechEngine'
+          );
           speechEngine.startListening?.();
         } else {
-          speechEngine.isContinuousSession = false;
+          assignPropertySafely(
+            speechEngine,
+            'isContinuousSession',
+            false,
+            'speechEngine'
+          );
           speechEngine.stopVoiceSession?.(sessionEndedMsg);
         }
         return;
@@ -128,13 +143,21 @@ export function bindUiEvent(context: UiContext | null = null): void {
         return;
       }
       const muteButtonEl = uiDom.muteButtonEl;
-      speechEngine.isMuted = !speechEngine.isMuted;
+      assignPropertySafely(
+        speechEngine,
+        'isMuted',
+        !speechEngine.isMuted,
+        'speechEngine'
+      );
       muteButtonEl.textContent = speechEngine.isMuted === true ? '🔇' : '🔊';
       muteButtonEl.setAttribute(
         'aria-pressed',
         String(speechEngine.isMuted === true)
       );
-      if (speechEngine.isMuted === true) {
+      if (
+        speechEngine.isMuted === true &&
+        typeof speechEngine.stopSpeaking === 'function'
+      ) {
         speechEngine.stopSpeaking();
       }
       uiDom.toast?.(
@@ -164,7 +187,12 @@ export function bindUiEvent(context: UiContext | null = null): void {
           : 1.0;
       const nextRate =
         steps[(steps.indexOf(currentRate) + 1) % steps.length] || 1.0;
-      speechEngine.playbackRate = nextRate;
+      assignPropertySafely(
+        speechEngine,
+        'playbackRate',
+        nextRate,
+        'speechEngine'
+      );
       const displayRate =
         typeof speechEngine.playbackRate === 'number' &&
         Number.isFinite(speechEngine.playbackRate) === true
@@ -195,7 +223,7 @@ export function bindUiEvent(context: UiContext | null = null): void {
       ) {
         context.i18nEngine.setLocale(nextLocale);
       } else {
-        context.locale = nextLocale;
+        assignPropertySafely(context, 'locale', nextLocale, 'context');
       }
 
       uiDom.toast?.(

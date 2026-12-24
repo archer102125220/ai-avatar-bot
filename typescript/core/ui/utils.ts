@@ -1,5 +1,6 @@
 import type { I18nEngine } from '@/core/i18n';
 import { ENGINE_MODE_MAP } from '@/core/constants';
+import { assignPropertySafely } from '@/core/utils';
 import type { UiContext, SkinModeToggleOptions } from './types';
 
 /**
@@ -71,7 +72,9 @@ function isZeroDimensionValue(rawDimension: string): boolean {
  * @param computedStyle - Live `CSSStyleDeclaration` returned by `window.getComputedStyle`.
  * @returns `true` if a hiding CSS transition is active.
  */
-function hasActiveHidingTransition(computedStyle: CSSStyleDeclaration): boolean {
+function hasActiveHidingTransition(
+  computedStyle: CSSStyleDeclaration
+): boolean {
   if (
     typeof computedStyle.transitionProperty !== 'string' ||
     computedStyle.transitionProperty.trim() === ''
@@ -387,11 +390,16 @@ export function initSkinModeChangeButton(
       skinModeButtonEl.onclick = () => {
         const skinEngine = context?.skinEngine;
         if (typeof skinEngine === 'object' && skinEngine !== null) {
-          if (skinEngine.engineMode === ENGINE_MODE_MAP.threeDimensional) {
-            skinEngine.engineMode = ENGINE_MODE_MAP.twoDimensional;
-          } else {
-            skinEngine.engineMode = ENGINE_MODE_MAP.threeDimensional;
-          }
+          const nextMode =
+            skinEngine.engineMode === ENGINE_MODE_MAP.threeDimensional
+              ? ENGINE_MODE_MAP.twoDimensional
+              : ENGINE_MODE_MAP.threeDimensional;
+          assignPropertySafely(
+            skinEngine,
+            'engineMode',
+            nextMode,
+            'skinEngine'
+          );
         }
       };
     }
