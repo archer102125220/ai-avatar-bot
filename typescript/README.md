@@ -1837,7 +1837,7 @@ yarn test:smoke
 ## ⚠️ Risk & Limitations Disclosure
 
 1. **TTS Voice Service & Custom Endpoints**:
-   - This package is a pure client-side SDK. It supports connecting to custom neural TTS backend endpoints (`ttsEndpoint`) or falling back to browser native Web Speech API (`window.speechSynthesis`). A ready-to-deploy Node.js / Vercel Serverless Function reference implementation (`shared/api/tts.ts` & `typescript/api/tts.ts`, with origin allowlisting and rate limiting) is included in the monorepo and powers `/api/tts` on the live Demo.
+   - This package is a pure client-side SDK. It supports connecting to custom neural TTS backend endpoints (`ttsEndpoint`) or falling back to browser native Web Speech API (`window.speechSynthesis`). A ready-to-deploy Node.js / Vercel Serverless Function reference implementation (`shared/api/tts.ts` & `typescript/api/tts.ts`, with origin allowlisting, rate limiting, `createTtsHandler({ voiceFallbackMap, extraVoices })` defaulting to neutral `{}`, and runtime `TTS_ALLOWED_HOSTS` / `TTS_VOICE_FALLBACK_MAP` env overrides) is included in the monorepo and powers `/api/tts` on the live Demo.
 2. **Speech Recognition (STT) Cloud Processing**:
    - Browser Web Speech API (`webkitSpeechRecognition`) typically uploads microphone audio to browser vendor servers (e.g. Google) for speech recognition.
 3. **WebLLM Hardware & Compute Requirements**:

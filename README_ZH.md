@@ -199,6 +199,16 @@ yarn build:ts:demo
 yarn build
 ```
 
+### 自架 Serverless `/api/tts` 語音代理設定
+
+本 Monorepo 於 [`shared/api/tts.ts`](./shared/api/tts.ts) 提供可複用的 Node.js / Vercel Serverless 神經語音代理範本（本機 `yarn dev` 透過 [`shared/vite-api-plugin.ts`](./shared/vite-api-plugin.ts) 載入，線上 Vercel 透過 [`typescript/api/tts.ts`](./typescript/api/tts.ts) 部署；不會打包進 `@ai-avatar-bot/sdk` NPM 套件）：
+
+- **通用範本中立預設與工廠函式**：`shared/api/tts.ts` 導出 `createTtsHandler({ voiceFallbackMap?, extraVoices? })`，預設 `voiceFallbackMap` 為 `{}`（不主動跨區替換聲線，上游失敗時回傳 HTTP `502` 交由前端平滑降級至瀏覽器原生 `window.speechSynthesis`）。
+- **線上與本機 DEMO 入口（`typescript/api/tts.ts`）**：為因應微軟 Edge TTS 上游對 `zh-TW-YunJheNeural` 的斷線異常，DEMO 入口顯式配置 `voiceFallbackMap: { 'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural' }`（降級成功時附帶 `X-TTS-Fallback-Voice` 標頭）；`shared/vite-api-plugin.ts` 會優先載入子專案自身的 `api/*.ts` 再退回 `shared/api/*.ts`，確保本機 `yarn dev` 與線上 Vercel 行為 100% 一致。
+- **自架者環境變數**：
+  - `TTS_ALLOWED_HOSTS`：以逗號分隔的額外允許來源網域（預設僅放行同網域與 `localhost`，例：`demo.example.com,app.example.com`）。
+  - `TTS_VOICE_FALLBACK_MAP`：選填之執行期 JSON 對應表，可免重新部署即時覆寫或關閉程式碼層級的 `voiceFallbackMap`（例：`{"zh-TW-YunJheNeural":"zh-HK-WanLungNeural"}`，或設空字串 `{"zh-TW-YunJheNeural":""}` 停用降級）。
+
 ---
 
 ## 🗺️ 開發藍圖 (Roadmap)

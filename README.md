@@ -199,6 +199,16 @@ yarn build:ts:demo
 yarn build
 ```
 
+### Self-Hosted Serverless `/api/tts` Proxy Configuration
+
+The monorepo includes a reusable Node.js / Vercel Serverless neural TTS proxy at [`shared/api/tts.ts`](./shared/api/tts.ts) (used by local `yarn dev` via [`shared/vite-api-plugin.ts`](./shared/vite-api-plugin.ts) and deployed to Vercel via [`typescript/api/tts.ts`](./typescript/api/tts.ts); never bundled into `@ai-avatar-bot/sdk`).
+
+- **Neutral Default & Programmatic Factory**: `shared/api/tts.ts` exports `createTtsHandler({ voiceFallbackMap?, extraVoices? })` with `voiceFallbackMap` defaulting to `{}` (no cross-region voice substitution — synthesis failures return HTTP `502` and the frontend smoothly falls back to browser `window.speechSynthesis`).
+- **Demo Entry (`typescript/api/tts.ts`)**: Explicitly configures `voiceFallbackMap: { 'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural' }` (and attaches `X-TTS-Fallback-Voice` on fallback) to mitigate the upstream Microsoft Edge TTS disconnect observed on `zh-TW-YunJheNeural`. `shared/vite-api-plugin.ts` prioritizes the sub-package's own `api/*.ts` before falling back to `shared/api/*.ts`, keeping local `yarn dev` and Vercel production behavior identical.
+- **Environment Variables for Self-Hosters**:
+  - `TTS_ALLOWED_HOSTS`: Comma-separated extra allowed origins/hosts beyond same-origin and `localhost` (e.g. `demo.example.com,app.example.com`).
+  - `TTS_VOICE_FALLBACK_MAP`: Optional runtime JSON map overriding code-level `voiceFallbackMap` without redeploying (e.g. `{"zh-TW-YunJheNeural":"zh-HK-WanLungNeural"}`, or `{"zh-TW-YunJheNeural":""}` to disable a fallback).
+
 ---
 
 ## 🗺️ Roadmap

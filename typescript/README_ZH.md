@@ -1839,7 +1839,7 @@ yarn test:smoke
 ## ⚠️ 風險與限制揭露
 
 1. **TTS 語音服務與後端端點**：
-   - 本套件為純前端 SDK。支援對接自建神經網路 TTS 端點（`ttsEndpoint`）或自動降級至瀏覽器原生 Web Speech API（`window.speechSynthesis`）。Monorepo 內附有可直接部署於 Node.js / Vercel Serverless Function 的參考實作（`shared/api/tts.ts` 與 `typescript/api/tts.ts`，內建來源白名單與速率限制防護，亦為線上展示站 `/api/tts` 實際運行之端點）。
+   - 本套件為純前端 SDK。支援對接自建神經網路 TTS 端點（`ttsEndpoint`）或自動降級至瀏覽器原生 Web Speech API（`window.speechSynthesis`）。Monorepo 內附有可直接部署於 Node.js / Vercel Serverless Function 的參考實作（`shared/api/tts.ts` 與 `typescript/api/tts.ts`，內建來源白名單、速率限制、`createTtsHandler({ voiceFallbackMap, extraVoices })` 預設中立 `{}` 與 `TTS_ALLOWED_HOSTS` / `TTS_VOICE_FALLBACK_MAP` 環境變數覆寫，亦為線上展示站 `/api/tts` 實際運行之端點）。
 2. **語音辨識 (STT) 雲端處理**：
    - 瀏覽器原生 Web Speech API（`webkitSpeechRecognition`）通常會將麥克風音訊上傳至瀏覽器廠商（如 Google）伺服器處理，非純本地辨識。
 3. **WebLLM 顯卡硬體與下載門檻**：

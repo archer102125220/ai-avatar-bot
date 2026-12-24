@@ -425,12 +425,19 @@ Vercel 新專案預設開啟 **Vercel Authentication (`Standard Protection`，�
 本地開發時若在 `vite.config.ts` 透過自訂 Plugin（`configureServer`）攔截 `/api/*`，該伺服器中介層**不會**在靜態打包（`vite build` 輸出 `dist-demo/`）後自動生效。上線至 Vercel 時請依 API 性質分流處理：
 
 1. **無狀態雲端可執行 API（如 `/api/tts` 語音合成）**：
-   * 在子專案建立 `api/tts.ts` 單行轉發 Monorepo 共用實作：
+   * 在子專案建立 `api/tts.ts` 轉接 Monorepo 共用工廠 `createTtsHandler()`（`shared/api/tts.ts` 通用範本預設 `voiceFallbackMap: {}` 保持中立；DEMO 入口可依需求顯式傳入降級表，且 `shared/vite-api-plugin.ts` 會優先載入子專案自身的 `api/*.ts` 再退回 `shared/api/*.ts`）：
      ```ts
      // typescript/api/tts.ts
      // ⚠️ 若 package.json 設有 "type": "module"，Node 24 原生 ESM 執行期強制要求明確寫出 .js 副檔名！
-     export { default } from '../../shared/api/tts.js';
+     import { createTtsHandler } from '../../shared/api/tts.js';
+
+     export default createTtsHandler({
+       voiceFallbackMap: {
+         'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural'
+       }
+     });
      ```
+     > 自架者亦可不改程式碼，直接在 Vercel 環境變數設定 `TTS_VOICE_FALLBACK_MAP`（JSON 字串，將某聲線設為 `""` 即可即時停用降級）與 `TTS_ALLOWED_HOSTS`（額外允許來源網域）。
    * **在共用 API 目錄補上獨立的 ESM 宣告（`shared/api/package.json`）**：
      ```json
      {
