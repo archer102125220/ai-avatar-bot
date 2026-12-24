@@ -587,5 +587,84 @@ describe('Unit Test: core/speech/stt.js', () => {
       expect(stt.isListening).toBe(false);
       expect(onStatusChange).toHaveBeenCalledWith(false, '', false);
     });
+
+    it('should support runtime get/set for all 6 STT callbacks and 3 state query functions (S6-2)', async () => {
+      class MockSpeechRecognition {
+        continuous = false;
+        interimResults = true;
+        lang = 'zh-TW';
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((err: { error: string }) => void) | null = null;
+        onresult: ((ev: unknown) => void) | null = null;
+        abort = vi.fn();
+        start = vi.fn();
+        static latest: MockSpeechRecognition | null = null;
+        constructor() {
+          MockSpeechRecognition.latest = this;
+        }
+      }
+      (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition =
+        MockSpeechRecognition;
+      (navigator as unknown as { mediaDevices?: unknown }).mediaDevices = {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }]
+        })
+      };
+
+      const initialResult = vi.fn();
+      const replacedResult = vi.fn();
+      const replacedMicLevel = vi.fn();
+      const replacedBargeIn = vi.fn();
+      const replacedError = vi.fn();
+      const replacedStatus = vi.fn();
+      const replacedNoSpeech = vi.fn();
+      const replacedAssistantActive = vi.fn(() => true);
+      const replacedSpeechDuration = vi.fn(() => 2500);
+      const replacedContinuous = vi.fn(() => true);
+
+      const stt: STTEngine = initDefaultSTTEngine({
+        onResult: initialResult
+      });
+
+      expect(stt.onResult).toBe(initialResult);
+      stt.onResult = replacedResult;
+      stt.onMicLevel = replacedMicLevel;
+      stt.onBargeIn = replacedBargeIn;
+      stt.onError = replacedError;
+      stt.onStatusChange = replacedStatus;
+      stt.onNoSpeechAbort = replacedNoSpeech;
+      stt.getAssistantActive = replacedAssistantActive;
+      stt.getSpeechDuration = replacedSpeechDuration;
+      stt.getContinuousSession = replacedContinuous;
+
+      expect(stt.onResult).toBe(replacedResult);
+      expect(stt.onMicLevel).toBe(replacedMicLevel);
+      expect(stt.onBargeIn).toBe(replacedBargeIn);
+      expect(stt.onError).toBe(replacedError);
+      expect(stt.onStatusChange).toBe(replacedStatus);
+      expect(stt.onNoSpeechAbort).toBe(replacedNoSpeech);
+      expect(stt.getAssistantActive).toBe(replacedAssistantActive);
+      expect(stt.getSpeechDuration).toBe(replacedSpeechDuration);
+      expect(stt.getContinuousSession).toBe(replacedContinuous);
+
+      await stt.startListening();
+      MockSpeechRecognition.latest?.onstart?.();
+      expect(replacedStatus).toHaveBeenCalledWith(true, expect.any(String));
+
+      MockSpeechRecognition.latest?.onresult?.({
+        resultIndex: 0,
+        results: [{ 0: { transcript: '你好' }, isFinal: true }]
+      });
+      expect(initialResult).not.toHaveBeenCalled();
+      expect(replacedResult).toHaveBeenCalledWith('你好', true, false);
+
+      stt.consecutiveNoSpeechCount = 3;
+      MockSpeechRecognition.latest?.onerror?.({ error: 'no-speech' });
+      expect(replacedNoSpeech).toHaveBeenCalledTimes(1);
+
+      stt.onError = undefined;
+      expect(stt.onError).toBeUndefined();
+    });
   });
 });

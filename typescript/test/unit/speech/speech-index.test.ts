@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   drainSentences,
   initSpeechEngine,
+  initDefaultTTSEngine,
+  initDefaultSTTEngine,
   validateSpeechEngine
 } from '@/core/speech';
+import { createBaseStore } from '@/core/store';
 import { GENDER_MAP } from '@/core/constants';
-import type { SpeechEngine } from '@core';
+import type { SpeechEngine, TTSEngine } from '@core';
 
 describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
   beforeEach(() => {
@@ -1028,6 +1031,212 @@ describe('Unit Test: core/speech/index.js (Speech Coordinator)', () => {
       } finally {
         warnSpy.mockRestore();
       }
+    });
+
+    it('should sync ttsEndpoint to ttsEngine (S2), update assistantSpeechStartedAt on streaming start (S3), forward initial TTS options (S5), and expose readonly ttsEngine/sttEngine (S6-3)', async () => {
+      const ttsSetStateSpy = vi.fn();
+      const capturedSpeaking: { cb: ((val: boolean) => void) | null } = {
+        cb: null
+      };
+      let capturedTtsOpts: Record<string, unknown> | undefined;
+      const customFetchAudio = vi.fn(async () => null);
+
+      const speechEngine = await initSpeechEngine({
+        ttsEndpoint: '',
+        isMuted: true,
+        playbackRate: 1.35,
+        ttsFetchAudio: customFetchAudio,
+        neuralVoice: { 'zh-TW': { female: 'tw-f', male: 'tw-m' } },
+        customEngines: {
+          tts: (opts) => {
+            capturedTtsOpts = opts as Record<string, unknown>;
+            return {
+              speak: vi.fn(),
+              stop: vi.fn(),
+              computeMouth: vi.fn(() => 0),
+              setGender: vi.fn(),
+              setLocale: vi.fn(),
+              isSpeaking: false,
+              isMuted: true,
+              playbackRate: 1.35,
+              locale: 'zh-TW',
+              getState: vi.fn(
+                () =>
+                  ({
+                    ttsEndpoint: '',
+                    neuralVoice: 'tw-f',
+                    speakSeq: 1
+                  }) as never
+              ),
+              setState: ttsSetStateSpy,
+              subscribe: vi.fn((key: string, cb: (val: boolean) => void) => {
+                if (key === 'isSpeaking') {
+                  capturedSpeaking.cb = cb;
+                }
+                return () => {};
+              })
+            } as unknown as TTSEngine;
+          }
+        }
+      });
+
+      // S5: explicit empty ttsEndpoint, isMuted, playbackRate, ttsFetchAudio, and JSON neuralVoice forwarded
+      expect(speechEngine.ttsEndpoint).toBe('');
+      expect(speechEngine.isMuted).toBe(true);
+      expect(speechEngine.playbackRate).toBe(1.35);
+      expect(speechEngine.neuralVoice).toBe('tw-f');
+      expect(capturedTtsOpts?.fetchAudio).toBe(customFetchAudio);
+      expect(capturedTtsOpts?.neuralVoice).toEqual({
+        'zh-TW': { female: 'tw-f', male: 'tw-m' }
+      });
+
+      // S6-3: readonly sub-engine exposure
+      expect(speechEngine.ttsEngine).toBeDefined();
+      expect(speechEngine.sttEngine).toBeDefined();
+
+      // S2: dynamic ttsEndpoint forwarded to ttsEngine.setState
+      speechEngine.ttsEndpoint = 'https://new-tts.example.com/api';
+      expect(ttsSetStateSpy).toHaveBeenCalledWith({
+        ttsEndpoint: 'https://new-tts.example.com/api'
+      });
+
+      // S3: assistantSpeechStartedAt updated on ttsEngine isSpeaking false -> true
+      expect(speechEngine.assistantSpeechStartedAt).toBe(0);
+      capturedSpeaking.cb?.(true);
+      expect(speechEngine.assistantSpeechStartedAt).toBeGreaterThan(0);
+
+      // N3: drainSentences ignores legacy { buf } without sentenceBuffer
+      expect(
+        drainSentences({ buf: '舊欄位。' } as unknown as {
+          sentenceBuffer: string;
+        })
+      ).toEqual([]);
+    });
+
+    it('should reverse-sync prebuilt TTS/STT state (S6-1), auto-chain callbacks without double-wrapping on remount (S6-2), and provide minimal TTS speaking-end fallback', async () => {
+      // 1. Prebuilt initDefaultTTSEngine & initDefaultSTTEngine
+      const userTtsEnd = vi.fn();
+      const prebuiltTts = initDefaultTTSEngine({
+        locale: 'en-US',
+        gender: GENDER_MAP.male,
+        ttsEndpoint: 'https://prebuilt.tts/api',
+        isMuted: true,
+        playbackRate: 1.4,
+        onSpeakEnd: userTtsEnd
+      });
+      const setLocaleSpy = vi.spyOn(prebuiltTts, 'setLocale');
+      const setGenderSpy = vi.spyOn(prebuiltTts, 'setGender');
+
+      const userSttResult = vi.fn();
+      const prebuiltStt = initDefaultSTTEngine({
+        locale: 'en-US',
+        onResult: userSttResult
+      });
+
+      const coordEnd1 = vi.fn();
+      const coordInput1 = vi.fn();
+      const speech1 = await initSpeechEngine({
+        customEngines: { tts: prebuiltTts, stt: prebuiltStt },
+        onSpeakEnd: coordEnd1,
+        onUserInput: coordInput1
+      });
+
+      // S6-1: reverse synced without mutating prebuilt TTS setLocale/setGender
+      expect(speech1.locale).toBe('en-US');
+      expect(speech1.gender).toBe(GENDER_MAP.male);
+      expect(speech1.isMuted).toBe(true);
+      expect(speech1.playbackRate).toBe(1.4);
+      expect(speech1.ttsEndpoint).toBe('https://prebuilt.tts/api');
+      expect(speech1.neuralVoice).toBe('en-US-GuyNeural');
+      expect(setLocaleSpy).not.toHaveBeenCalled();
+      expect(setGenderSpy).not.toHaveBeenCalled();
+      expect(speech1.ttsEngine).toBe(prebuiltTts);
+      expect(speech1.sttEngine).toBe(prebuiltStt);
+
+      // S6-2: auto-chained TTS & STT callbacks + auto-wired STT query getters
+      prebuiltTts.speak('Muted triggers chained onSpeakEnd');
+      expect(userTtsEnd).toHaveBeenCalledTimes(1);
+      expect(coordEnd1).toHaveBeenCalledTimes(1);
+
+      prebuiltStt.onResult?.('hello world', true, false);
+      expect(userSttResult).toHaveBeenCalledTimes(1);
+      expect(coordInput1).toHaveBeenCalledWith('hello world');
+
+      speech1.isContinuousSession = true;
+      expect(prebuiltStt.getContinuousSession?.()).toBe(true);
+
+      // SPA remount reusing the SAME prebuiltTts & prebuiltStt: WeakMap prevents double-wrapping & updates STT getters
+      const coordEnd2 = vi.fn();
+      const coordInput2 = vi.fn();
+      const speech2 = await initSpeechEngine({
+        isMuted: true,
+        playbackRate: 1.2,
+        customEngines: { tts: prebuiltTts, stt: prebuiltStt },
+        onSpeakEnd: coordEnd2,
+        onUserInput: coordInput2
+      });
+
+      expect(speech2.playbackRate).toBe(1.2);
+      expect(prebuiltTts.playbackRate).toBe(1.2);
+
+      userTtsEnd.mockClear();
+      userSttResult.mockClear();
+      coordEnd1.mockClear();
+      coordInput1.mockClear();
+
+      prebuiltTts.speak('Second mount');
+      expect(userTtsEnd).toHaveBeenCalledTimes(1);
+      expect(coordEnd1).not.toHaveBeenCalled();
+      expect(coordEnd2).toHaveBeenCalledTimes(1);
+
+      prebuiltStt.onResult?.('second mount text', true, false);
+      expect(userSttResult).toHaveBeenCalledTimes(1);
+      expect(coordInput1).not.toHaveBeenCalled();
+      expect(coordInput2).toHaveBeenCalledWith('second mount text');
+
+      speech2.isContinuousSession = false;
+      expect(prebuiltStt.getContinuousSession?.()).toBe(false);
+
+      // 2. Minimal third-party prebuilt TTS without onSpeakEnd property uses subscribe('isSpeaking') fallback
+      const minimalStore = createBaseStore({
+        isSpeaking: false,
+        speechQueue: [] as unknown[],
+        speechEnded: true
+      });
+      const minimalTts: TTSEngine = {
+        subscribe: minimalStore.subscribe as unknown as TTSEngine['subscribe'],
+        getState: minimalStore.getState as unknown as TTSEngine['getState'],
+        setState: minimalStore.setState as unknown as TTSEngine['setState'],
+        get isSpeaking() {
+          return minimalStore.getState().isSpeaking;
+        },
+        isMuted: false,
+        locale: 'zh-TW',
+        playbackRate: 1.0,
+        speak: vi.fn(),
+        stop: vi.fn(() => {
+          minimalStore.setState({ isSpeaking: false });
+        }),
+        computeMouth: vi.fn(() => 0),
+        setGender: vi.fn(),
+        setLocale: vi.fn()
+      };
+
+      const minimalEndSpy = vi.fn();
+      const speechMinimal = await initSpeechEngine({
+        customEngines: { tts: minimalTts },
+        onSpeakEnd: minimalEndSpy
+      });
+
+      // Natural true -> false triggers fallback _onTTSSpeakEnd
+      minimalStore.setState({ isSpeaking: true });
+      minimalStore.setState({ isSpeaking: false });
+      expect(minimalEndSpy).toHaveBeenCalledTimes(1);
+
+      // Explicit stopSpeaking() must NOT fire fallback _onTTSSpeakEnd
+      minimalStore.setState({ isSpeaking: true });
+      speechMinimal.stopSpeaking();
+      expect(minimalEndSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

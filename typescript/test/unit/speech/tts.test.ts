@@ -4,6 +4,7 @@ import {
   loadVoice,
   splitSentences,
   localeVoice,
+  resolveNeuralVoice,
   initDefaultTTSEngine
 } from '@/core/speech/tts';
 import { GENDER_MAP } from '@/core/constants';
@@ -1001,6 +1002,239 @@ describe('Unit Test: core/speech/tts.js', () => {
         neuralVoice: 'en-US-CustomVoice'
       });
       expect(explicitTts.getState?.().neuralVoice).toBe('en-US-CustomVoice');
+    });
+
+    it('should resolve NeuralVoiceConfig JSON maps, prefix keys, flat gender maps, and resolver functions across locale/gender switches (S5)', () => {
+      const jsonConfig = {
+        'zh-TW': { female: 'tw-f', male: 'tw-m' },
+        en: { female: 'en-f', male: 'en-m' },
+        'ja-JP': 'ja-fixed'
+      };
+      expect(resolveNeuralVoice(jsonConfig, 'zh-tw', GENDER_MAP.male)).toBe(
+        'tw-m'
+      );
+      expect(resolveNeuralVoice(jsonConfig, 'en-GB', GENDER_MAP.female)).toBe(
+        'en-f'
+      );
+      expect(resolveNeuralVoice(jsonConfig, 'ja-JP', GENDER_MAP.male)).toBe(
+        'ja-fixed'
+      );
+      expect(resolveNeuralVoice(jsonConfig, 'ko-KR', GENDER_MAP.female)).toBe(
+        'ko-KR-SunHiNeural'
+      );
+      expect(
+        resolveNeuralVoice({ male: 'flat-male' }, 'fr-FR', GENDER_MAP.male)
+      ).toBe('flat-male');
+
+      const ttsFromJson = initDefaultTTSEngine({
+        locale: 'zh-TW',
+        gender: GENDER_MAP.female,
+        neuralVoice: jsonConfig
+      });
+      expect(ttsFromJson.getState().neuralVoice).toBe('tw-f');
+      ttsFromJson.setGender(GENDER_MAP.male);
+      expect(ttsFromJson.getState().neuralVoice).toBe('tw-m');
+      ttsFromJson.setLocale('en-US');
+      expect(ttsFromJson.getState().neuralVoice).toBe('en-m');
+      ttsFromJson.setLocale('ja-JP');
+      expect(ttsFromJson.getState().neuralVoice).toBe('ja-fixed');
+
+      const resolverSpy = vi.fn(
+        (loc: string, gen: string) => `dyn-${loc}-${gen}`
+      );
+      const ttsFromFn = initDefaultTTSEngine({
+        locale: 'fr-FR',
+        gender: GENDER_MAP.female,
+        neuralVoice: resolverSpy
+      });
+      expect(ttsFromFn.getState().neuralVoice).toBe('dyn-fr-FR-female');
+      ttsFromFn.setLocale('de-DE');
+      expect(ttsFromFn.getState().neuralVoice).toBe('dyn-de-DE-female');
+
+      // Plain string neuralVoice applies at init only and falls back to localeVoice on setLocale/setGender
+      const ttsFromString = initDefaultTTSEngine({
+        locale: 'zh-TW',
+        gender: GENDER_MAP.female,
+        neuralVoice: 'custom-init-only'
+      });
+      expect(ttsFromString.getState().neuralVoice).toBe('custom-init-only');
+      ttsFromString.setLocale('en-US');
+      expect(ttsFromString.getState().neuralVoice).toBe('en-US-JennyNeural');
+    });
+
+    it('should preserve arbitrary custom locales in setLocale and dynamically match custom locales in loadVoice without falling back to zh (S5)', () => {
+      const mockVoices = [
+        { name: 'Microsoft HsiaoChen', lang: 'zh-TW', localService: true },
+        { name: 'Google français', lang: 'fr-FR', localService: true },
+        { name: 'Deutsch Voice', lang: 'de-DE', localService: false }
+      ] as unknown as SpeechSynthesisVoice[];
+
+      vi.stubGlobal('speechSynthesis', {
+        getVoices: vi.fn(() => mockVoices),
+        speak: vi.fn(),
+        cancel: vi.fn()
+      });
+
+      const frVoice = loadVoice(GENDER_MAP.female, 'fr-FR');
+      expect(frVoice?.lang).toBe('fr-FR');
+
+      const frPrefixVoice = loadVoice(GENDER_MAP.female, 'fr-CA');
+      expect(frPrefixVoice?.lang).toBe('fr-FR');
+
+      const unmatchedVoice = loadVoice(GENDER_MAP.female, 'es-ES');
+      expect(unmatchedVoice).toBeNull();
+
+      const tts = initDefaultTTSEngine({ locale: 'fr-FR' });
+      expect(tts.locale).toBe('fr-FR');
+      tts.setLocale('de-DE');
+      expect(tts.locale).toBe('de-DE');
+    });
+
+    it('should skip HTTP fetch when ttsEndpoint is empty (S1), reset neuralDisabled on dynamic ttsEndpoint update (S2), and support fetchAudio / playbackRate / isMuted (S5)', async () => {
+      const fetchSpy = vi.fn();
+      global.fetch = fetchSpy;
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const speakSpy = vi.fn();
+      vi.stubGlobal('speechSynthesis', {
+        getVoices: vi.fn(() => []),
+        speak: speakSpy,
+        cancel: vi.fn()
+      });
+      vi.stubGlobal(
+        'SpeechSynthesisUtterance',
+        class {
+          text: string;
+          lang = '';
+          rate = 1;
+          voice: SpeechSynthesisVoice | null = null;
+          onstart: (() => void) | null = null;
+          onend: (() => void) | null = null;
+          onerror: (() => void) | null = null;
+          constructor(text: string) {
+            this.text = text;
+          }
+        }
+      );
+
+      // 1. S1: empty ttsEndpoint skips fetch and preloadAudio returns null cleanly
+      const pureBrowserTts = initDefaultTTSEngine({
+        ttsEndpoint: '',
+        playbackRate: 1.3,
+        isMuted: true
+      });
+      expect(pureBrowserTts.playbackRate).toBe(1.3);
+      expect(pureBrowserTts.isMuted).toBe(true);
+      expect(await pureBrowserTts.preloadAudio?.('測試')).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      pureBrowserTts.isMuted = false;
+      pureBrowserTts.speak('純瀏覽器測試。');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      // 2. S2: dynamic ttsEndpoint update resets neuralDisabled & allows subsequent neural fetch
+      const mockAudioBuffer = { duration: 0.1 } as AudioBuffer;
+      const mockSource = {
+        buffer: null as AudioBuffer | null,
+        playbackRate: { value: 1 },
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+        onended: null as (() => void) | null
+      };
+      (window as unknown as { AudioContext?: unknown }).AudioContext = class {
+        state = 'running';
+        destination = {};
+        createBufferSource() {
+          return mockSource;
+        }
+        createAnalyser() {
+          return {
+            fftSize: 128,
+            smoothingTimeConstant: 0,
+            connect: vi.fn(),
+            getByteTimeDomainData: vi.fn()
+          };
+        }
+        decodeAudioData() {
+          return Promise.resolve(mockAudioBuffer);
+        }
+        resume() {
+          return Promise.resolve();
+        }
+      };
+
+      fetchSpy.mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(1024)
+      });
+      pureBrowserTts.setState({ ttsEndpoint: 'https://tts.example.com/api' });
+      const preloaded = await pureBrowserTts.preloadAudio?.('動態端點');
+      expect(preloaded).toBe(mockAudioBuffer);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      // 3. S5: custom fetchAudio returning null silently falls back to browser synthesis without warning
+      const customFetchAudio = vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(new ArrayBuffer(1024));
+      const customFetchTts = initDefaultTTSEngine({
+        ttsEndpoint: '',
+        fetchAudio: customFetchAudio
+      });
+      expect(await customFetchTts.preloadAudio?.('降級句')).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+      expect(await customFetchTts.preloadAudio?.('自訂成功句')).toBe(
+        mockAudioBuffer
+      );
+      expect(customFetchAudio).toHaveBeenCalledTimes(2);
+      expect(customFetchAudio).toHaveBeenLastCalledWith(
+        '自訂成功句',
+        expect.objectContaining({
+          voice: 'zh-TW-HsiaoChenNeural',
+          locale: 'zh-TW',
+          gender: GENDER_MAP.female,
+          endpoint: '',
+          signal: expect.any(AbortSignal)
+        })
+      );
+
+      warnSpy.mockRestore();
+    });
+
+    it('should allow runtime get/set replacement of all 5 TTS event callbacks (S6-2)', () => {
+      const initialEnd = vi.fn();
+      const replacedEnd = vi.fn();
+      const replacedStart = vi.fn();
+      const replacedSpeaking = vi.fn();
+      const replacedWait = vi.fn();
+      const replacedDisplay = vi.fn();
+
+      const tts = initDefaultTTSEngine({
+        isMuted: true,
+        onSpeakEnd: initialEnd
+      });
+
+      expect(tts.onSpeakEnd).toBe(initialEnd);
+      tts.onSpeakStart = replacedStart;
+      tts.onSpeaking = replacedSpeaking;
+      tts.onSpeakEnd = replacedEnd;
+      tts.onSpeechWait = replacedWait;
+      tts.onSpokenDisplayTextChange = replacedDisplay;
+
+      expect(tts.onSpeakStart).toBe(replacedStart);
+      expect(tts.onSpeaking).toBe(replacedSpeaking);
+      expect(tts.onSpeakEnd).toBe(replacedEnd);
+      expect(tts.onSpeechWait).toBe(replacedWait);
+      expect(tts.onSpokenDisplayTextChange).toBe(replacedDisplay);
+
+      tts.speak('靜音觸發結束');
+      expect(initialEnd).not.toHaveBeenCalled();
+      expect(replacedEnd).toHaveBeenCalledTimes(1);
+
+      tts.onSpeakEnd = undefined;
+      expect(tts.onSpeakEnd).toBeUndefined();
     });
   });
 });

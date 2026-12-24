@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { initSkinEngine } from '@/core/skin';
+import { initSkinEngine, resolveSkinModelUrl } from '@/core/skin';
 import {
   FIT_MODE_MAP,
   GENDER_MAP,
@@ -91,6 +91,95 @@ describe('Unit Test: core/skin/skin-state-mutations.js (State & Parameter Update
       expect(engine.skin3d.modelTransform?.rotation).toEqual(
         runtimeCustomRotation
       );
+    });
+
+    it('should early-return on same gender, protect custom single-string URLs without reloading, and support { female, male } JSON URL maps', () => {
+      // Pure helper check
+      expect(
+        resolveSkinModelUrl(
+          'https://cdn.example.com/fixed.model3.json',
+          GENDER_MAP.male,
+          () => DEFAULT_MALE_2D_MODEL_URL
+        )
+      ).toBe('https://cdn.example.com/fixed.model3.json');
+      expect(
+        resolveSkinModelUrl(
+          { female: '/f.vrm' },
+          GENDER_MAP.male,
+          () => DEFAULT_MALE_3D_MODEL_URL
+        )
+      ).toBe(DEFAULT_MALE_3D_MODEL_URL);
+
+      // 1. Custom single-string live2dUrl is preserved across setGender() without reloading 2D renderer
+      const onModelChangeStartSingle = vi.fn();
+      const singleUrlEngine = initSkinEngine({
+        stageEl,
+        gender: GENDER_MAP.female,
+        startMode: '2d',
+        live2dUrl: 'https://cdn.example.com/custom.model3.json',
+        onModelChangeStart: onModelChangeStartSingle
+      }) as SkinEngine;
+
+      singleUrlEngine.isSwitching = false;
+      onModelChangeStartSingle.mockClear();
+
+      // Same-gender early return
+      singleUrlEngine.setGender(GENDER_MAP.female);
+      expect(onModelChangeStartSingle).not.toHaveBeenCalled();
+
+      // Switch to male -> custom live2dUrl preserved, 2D renderer NOT reloaded
+      singleUrlEngine.setGender(GENDER_MAP.male);
+      expect(singleUrlEngine.gender).toBe(GENDER_MAP.male);
+      expect(singleUrlEngine.live2dUrl).toBe(
+        'https://cdn.example.com/custom.model3.json'
+      );
+      expect(singleUrlEngine.vrmUrl).toBe(DEFAULT_MALE_3D_MODEL_URL);
+      expect(onModelChangeStartSingle).not.toHaveBeenCalled();
+
+      // 2. JSON map { female, male } updates URL and reloads active renderer on gender switch
+      const onModelChangeStartJson = vi.fn();
+      const jsonUrlEngine = initSkinEngine({
+        stageEl,
+        gender: GENDER_MAP.female,
+        startMode: '2d',
+        live2dUrl: {
+          female: '/models/female.model3.json',
+          male: '/models/male.model3.json'
+        },
+        vrmUrl: {
+          male: '/models/male.vrm'
+        },
+        onModelChangeStart: onModelChangeStartJson
+      }) as SkinEngine;
+
+      expect(jsonUrlEngine.live2dUrl).toBe('/models/female.model3.json');
+      expect(jsonUrlEngine.vrmUrl).toBe(DEFAULT_FEMALE_3D_MODEL_URL);
+
+      jsonUrlEngine.isSwitching = false;
+      onModelChangeStartJson.mockClear();
+
+      jsonUrlEngine.setGender(GENDER_MAP.male);
+      expect(jsonUrlEngine.live2dUrl).toBe('/models/male.model3.json');
+      expect(jsonUrlEngine.vrmUrl).toBe('/models/male.vrm');
+      expect(onModelChangeStartJson).toHaveBeenCalledTimes(1);
+
+      jsonUrlEngine.isSwitching = false;
+      onModelChangeStartJson.mockClear();
+
+      jsonUrlEngine.setGender(GENDER_MAP.female);
+      expect(jsonUrlEngine.live2dUrl).toBe('/models/female.model3.json');
+      expect(jsonUrlEngine.vrmUrl).toBe(DEFAULT_FEMALE_3D_MODEL_URL);
+      expect(onModelChangeStartJson).toHaveBeenCalledTimes(1);
+
+      // 3. Runtime public setter locks custom URL against subsequent setGender()
+      jsonUrlEngine.isSwitching = false;
+      onModelChangeStartJson.mockClear();
+      jsonUrlEngine.live2dUrl = '/models/runtime-locked.model3.json';
+      jsonUrlEngine.setGender(GENDER_MAP.male);
+      expect(jsonUrlEngine.live2dUrl).toBe(
+        '/models/runtime-locked.model3.json'
+      );
+      expect(onModelChangeStartJson).not.toHaveBeenCalled();
     });
   });
 

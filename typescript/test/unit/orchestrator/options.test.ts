@@ -4,6 +4,7 @@ import {
   normalizeReasoningOptions,
   callOptionEvent
 } from '@/core/orchestrator/options';
+import { initI18nEngine } from '@/core/i18n';
 import {
   DEFAULT_AVATAR_MODE,
   GENDER_MAP,
@@ -308,7 +309,10 @@ describe('Orchestrator Options & Configuration', () => {
           container,
           locale: 'en-US',
           customEngines: {
-            i18n: { locale: 'en-US', t: () => 'x' } as unknown as CustomEnginesConfig['i18n']
+            i18n: {
+              locale: 'en-US',
+              t: () => 'x'
+            } as unknown as CustomEnginesConfig['i18n']
           }
         });
         expect(normInvalid.i18nEngine.locale).toBe('en-US');
@@ -743,6 +747,48 @@ describe('Orchestrator Options & Configuration', () => {
           }
         })
       ).toThrowError(/Invalid avatarMode "fake_mode"/);
+    });
+
+    it('should accept ttsFetchAudio / ttsPlaybackRate / isMuted without warnings, resolve NeuralVoiceConfig, and sync explicit locale to prebuilt i18n (S5 / O4-A)', () => {
+      const container = document.createElement('div');
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const prevNodeEnv = process.env.NODE_ENV;
+      const customFetch = vi.fn(async () => null);
+      const prebuiltI18n = initI18nEngine({ locale: 'zh-TW' });
+
+      try {
+        process.env.NODE_ENV = 'development';
+        const norm = normalizeOptions({
+          container,
+          locale: 'en-US',
+          gender: 'male',
+          neuralVoice: {
+            'en-US': { female: 'en-f', male: 'en-m' }
+          },
+          modes: {
+            guide: { voice: 'guide-voice' }
+          },
+          avatarMode: 'guide',
+          ttsFetchAudio: customFetch,
+          ttsPlaybackRate: 1.3,
+          isMuted: true,
+          customEngines: {
+            i18n: prebuiltI18n
+          }
+        });
+
+        expect(warnSpy).not.toHaveBeenCalled();
+        expect(prebuiltI18n.locale).toBe('en-US');
+        expect(norm.rootStore.getState().locale).toBe('en-US');
+        expect(norm.baseNeuralVoice).toBe('en-m');
+        expect(norm.neuralVoice).toBe('guide-voice');
+        expect(norm.options.ttsFetchAudio).toBe(customFetch);
+        expect(norm.options.ttsPlaybackRate).toBe(1.3);
+        expect(norm.options.isMuted).toBe(true);
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+        warnSpy.mockRestore();
+      }
     });
   });
 });

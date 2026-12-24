@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { bindTyping, bindUiEvent } from '@/core/ui/events';
 import { initUi } from '@/core/ui/dom';
 import { setHistoryOpen } from '@/core/ui/history';
+import { initSkinModeChangeButton } from '@/core/ui/utils';
 import { initI18nEngine } from '@/core/i18n';
 import { STATE_MAP, AVATAR_MODE_MAP } from '@/core/constants';
 import type { I18nEngine } from '@core';
@@ -534,6 +535,60 @@ describe('UI Events Binding', () => {
             'Property "isHistoryOpen" on uiDom is read-only'
           )
         );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('should not throw when toolbar buttons are clicked with frozen context, speechEngine, and skinEngine (O5)', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const frozenContainer = document.createElement('div');
+      const localUiDom = initUi(frozenContainer)!;
+
+      const frozenSpeech = Object.freeze({
+        isListening: false,
+        isProcessing: false,
+        isSpeaking: false,
+        isMuted: false,
+        playbackRate: 1.0,
+        isContinuousSession: false,
+        consecutiveNoSpeechCount: 0,
+        startListening: vi.fn(),
+        stopSpeaking: vi.fn(),
+        stopVoiceSession: vi.fn()
+      });
+
+      const frozenSkin = Object.freeze({
+        engineMode: '2d',
+        has2D: true,
+        has3D: true
+      });
+
+      const frozenContext = Object.freeze({
+        uiDom: localUiDom,
+        avatarMode: AVATAR_MODE_MAP.companion,
+        isMinimal: false,
+        locale: 'zh-TW',
+        speechEngine: frozenSpeech,
+        skinEngine: frozenSkin
+      }) as unknown as UiContext;
+
+      try {
+        bindUiEvent(frozenContext);
+        initSkinModeChangeButton(frozenContext, {
+          has2D: true,
+          has3D: true,
+          enableSkinModeToggle: true
+        });
+
+        expect(() => localUiDom.closeButtonEl.click()).not.toThrow();
+        expect(() => localUiDom.minimalEl.click()).not.toThrow();
+        expect(() => localUiDom.micButtonEl.click()).not.toThrow();
+        expect(() => localUiDom.muteButtonEl.click()).not.toThrow();
+        expect(() => localUiDom.speedButtonEl.click()).not.toThrow();
+        expect(() => localUiDom.langButtonEl.click()).not.toThrow();
+        expect(() => localUiDom.skinModeButtonEl.click()).not.toThrow();
+        expect(warnSpy).toHaveBeenCalled();
       } finally {
         warnSpy.mockRestore();
       }

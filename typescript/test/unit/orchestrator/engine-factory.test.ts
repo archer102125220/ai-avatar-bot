@@ -3393,5 +3393,275 @@ describe('Orchestrator Engine Factory', () => {
       expect(prebuiltSkinExplicit.setGender).toHaveBeenCalledTimes(1);
       expect(prebuiltSkinExplicit.setGender).toHaveBeenCalledWith('male');
     });
+
+    it('should bridge minimal custom speech without subscribe to skinEngine.setIsSpeaking (O1), dedup onModelChangeEnd listeners (O2), sync prebuilt i18n locale (O4-A), and fallback onAiProviderConnected model name (N5)', async () => {
+      // 1. O1: minimal custom speech without subscribe calls skinEngine.setIsSpeaking(true/false)
+      let capturedSpeechOpts:
+        | { onSpeakStart?: (t: string) => void; onSpeakEnd?: () => void }
+        | undefined;
+      const minimalSpeech = {
+        locale: 'zh-TW',
+        gender: 'female',
+        speak: vi.fn(),
+        stopSpeaking: vi.fn(),
+        computeMouth: vi.fn(() => 0),
+        beginSpeech: vi.fn(() => 1),
+        pushSpeech: vi.fn(),
+        endSpeech: vi.fn(),
+        setLocale: vi.fn(),
+        setGender: vi.fn(),
+        isSpeaking: false,
+        isListening: false,
+        isMuted: false
+      };
+      const skinSetIsSpeaking = vi.fn();
+      const skinSetEmotion = vi.fn();
+      await setupSpeechEngine({
+        options: {
+          customEngines: {
+            speech: ((opts: unknown) => {
+              capturedSpeechOpts = opts as typeof capturedSpeechOpts;
+              return minimalSpeech;
+            }) as unknown as NonNullable<
+              AvatarBotOptions['customEngines']
+            >['speech']
+          }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            speechEngine: minimalSpeech,
+            skinEngine: {
+              ...mockEngines.skinEngine,
+              setIsSpeaking: skinSetIsSpeaking,
+              setEmotion: skinSetEmotion
+            }
+          }) as unknown as ReturnType<typeof getEngines>,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'zh-TW-HsiaoChenNeural'
+      });
+
+      capturedSpeechOpts?.onSpeakStart?.('Hello');
+      expect(skinSetIsSpeaking).toHaveBeenCalledWith(true);
+      capturedSpeechOpts?.onSpeakEnd?.();
+      expect(skinSetIsSpeaking).toHaveBeenCalledWith(false);
+      expect(skinSetEmotion).toHaveBeenCalledWith('neutral');
+
+      // 2. O2: onModelChangeEnd deduplicates canvas & avatarModel tap listeners and updates delegate
+      let capturedSkinOpts:
+        | { onModelChangeEnd?: (renderer?: unknown, mode?: string) => void }
+        | undefined;
+      const sharedCanvas = document.createElement('canvas');
+      const hitHandlers: Array<() => void> = [];
+      const sharedAvatarModel = {
+        on: vi.fn((event: string, cb: () => void) => {
+          if (event === 'hit') {
+            hitHandlers.push(cb);
+          }
+        })
+      };
+      const firstTap = vi.fn();
+      const secondTap = vi.fn();
+      let activeTap = firstTap;
+      const stageEl = document.createElement('div');
+      await setupSkinEngine({
+        options: {
+          customEngines: {
+            skin: ((opts: unknown) => {
+              capturedSkinOpts = opts as typeof capturedSkinOpts;
+              return {
+                stageEl,
+                engineMode: '2d',
+                gender: 'female',
+                has2D: true,
+                has3D: false,
+                avatarModel: sharedAvatarModel,
+                renderer: { canvas: sharedCanvas },
+                setGender: vi.fn(),
+                loadVRMFile: vi.fn()
+              };
+            }) as unknown as NonNullable<
+              AvatarBotOptions['customEngines']
+            >['skin']
+          }
+        },
+        widget: { ...mockWidget, tap: () => activeTap() },
+        rootStore,
+        getEngines: () =>
+          ({
+            ...mockEngines,
+            speechEngine: { triggerTap: () => activeTap() },
+            skinEngine: {
+              ...mockEngines.skinEngine,
+              avatarModel: sharedAvatarModel,
+              renderer: { canvas: sharedCanvas }
+            }
+          }) as unknown as ReturnType<typeof getEngines>,
+        getUiDom,
+        stageEl
+      });
+
+      capturedSkinOpts?.onModelChangeEnd?.(
+        { canvas: sharedCanvas, avatarModel: sharedAvatarModel },
+        '2d'
+      );
+      capturedSkinOpts?.onModelChangeEnd?.(
+        { canvas: sharedCanvas, avatarModel: sharedAvatarModel },
+        '2d'
+      );
+      expect(sharedAvatarModel.on).toHaveBeenCalledTimes(1);
+      sharedCanvas.dispatchEvent(new Event('pointerdown'));
+      expect(firstTap).toHaveBeenCalledTimes(1);
+
+      activeTap = secondTap;
+      hitHandlers[0]?.();
+      expect(secondTap).toHaveBeenCalledTimes(1);
+
+      // 3. O4-A: setupI18nEngine syncs explicit options.locale to prebuilt customEngines.i18n
+      const prebuiltI18n = initI18nEngine({ locale: 'zh-TW' });
+      const i18nSetLocaleSpy = vi.spyOn(prebuiltI18n, 'setLocale');
+      await setupI18nEngine({
+        options: { customEngines: { i18n: prebuiltI18n } }
+      });
+      expect(i18nSetLocaleSpy).not.toHaveBeenCalled();
+
+      await setupI18nEngine({
+        options: { locale: 'ja-JP', customEngines: { i18n: prebuiltI18n } }
+      });
+      expect(i18nSetLocaleSpy).toHaveBeenCalledWith('ja-JP');
+      expect(prebuiltI18n.locale).toBe('ja-JP');
+
+      // 4. N5: onAiProviderConnected delayed message uses aiProviderModelName when brain.aiProvider.model is missing
+      vi.useFakeTimers();
+      try {
+        let capturedBrainOpts:
+          | {
+              onAiProviderConnected?: (
+                res: unknown,
+                fetchOpts: unknown,
+                aiProvider: unknown
+              ) => void;
+            }
+          | undefined;
+        const speechTarget = { spokenDisplayText: '' };
+        await setupBrainEngine({
+          options: {
+            customEngines: {
+              brain: ((opts: unknown) => {
+                capturedBrainOpts = opts as typeof capturedBrainOpts;
+                return {
+                  addChatMessage: vi.fn(),
+                  updateChatMessage: vi.fn(),
+                  answerQuestion: vi.fn(),
+                  getWelcomeText: vi.fn(),
+                  buildLLMMessages: vi.fn(),
+                  classifyEmotion: vi.fn(),
+                  applyEmotionFromText: vi.fn(),
+                  memory: {},
+                  llm: {},
+                  aiProvider: {},
+                  chatLog: []
+                };
+              }) as unknown as NonNullable<
+                AvatarBotOptions['customEngines']
+              >['brain']
+            }
+          },
+          widget: mockWidget,
+          rootStore,
+          i18nEngine,
+          getEngines: () =>
+            ({
+              ...mockEngines,
+              brainEngine: { aiProvider: {} },
+              speechEngine: speechTarget
+            }) as unknown as ReturnType<typeof getEngines>,
+          getUiDom,
+          streamPipeline: mockStreamPipeline as unknown as StreamPipeline
+        });
+
+        capturedBrainOpts?.onAiProviderConnected?.(
+          { ok: true },
+          {},
+          { model: 'fallback-model-4o' }
+        );
+        vi.advanceTimersByTime(1350);
+        expect(speechTarget.spokenDisplayText).toContain('fallback-model-4o');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should preserve JSON NeuralVoiceConfig with initial modes[mode].voice override and mirror prebuilt customTts updates to speechEngine (S5 / S6-1)', async () => {
+      const customFetchAudio = vi.fn(async () => null);
+      const speechWithJson = await setupSpeechEngine({
+        options: {
+          locale: 'zh-TW',
+          neuralVoice: {
+            'zh-TW': { female: 'tw-f', male: 'tw-m' },
+            'en-US': { female: 'en-f', male: 'en-m' }
+          },
+          ttsFetchAudio: customFetchAudio,
+          ttsPlaybackRate: 1.25,
+          isMuted: true
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'mode-override-voice',
+        baseNeuralVoice: 'tw-f'
+      });
+
+      expect(speechWithJson.neuralVoice).toBe('mode-override-voice');
+      expect(speechWithJson.isMuted).toBe(true);
+      expect(speechWithJson.playbackRate).toBe(1.25);
+
+      // Switching locale resolves from persisted JSON config
+      speechWithJson.setLocale('en-US');
+      expect(speechWithJson.neuralVoice).toBe('en-f');
+
+      // Mirror prebuilt customTts locale/gender sync back to speechEngine.store
+      const { initDefaultTTSEngine } = await import('@/core/speech');
+      const prebuiltTts = initDefaultTTSEngine({
+        locale: 'zh-TW',
+        gender: 'female',
+        isMuted: true,
+        playbackRate: 1.4
+      });
+      rootStore.setState({ locale: 'en-US', speechGender: 'male' });
+      const speechWithPrebuiltTts = await setupSpeechEngine({
+        options: {
+          locale: 'en-US',
+          speechGender: 'male',
+          customEngines: { tts: prebuiltTts }
+        },
+        widget: mockWidget,
+        rootStore,
+        i18nEngine,
+        getEngines,
+        getUiDom,
+        handleUser: vi.fn(),
+        onTapAvatar: vi.fn(),
+        streamPipeline: mockStreamPipeline as unknown as StreamPipeline,
+        neuralVoice: 'en-US-GuyNeural'
+      });
+
+      expect(speechWithPrebuiltTts.locale).toBe('en-US');
+      expect(speechWithPrebuiltTts.gender).toBe('male');
+      expect(speechWithPrebuiltTts.neuralVoice).toBe('en-US-GuyNeural');
+      expect(speechWithPrebuiltTts.isMuted).toBe(true);
+      expect(speechWithPrebuiltTts.playbackRate).toBe(1.4);
+    });
   });
 });

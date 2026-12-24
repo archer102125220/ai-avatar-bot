@@ -1775,4 +1775,61 @@ describe('Avatar Widget & Top-level Bot Orchestration (Deep Branch Coverage)', (
       warnSpy.mockRestore();
     }
   });
+
+  it('should warn in non-production when widget.locale switches to an unregistered locale while still allowing the switch, and sync initial isMuted/ttsPlaybackRate UI buttons (S5)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const prevNodeEnv = process.env.NODE_ENV;
+    const bootContainer = document.createElement('div');
+    document.body.appendChild(bootContainer);
+
+    try {
+      process.env.NODE_ENV = 'development';
+      const botWidget = await initAvatarBot({
+        container: bootContainer,
+        isMuted: true,
+        ttsPlaybackRate: 1.4,
+        enableAiProvider: false,
+        preloadWebLLM: false,
+        autoFallbackWebLLM: false,
+        customEngines: {
+          skin: {
+            stageEl: document.createElement('div'),
+            engineMode: '2d',
+            gender: 'female',
+            has2D: true,
+            has3D: false,
+            setGender: vi.fn(),
+            loadVRMFile: vi.fn(),
+            setEmotion: vi.fn(),
+            setIsSpeaking: vi.fn()
+          } as unknown as NonNullable<AiAvatarWidget['skinEngine']>
+        }
+      });
+
+      expect(botWidget).toBeDefined();
+      expect(botWidget?.uiDom.muteButtonEl.textContent).toBe('🔇');
+      expect(botWidget?.uiDom.muteButtonEl.getAttribute('aria-pressed')).toBe(
+        'true'
+      );
+      expect(botWidget?.uiDom.speedButtonEl.textContent).toBe('1.4×');
+
+      // Switching to unregistered locale warns in non-production yet still switches
+      botWidget!.locale = 'fr-FR';
+      expect(botWidget?.locale).toBe('fr-FR');
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Locale "fr-FR" is not registered')
+      );
+
+      // In production, no warning is emitted
+      warnSpy.mockClear();
+      process.env.NODE_ENV = 'production';
+      botWidget!.locale = 'de-DE';
+      expect(botWidget?.locale).toBe('de-DE');
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      warnSpy.mockRestore();
+      bootContainer.remove();
+    }
+  });
 });

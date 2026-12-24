@@ -873,5 +873,57 @@ describe('Orchestrator Store & i18n Subscribers', () => {
         warnSpy.mockRestore();
       }
     });
+
+    it('should prevent redundant setGender lifecycles via derived selectors on lock-then-change, atomic batch updates, and matching engine.gender (O4-B)', () => {
+      const localStore = createTestRootStore({
+        gender: 'female',
+        brainGender: null,
+        speechGender: null,
+        skinGender: null
+      });
+      const localEngines = {
+        brainEngine: { ...mockEngines.brainEngine, gender: 'female' },
+        speechEngine: { ...mockEngines.speechEngine, gender: 'female' },
+        skinEngine: { ...mockEngines.skinEngine, gender: 'female' },
+        toolsEngine: {}
+      };
+      localEngines.brainEngine.setGender = vi.fn((g: string) => {
+        localEngines.brainEngine.gender = g;
+      });
+      localEngines.speechEngine.setGender = vi.fn((g: string) => {
+        localEngines.speechEngine.gender = g;
+      });
+      localEngines.skinEngine.setGender = vi.fn((g: string) => {
+        localEngines.skinEngine.gender = g;
+      });
+
+      setupStoreSubscribers({
+        widget: mockWidget,
+        rootStore: localStore,
+        i18nEngine,
+        getUiDom,
+        getEngines: () => localEngines as unknown as ReturnType<GetEnginesFn>
+      });
+
+      // 1. Lock skinGender to current effective gender ('female'), then change global gender -> skinEngine called 0 times
+      localStore.setState({ skinGender: 'female' });
+      expect(localEngines.skinEngine.setGender).not.toHaveBeenCalled();
+
+      localStore.setState({ gender: 'male' });
+      expect(localEngines.brainEngine.setGender).toHaveBeenCalledTimes(1);
+      expect(localEngines.speechEngine.setGender).toHaveBeenCalledTimes(1);
+      expect(localEngines.skinEngine.setGender).not.toHaveBeenCalled();
+
+      // 2. Atomic batch update: switch global gender back to 'female' while locking brainGender to 'male' -> brainEngine called 0 extra times
+      localStore.setState({ gender: 'female', brainGender: 'male' });
+      expect(localEngines.brainEngine.setGender).toHaveBeenCalledTimes(1);
+      expect(localEngines.speechEngine.setGender).toHaveBeenCalledTimes(2);
+      expect(localEngines.skinEngine.setGender).not.toHaveBeenCalled();
+
+      // 3. Equality guard: if engine.gender already matches next effective gender, setGender is skipped
+      localEngines.skinEngine.gender = 'male';
+      localStore.setState({ skinGender: 'male' });
+      expect(localEngines.skinEngine.setGender).not.toHaveBeenCalled();
+    });
   });
 });
