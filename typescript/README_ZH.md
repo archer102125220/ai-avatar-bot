@@ -202,6 +202,7 @@ import {
 import { 
   initI18nEngine, 
   validateI18nEngine,
+  LOCALE_MAP,
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   LOCALE_LABELS,
@@ -220,7 +221,7 @@ import {
   type UiEngineState 
 } from '@ai-avatar-bot/sdk/ui';
 
-// 8. 僅引入常數與對應表 (亦二次導出常數衍生共用型別與 DEFAULT_LOCALE、DEFAULT_I18N_MESSAGES 等 i18n 常數)
+// 8. 僅引入常數與對應表 (亦二次導出常數衍生共用型別與 LOCALE_MAP、DEFAULT_LOCALE、DEFAULT_I18N_MESSAGES 等 i18n 常數)
 import { 
   GENDER_MAP, 
   AVATAR_MODE_MAP, 
@@ -235,6 +236,7 @@ import {
   FINISH_REASON_MAP,
   BRAIN_ENGINE_TYPE_MAP,
   BRAIN_FALLBACK_TYPE_MAP,
+  LOCALE_MAP,
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,
   LOCALE_LABELS,
@@ -602,12 +604,15 @@ copyAvatarSkin('dist/client/avatar-skin', { overwrite: true });
 
 | 選項名稱 | 型別定義 | 預設值 | 說明 |
 | :--- | :--- | :--- | :--- |
-| `ttsEndpoint` | `string` | `'api/tts'` | 自建神經網路 TTS 後端 API 端點。 |
-| `neuralVoice` | `string` | `''` | 指定之神經語音模型識別碼。 |
+| `ttsEndpoint` | `string` | `'api/tts'` | 自建神經網路 TTS 後端 API 端點；顯式傳入 `''` 可停用預設 HTTP 請求，改走純瀏覽器 `speechSynthesis` 或 `ttsFetchAudio`。 |
+| `neuralVoice` | `NeuralVoiceConfig` | 自動推導 | 神經語音模型 ID 字串、語系／性別 JSON 對應表（`{ 'zh-TW': { female, male }, 'en-US': '...' }` 或 `{ female, male }`）或解析函式 `(locale, gender) => string`。傳單一字串僅於初始化生效（後續 `setLocale`/`setGender` 退回 `localeVoice()`）；JSON 與函式會隨語系／性別切換持續生效，並可與 `modes[mode].voice` 共存。 |
+| `ttsFetchAudio` | `TTSFetchAudioFn` | `undefined` | 自訂音訊抓取函式 `(text, { voice, locale, gender, endpoint, signal }) => Promise<ArrayBuffer \| null>`，可完全取代預設 GET `?voice=&text=` 請求並保留佇列、對嘴與瀏覽器退回（回傳 `null` 即安靜降級該句至瀏覽器語音）。 |
+| `ttsPlaybackRate` | `number` | `1.0` | 初始 TTS 語音播放倍率（正有限數字；啟動時自動同步至 `uiDom.speedButtonEl`）。 |
+| `isMuted` | `boolean` | `false` | 初始語音靜音狀態（啟動時自動同步至 `uiDom.muteButtonEl`）。 |
 | `startMode` | `EngineMode` (`'2d' \| '3d'`) | `'2d'` | 初始外觀渲染引擎：`'2d'` (Live2D) 或 `'3d'` (VRM)。 |
 | `fitMode` | `FitMode` (`'half' \| 'full'`) | `'full'` | 鏡頭構圖模式：`'half'` (半身) 或 `'full'` (全身)。 |
-| `live2dUrl` | `string` | 內建預設 | 2D Live2D `.model3.json` 檔案路徑或 URL。 |
-| `vrmUrl` | `string` | 內建預設 | 3D VRM `.vrm` 模型檔案路徑或 URL。 |
+| `live2dUrl` | `SkinModelUrlConfig` | 內建預設 | 2D Live2D `.model3.json` 檔案 URL 字串（切換性別時自動保護且不重載）或 `{ female?, male? }` 性別對應 JSON 物件。 |
+| `vrmUrl` | `SkinModelUrlConfig` | 內建預設 | 3D VRM `.vrm` 模型 URL 字串（切換性別時自動保護且不重載）或 `{ female?, male? }` 性別對應 JSON 物件。 |
 | `skin2d` | `Skin2DConfig` | `{}` | 2D Live2D 配置物件（支援巢狀 `zoom`、`offsetX`、`offsetY`、`anchor`、`tapMotions`、`motionMap`、`expressionMap` 與 `half`/`full` 構圖覆寫）。 |
 | `skin3d` | `Skin3DConfig` | `{}` | 3D VRM 配置物件（支援巢狀 `camera`、`modelTransform`、`pointerLook`、`tapGestures`、`idlePool`、`idleVariants`、`talkingPool`、`greetings`、`gestures`、`expressionMap` 與 `half`/`full` 構圖覆寫）。 |
 | `enableModelDrop` | `boolean` | `false` | 是否允許拖曳 `.vrm` 檔案換裝（基於安全考量預設關閉）。 |
@@ -1546,14 +1551,18 @@ widget.speechEngine?.subscribe('isSpeaking', (speaking: boolean) => {
 
 | 插槽 | 工廠函式簽名（建議） | 預建實例啟動交接行為 | 補充說明與部分替換建議 |
 | :--- | :--- | :--- | :--- |
-| **`brain`** | `(brainOptions, widget) => BrainEngine` | 同步 `aiProvider.isReady` 至 `rootStore.aiProviderStatus`；僅於頂層顯式傳入 `avatarMode`、`locale`、`brainGender` 時安全同步（未傳則保留原值）。 | 建議經工廠透傳 `onAiProvider*` / `onStream*`，或於連線變更時手動呼叫 `widget.store.setState({ aiProviderStatus })`。 |
-| **`speech`** | `(speechOptions, widget) => SpeechEngine` | 僅於頂層顯式傳入 `locale`、`speechGender` 時安全同步（未傳則保留原值）。 | 串流語音序號支援自訂 `beginSpeech()` 回傳 `0`；凍結／唯讀物件皆透過 `assignPropertySafely` 安全防護零拋錯。 |
-| **`tts`** | `(ttsOptions, widget) => TTSEngine` | 未取代整顆 `speech` 時生效；僅於頂層顯式傳入 `locale`、`speechGender` 時安全同步。 | **單邊替換 TTS 時強烈建議採用工廠函式**，確保 `onSpeakStart`/`onSpeaking`/`onSpeakEnd`/`onSpeechWait` 與預設 `SpeechEngine` 及 `STTEngine` 完整接通。 |
-| **`stt`** | `(sttOptions, widget) => STTEngine` | 未取代整顆 `speech` 時生效；僅於頂層顯式傳入 `locale` 時安全同步。 | **單邊替換 STT 時強烈建議採用工廠函式**，確保 `onResult`/`onBargeIn`/`onStatusChange`/`onError` 與 `handleUser` 及預設 `TTSEngine` 接通；`isListening` 會自動雙軌同步至 `speechEngine.store`。 |
-| **`skin`** | `(skinOptions, widget) => SkinEngine` | 自動補寫歡迎詞並觸發 `onReady`，於 `stageEl` 掛載 `<canvas>` `pointerdown` 點擊委派（不誤觸 UI 按鈕），並**僅於未設定時**自動補接 `computeMouth`。 | **啟動交接期絕不自動呼叫 `setGender()`**，避免覆寫並重載開發者已預建的自訂 2D/3D 模型。 |
-| **`tools`** | `(toolsOptions, widget) => ToolsEngine` | 僅於缺少內建／自訂工具時補併進可變 `tools[]`（凍結陣列改於非生產環境警告而不拋錯）。 | 僅實作最小契約（無 `executeToolDirectly`）時，AI 工具調用會自動退回執行 `tool.execute({ args, context, query })`。 |
-| **`ui`** | `(container, stageEl, i18nEngine, widget) => UiDom` | 直接作為 `widget.uiDom`（全面相容 Headless 與部分 DOM；優先呼叫 `updateBubble()`）。 | 僅具 `historyPanelEl`（內含 `#history-list`）而無 `bubbleEl` 之部分自訂 UI 亦能正常展開並渲染對話紀錄。 |
-| **`i18n`** | `(i18nOptions, { getWidget }) => I18nEngine` | 經 `validateI18nEngine()` 驗證，失敗時自動降級回預設 `initI18nEngine()`。 | `initAvatarBot()` / `setupI18nEngine()` 完整支援 `async` 工廠；獨立呼叫純同步 `normalizeOptions()` 遇到 `async` 工廠時會警告並安全降級。 |
+| **`brain`** | `(brainOptions, widget) => BrainEngine` | 同步 `aiProvider.isReady` 至 `rootStore.aiProviderStatus`；全域 `gender` 不改動預建實例，僅於頂層顯式傳入 `avatarMode`、`locale`、`brainGender` 時對稱同步。 | 建議經工廠透傳 `onAiProvider*` / `onStream*`，或於連線變更時手動呼叫 `widget.store.setState({ aiProviderStatus })`。 |
+| **`speech`** | `(speechOptions, widget) => SpeechEngine` | 全域 `gender` 不改動預建實例；僅於頂層顯式傳入 `locale`、`speechGender`、`isMuted`、`ttsPlaybackRate` 時安全同步（未傳則保留原值）。 | 暴露唯讀 `ttsEngine` / `sttEngine`；省略 `subscribe()` 的精簡工廠仍會經 `onSpeakStart`/`onSpeakEnd` 連動 `skinEngine.setIsSpeaking(true/false)`；串流序號支援 `beginSpeech() === 0`；凍結物件由 `assignPropertySafely` 安全防護。 |
+| **`tts`** | `(ttsOptions, widget) => TTSEngine` | 未取代整顆 `speech` 時生效；反向同步既有 `isMuted`、`playbackRate`、`neuralVoice`、`gender`、`locale`、`ttsEndpoint` 至 `speechEngine.store`，以 `WeakMap` 防重複自動串接 5 個回呼，並同步顯式頂層 `locale`、`speechGender`、`isMuted`、`ttsPlaybackRate`。 | 工廠函式仍適合深度客製，預建 `initDefaultTTSEngine()` 實例現已可開箱自動串接回呼不卡死；極簡第三方預建 TTS 若未實作 `onSpeakEnd` setter，會自動啟用 `subscribe('isSpeaking')` 收尾保底。 |
+| **`stt`** | `(sttOptions, widget) => STTEngine` | 未取代整顆 `speech` 時生效；反向同步 `isListening`，以 `WeakMap` 防重複自動串接 6 個事件回呼、條件式自動補接 3 個未設定的 `get*` 狀態查詢（SPA 重掛載自動更新指向），並同步顯式頂層 `locale`。 | 工廠函式仍適合深度客製，預建 `initDefaultSTTEngine()` 實例現已可自動串接 `onResult`/`onBargeIn`/`onStatusChange`/`onError` 至 `SpeechEngine` 且不重複包裝。 |
+| **`skin`** | `(skinOptions, widget) => SkinEngine` | 全域 `gender` 不改動預建實例；顯式頂層 `skinGender` 對稱同步（單一字串自訂 `live2dUrl`/`vrmUrl` 於 `setGender()` 中自動受保護不覆寫、不重載）。補寫歡迎詞並觸發 `onReady`，掛載 SPA 安全之 `WeakMap` 去重 `<canvas>` `pointerdown` 點擊委派，並**僅於未設定時**補接 `computeMouth`。 | 三引擎零例外預建性別對稱（`brainGender` / `speechGender` / `skinGender`）；執行期 `subscribers.ts` 採 3 條衍生 Selector 訂閱，先鎖再改與原子 `store.setState` 皆為 0 次多餘生命週期。 |
+| **`tools`** | `(toolsOptions, widget) => ToolsEngine` | **預建實例**會自動補併缺少的 `initialTools`（頂層 `options.tools` ＋ 啟用之表情／動作插件）進可變 `tools[]`；**工廠函式**已收到 `toolsOptions.tools` 並擁有回傳清單的**完整控制權**（不會把已過濾的工具強制塞回）。 | 僅實作最小契約（無 `executeToolDirectly`）時，AI 工具調用會自動退回執行 `tool.execute({ args, context, query })`。 |
+| **`ui`** | `(container, stageEl, i18nEngine, widget) => UiDom` | 直接作為 `widget.uiDom`（全面相容 Headless 與部分 DOM；優先呼叫 `updateBubble()`）。 | 僅具 `historyPanelEl`（內含 `#history-list`）而無 `bubbleEl` 之部分自訂 UI 亦能正常展開並渲染對話紀錄；工具列按鈕全數以 `assignPropertySafely` 防護凍結自訂引擎。 |
+| **`i18n`** | `(i18nOptions, { getWidget }) => I18nEngine` | 經 `validateI18nEngine()` 驗證（失敗自動退回 `initI18nEngine()`）；顯式傳入非空頂層 `options.locale` 時會同步呼叫 `setLocale()`（`setupI18nEngine` 與 `normalizeOptions` 皆一致），未傳則保留原語系。 | `initAvatarBot()` / `setupI18nEngine()` 完整支援 `async` 工廠；獨立呼叫純同步 `normalizeOptions()` 遇到 `async` 工廠會警告並降級。`widget.locale` 切至未註冊語系時於非生產環境輸出提醒警告並仍允許切換。 |
+
+> **⚠️ 重要提醒（`customEngines.tools` 工廠函式 vs 預建實例的工具補併差異）**：
+> - 當 `customEngines.tools` 傳入**工廠函式** `(toolsOptions, widget) => ToolsEngine` 時，協調器已將組裝好的 `toolsOptions.tools`（`options.tools` ＋ 啟用的內建表情／動作插件）交給工廠，並**完全尊重工廠最終回傳的 `tools` 清單**——若你刻意過濾、替換或清空部分工具，協調器**絕不會**把被濾掉的 `initialTools` 強制補併回來。
+> - 當 `customEngines.tools` 傳入**預建實例**時，因該實例建立當下尚未取得頂層 `options.tools` 與內建插件，協調器才會在啟動交接時自動將缺少的 `initialTools` 補併進 `toolsEngine.tools`。
 
 ---
 
@@ -1564,11 +1573,11 @@ widget.speechEngine?.subscribe('isSpeaking', (speaking: boolean) => {
 ### 核心導出 (`@ai-avatar-bot/sdk`)
 
 * **協調器核心 (Orchestrator)**：`AvatarBotOptions`, `AiAvatarWidget`, `AvatarBotStore`, `AvatarBotStoreState`, `CustomEnginesConfig`, `OrchestratorEngines`
-* **各子引擎介面**：`BrainEngine`, `BrainEngineOptions`, `SpeechEngine`, `SpeechEngineOptions`, `SkinEngine`, `SkinEngineOptions`, `ToolsEngine`, `ToolsEngineOptions`, `I18nEngine`, `I18nEngineOptions`, `I18nEngineState`, `UiDom`, `UiEngineState`, `UiContext`
-* **多國語系與字典 (I18n)**：`SupportedLocale`, `LocaleLabelInfo`, `TranslationDictionary`, `TranslateFunction`, `LocaleChangeListener`, `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `LOCALE_LABELS`, `DEFAULT_I18N_MESSAGES`, `validateI18nEngine`, `resolveLocalized`, `formatParams`
+* **各子引擎介面**：`BrainEngine`, `BrainEngineOptions`, `SpeechEngine`, `SpeechEngineOptions`, `TTSEngine`, `TTSEngineOptions`, `STTEngine`, `STTEngineOptions`, `NeuralVoiceConfig`, `NeuralVoiceGenderMap`, `TTSFetchAudioContext`, `TTSFetchAudioFn`, `resolveNeuralVoice`, `SkinEngine`, `SkinEngineOptions`, `ToolsEngine`, `ToolsEngineOptions`, `I18nEngine`, `I18nEngineOptions`, `I18nEngineState`, `UiDom`, `UiEngineState`, `UiContext`
+* **多國語系與字典 (I18n)**：`SupportedLocale`, `LocaleLabelInfo`, `TranslationDictionary`, `TranslateFunction`, `LocaleChangeListener`, `LOCALE_MAP`, `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `LOCALE_LABELS`, `DEFAULT_I18N_MESSAGES`, `validateI18nEngine`, `resolveLocalized`, `formatParams`
 * **大腦與記憶**：`LLMMessage<TContent>`, `BrainCompressionOptions`, `MemoryData`, `MemoryAdapter`, `KnowledgeEntry`, `ChatLogItem`, `ParsedToolCall`, `ChatHistoryItem`, `MemoryInstance`, `PersonaProfile`, `CustomModeConfig`, `ModeMemoryBucket`, `MemoryClearTarget`, `PromptPlaceholder`, `DataFenceTag`, `PROMPT_PLACEHOLDER_MAP`, `DATA_FENCE_TAG_MAP`, `MEMORY_CLEAR_TARGET_MAP`, `CURRENT_MODE_MEMORY_VERSION`, `DEFAULT_ISOLATE_MODE_HISTORY`
 * **AI Provider**：`AiProviderFetchOptionsFactory`, `AiProviderFetchPayloadFactory`, `AiProviderToolCallExtractor`, `AiProviderOptions`, `AiProviderEngine`
-* **外觀與幾何座標**：`Skin2DConfig`, `Skin3DConfig`, `Skin3DCameraConfig`, `Skin3DModelConfig`, `Skin3DActionConfig`, `Skin3DGestureConfig`, `Renderer2D`, `Renderer3D`, `Point2D`, `Vector2Coord`, `Vector2Tuple`, `Vector2Input`, `Vector3Coord`, `Vector3Tuple`, `Vector3Input`, `Vector3Scale`
+* **外觀與幾何座標**：`SkinModelUrlConfig`, `resolveSkinModelUrl`, `Skin2DConfig`, `Skin3DConfig`, `Skin3DCameraConfig`, `Skin3DModelConfig`, `Skin3DActionConfig`, `Skin3DGestureConfig`, `Renderer2D`, `Renderer3D`, `Point2D`, `Vector2Coord`, `Vector2Tuple`, `Vector2Input`, `Vector3Coord`, `Vector3Tuple`, `Vector3Input`, `Vector3Scale`
 * **工具管理**：`ToolDefinition`, `ToolRouteCandidate`, `ToolExecutePayload`, `PendingToolState`, `ToolOfferInfo`, `ToolInputRequiredInfo`, `ToolAmbiguousInfo`, `ToolConfirmInfo`, `ToolCancelInfo`, `ToolExecuteInfo`, `ToolResultData`
 * **可擴充字面量聯集**：`AvatarMode`, `Gender`, `FitMode`, `EngineMode`, `AutoContinueMode`, `ChatRole`, `ReasoningMode`, `ToolEventName`
 * **動態解析型別**：`LocalizableOrResolver<T, C>`, `DynamicTextOrResolver<C>`, `AutoContinuePromptResolver`
@@ -1967,6 +1976,7 @@ yarn test:smoke
     - **二次安全網覆檢補完（2026-12-17 ✅）**：修復 `autoContinuePrompt` 與 `welcomeText*`（含獨立 `initBrainEngine()`）傳入多語系字典物件被靜默丟棄之 Bug；收緊 `AiAvatarWidget.isIframe`（`readonly`）與 9 個工具事件回呼（`widget: AiAvatarWidget`）；暴露 `AiAvatarWidget.readonly modes` 並補齊 `subscribers.ts` 與 `onVrmFileChangeSuccess` 之 Headless UI 動態 DOM 守衛（納入整合測試 Chain 8）；對稱新增 `webLlmTemperature`（`DEFAULT_LLM_TEMPERATURE = 0.6`）與 `aiProviderTemperature?: number | false`（`DEFAULT_AI_PROVIDER_TEMPERATURE = 0.4`，`false` 顯式省略 payload 中 `temperature` 欄位）。
     - **三輪安全網深度覆檢與部分取代邊界強化（2026-12-18 ✅）**：三引擎（`Brain` / `Speech` / `Skin`）統一收斂為單一 `gender` 選項（移除歷史 `SpeechEngineOptions.getGender`）；對齊 `widget.modes`（按需合併保留原參考）、`widget.availableModes` 與預建大腦 `avatarMode` 雙向承接；保護 Class 實例型自訂大腦方法之 `this` 綁定（`classifyEmotion`/`applyEmotionFromText`/`answerQuestion`）；強化 `rootStore.aiProviderStatus` SSOT 交接同步與 `pingAiProvider()` 三態（停用歸位 `idle` 不誤寫 `error`）及 `aiProviderHeaders` fallback；補齊 `toolsEngine.tools` 過濾正規化退回、`setupSpeechEngine` 優先呼叫 `uiDom.updateBubble()`、同步 `onModelChangeEnd` 與預建 `skin` `onReady` 收尾、`ttsEngine.getState()?.speakSeq` 有限數字防護、獨立 `bindUiEvent` `isMinimal` 同步、獨立 `initBrainEngine({ i18nEngine })` 語系繼承，以及基於 ES6 `Reflect.set` 之 `assignPropertySafely()` 保護凍結／嚴格 Proxy 物件（納入整合測試 Chain 9；**44 / 44** 測試檔、**795 / 795** 單元測試全綠通過）。
     - **四輪安全網深度覆檢、單邊 `tts`/`stt` 強化與預建實例交接契約定案（2026-12-22 ✅）**：`TapAvatarParams`/`UserPipelineParams`/`StreamPipelineParams` 統一收斂為必填 `getWidget` 並對齊 `AvatarBotOptions.onModelChangeEnd`（`newMode?: EngineMode`）透傳 `resolvedMode`；獨立 `normalizeOptions()` 針對 `customEngines.i18n` 補上 `try/catch`、`validateI18nEngine` 驗證與 `async` 工廠偵測降級；最小 `customEngines.tools` 缺 `executeToolDirectly` 時自動退回執行 `targetTool.execute`；修復 `setHistoryOpen` 無 `bubbleEl` 漏渲染並將 `onSetHistoryOpen` 統一復用 `setHistoryOpen`；`pipeline-stream.ts` 串流語音哨兵改為 `number | null`（支援自訂 `beginSpeech()` 回傳 `0`）；全量以 `assignPropertySafely()` 保護 `core/speech/index.ts` 與 `core/orchestrator/` 全部子引擎屬性寫入；補齊單邊 `tts`/`stt` 強化（`isListening` 雙軌同步進 `speechEngine.store`、`ttsEngine.getState()?.neuralVoice` 選用鏈防護、`sttEngine.startListening()` 非同步拒絕捕捉）；`SkinEngine.computeMouth` 改為可讀寫屬性（未設定回傳 `undefined`），並為預建 `skin` 補齊 `#stage` `<canvas>` 點擊委派與條件式 `computeMouth` 自動補接（絕不自動呼叫 `setGender()`），同時對預建 `brain`/`speech`/`tts`/`stt` 安全同步顯式 `locale`/`*Gender`；統一全 `core/` `GENDER_MAP` 成員檢查並清理 `core/skin/resolver.ts` 變數命名（納入整合測試 Chain 10；**44 / 44** 測試檔、**807 / 807** 單元測試全綠通過）。
+    - **五輪安全網深度覆檢：語音子引擎彈性、外觀性別 URL 保護、`LOCALE_MAP` SSOT 與可配置 `/api/tts` 降級（2026-12-24 ✅）**：建立並導出 `LOCALE_MAP`（`ZH_TW`/`EN_US`/`JA_JP`/`KO_KR`）統一全 `core/` 語系常數單一來源；收緊 `STTEngine.locale` / `SpeechEngine.locale` / `SpeechEngine.gender` 為 `readonly`、`TTSEngine.preloadAudio?` 改選填、`SpeechEngineOptions.customEngines.stt/tts` 補 `| null`、`drainSentences` 收斂為 `{ sentenceBuffer: string }`（移除舊欄位 `buf?`）並清理重複 export；新增三層同構 `NeuralVoiceConfig`（字串／JSON／解析函式）、`ttsFetchAudio`、`ttsPlaybackRate`、`isMuted`（含啟動 UI 按鈕同步與 `modes[mode].voice` 共存）、空 `ttsEndpoint: ''` 純瀏覽器模式免發 `fetch`、動態 `ttsEndpoint` 重置 `neuralDisabled`、串流 `assistantSpeechStartedAt` Barge-in 防回音修正、自訂語系 `loadVoice` 動態匹配與 `widget.locale` 非生產環境警告；`tts.ts` / `stt.ts` 對稱開放執行期回呼 `get`/`set`，`initSpeechEngine` 新增預建 `tts`/`stt` 反向狀態同步、`WeakMap` 防 SPA 重掛載重複包裝自動串接與極簡預建 TTS `subscribe('isSpeaking')` 保底，並暴露唯讀 `speechEngine.ttsEngine` / `sttEngine`；新增 `SkinModelUrlConfig`（單一字串保護不重載或 `{ female?, male? }` JSON）與 `setGender()` 同性別早退、`subscribers.ts` 升級為 3 條衍生 Selector 訂閱零多餘生命週期、確立三引擎零例外預建性別交接（`brainGender`/`speechGender`/`skinGender`）、明確區分 `customEngines.tools` 工廠函式型（保留過濾清單）vs 預建實例型（補併缺漏 `initialTools`）、精簡無 `subscribe` 之 `customEngines.speech` 連動 `skinEngine.setIsSpeaking`、`WeakMap` 去重 SPA 點擊委派、預建 `i18n` 顯式 `options.locale` 同步、`core/ui` 全量 `assignPropertySafely` 凍結防護，以及 Monorepo 示範後端 `/api/tts`（`shared/api/tts.ts` 導出 `createTtsHandler({ voiceFallbackMap, extraVoices })` 預設中立 `{}` ＋ `TTS_VOICE_FALLBACK_MAP` 環境變數覆寫，DEMO 入口 `typescript/api/tts.ts` 顯式啟用 `zh-TW-YunJheNeural -> zh-CN-YunxiNeural` 降級因應 2026-12-23 微軟 Edge TTS 上游斷線事件）（更新 Chain 10D 並新增 Chain 11 `11A`–`11E`；**44 / 44** 測試檔、**822 / 822** 單元測試全綠通過）。
 
 ### 📌 待完成功能：正在動作中的事件與狀態實作 (`SkinEngine`)
 - **背景**：目前 `onGestureStart` / `onGestureEnd` 僅包覆動作派發流程，尚未即時回報動作播放進度或對齊動畫實際播完時點。
