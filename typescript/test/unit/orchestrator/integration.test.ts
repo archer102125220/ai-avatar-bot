@@ -11,6 +11,8 @@ import {
 import { initI18nEngine } from '@/core/i18n';
 import { initUi } from '@/core/ui';
 import type { AiAvatarWidget, CustomI18nContext } from '@/core/orchestrator';
+import { initDefaultSTTEngine, initDefaultTTSEngine } from '@/core/speech';
+import { initSkinEngine } from '@/core/skin';
 import type { STTEngine, TTSEngine } from '@/core/speech';
 import type { ChatLogItem } from '@/core/brain';
 import type {
@@ -1836,7 +1838,7 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
 
       // =========================================================================
       // 10D: Prebuilt skin canvas tap delegation + computeMouth auto-bridge
-      //      (preserves custom) + no boot setGender + prebuilt brain/speech sync
+      //      (preserves custom) + zero-exception 3-engine gender handoff
       // =========================================================================
       const containerD1 = document.createElement('div');
       const containerD2 = document.createElement('div');
@@ -1845,7 +1847,8 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
 
       try {
         // 10D-1: Prebuilt skin WITHOUT computeMouth (paired with default speech + custom tts computeMouth)
-        //        -> verifies canvas tap delegation, button non-misfire, computeMouth auto-bridge, and no boot setGender
+        //        -> verifies canvas tap delegation, button non-misfire, computeMouth auto-bridge,
+        //           and global gender alone does NOT call prebuilt skin.setGender()
         const prebuiltStageD1 = document.createElement('div');
         containerD1.appendChild(prebuiltStageD1);
         const prebuiltSkinNoMouth = createSpySkinEngine(
@@ -1856,7 +1859,7 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
 
         const widgetD1 = await initAvatarBot({
           container: containerD1,
-          skinGender: 'male',
+          gender: 'male',
           enableAiProvider: false,
           preloadWebLLM: false,
           autoFallbackWebLLM: false,
@@ -1883,7 +1886,7 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
         });
 
         expect(widgetD1).toBeDefined();
-        // Prebuilt skin must NOT have setGender called on boot
+        // Global gender alone must NOT auto-call setGender on prebuilt skin
         expect(prebuiltSkinNoMouth.setGender).not.toHaveBeenCalled();
 
         // Auto-bridged computeMouth reads from speechEngine.computeMouth()
@@ -1908,8 +1911,8 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
         expect(onTapAvatarSpy).toHaveBeenCalledTimes(1);
 
         // 10D-2: Prebuilt skin WITH custom computeMouth + prebuilt brain & speech
-        //        -> verifies custom computeMouth preserved, skin setGender skipped,
-        //           and explicit locale / brainGender / speechGender synced to prebuilt brain & speech
+        //        -> verifies custom computeMouth preserved and explicit locale /
+        //           brainGender / speechGender / skinGender symmetrically synced
         const prebuiltStageD2 = document.createElement('div');
         containerD2.appendChild(prebuiltStageD2);
         const prebuiltSkinCustomMouth = createSpySkinEngine(
@@ -1974,7 +1977,8 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
           }
         });
 
-        expect(prebuiltSkinCustomMouth.setGender).not.toHaveBeenCalled();
+        expect(prebuiltSkinCustomMouth.setGender).toHaveBeenCalledTimes(1);
+        expect(prebuiltSkinCustomMouth.setGender).toHaveBeenCalledWith('male');
         expect(prebuiltSkinCustomMouth.computeMouth).toBe(customMouthFn);
         expect(
           prebuiltSkinCustomMouth.computeMouth?.(prebuiltSkinCustomMouth)
@@ -2236,6 +2240,387 @@ describe('Orchestrator Cross-Layer Integration Tests', () => {
         });
         containerE1.remove();
         containerE2.remove();
+      }
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('Chain 11: verifies minimal speech without subscribe (11A), SPA stageEl remount & prebuilt i18n locale sync (11B), prebuilt TTS/STT auto-chaining (11C), NeuralVoice/SkinModelUrl JSON & derived selector zero-lifecycle (11D), and tools factory vs prebuilt & frozen toolbar clicks (11E)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      // =========================================================================
+      // 11A: Minimal customEngines.speech without subscribe drives skin.setIsSpeaking
+      // =========================================================================
+      const container11A = document.createElement('div');
+      document.body.appendChild(container11A);
+      try {
+        let spySkin11A: SpySkinEngine | null = null;
+        let capturedSpeechOpts: {
+          onSpeakStart?: (t: string) => void;
+          onSpeakEnd?: () => void;
+        } | null = null;
+
+        await initAvatarBot({
+          container: container11A,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            speech: (opts) => {
+              capturedSpeechOpts = opts;
+              return {
+                locale: opts.locale || 'zh-TW',
+                gender: opts.gender || 'female',
+                speak: vi.fn(),
+                stopSpeaking: vi.fn(),
+                computeMouth: vi.fn(() => 0),
+                beginSpeech: vi.fn(() => 1),
+                pushSpeech: vi.fn(),
+                endSpeech: vi.fn(),
+                setLocale: vi.fn(),
+                setGender: vi.fn(),
+                isSpeaking: false,
+                isListening: false,
+                isMuted: false
+              } as unknown as NonNullable<AiAvatarWidget['speechEngine']>;
+            },
+            skin: (skinOpts) => {
+              spySkin11A = createSpySkinEngine(
+                skinOpts.stageEl,
+                skinOpts.gender
+              );
+              return spySkin11A;
+            }
+          }
+        });
+
+        capturedSpeechOpts!.onSpeakStart?.('Hello 11A');
+        expect(spySkin11A!.setIsSpeaking).toHaveBeenCalledWith(true);
+
+        capturedSpeechOpts!.onSpeakEnd?.();
+        expect(spySkin11A!.setIsSpeaking).toHaveBeenCalledWith(false);
+        expect(spySkin11A!.setEmotion).toHaveBeenCalledWith('neutral');
+      } finally {
+        container11A.remove();
+      }
+
+      // =========================================================================
+      // 11B: SPA remount on same prebuilt stageEl delegates to latest widget.tap()
+      //      without stacking listeners + prebuilt i18n explicit options.locale sync
+      // =========================================================================
+      const container11B1 = document.createElement('div');
+      const container11B2 = document.createElement('div');
+      const sharedStage11B = document.createElement('div');
+      const sharedCanvas11B = document.createElement('canvas');
+      sharedStage11B.appendChild(sharedCanvas11B);
+      document.body.append(container11B1, container11B2, sharedStage11B);
+
+      try {
+        const prebuiltSkin11B = createSpySkinEngine(sharedStage11B, 'female');
+        const prebuiltI18n11B = initI18nEngine({ locale: 'zh-TW' });
+        const tap1 = vi.fn();
+        const tap2 = vi.fn();
+
+        await initAvatarBot({
+          container: container11B1,
+          locale: 'en-US',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          onTapAvatar: tap1,
+          customEngines: {
+            skin: prebuiltSkin11B,
+            i18n: prebuiltI18n11B
+          }
+        });
+        expect(prebuiltI18n11B.locale).toBe('en-US');
+
+        // SPA remount reusing the SAME prebuiltSkin11B (same stageEl)
+        const widget11B2 = await initAvatarBot({
+          container: container11B2,
+          locale: 'ja-JP',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          onTapAvatar: tap2,
+          customEngines: {
+            skin: prebuiltSkin11B,
+            i18n: prebuiltI18n11B
+          }
+        });
+        expect(prebuiltI18n11B.locale).toBe('ja-JP');
+        expect(widget11B2?.locale).toBe('ja-JP');
+
+        sharedCanvas11B.dispatchEvent(
+          new Event('pointerdown', { bubbles: true })
+        );
+        expect(tap1).not.toHaveBeenCalled();
+        expect(tap2).toHaveBeenCalledTimes(1);
+      } finally {
+        container11B1.remove();
+        container11B2.remove();
+        sharedStage11B.remove();
+      }
+
+      // =========================================================================
+      // 11C: Prebuilt initDefaultTTSEngine / initDefaultSTTEngine auto-chaining
+      // =========================================================================
+      const container11C = document.createElement('div');
+      document.body.appendChild(container11C);
+      try {
+        const userTtsEnd = vi.fn();
+        const userSttResult = vi.fn();
+        const botSpeakEnd = vi.fn();
+        const prebuiltTts11C = initDefaultTTSEngine({
+          ttsEndpoint: '',
+          isMuted: true,
+          playbackRate: 1.3,
+          onSpeakEnd: userTtsEnd
+        });
+        const prebuiltStt11C = initDefaultSTTEngine({
+          onResult: userSttResult
+        });
+
+        const widget11C = await initAvatarBot({
+          container: container11C,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          onSpeakEnd: botSpeakEnd,
+          knowledge: [{ q: '早安', a: '早安！今天也要加油喔！' }],
+          customEngines: {
+            tts: prebuiltTts11C,
+            stt: prebuiltStt11C,
+            skin: (skinOpts) =>
+              createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+          }
+        });
+
+        expect(widget11C?.speechEngine?.ttsEngine).toBe(prebuiltTts11C);
+        expect(widget11C?.speechEngine?.sttEngine).toBe(prebuiltStt11C);
+        expect(widget11C?.speechEngine?.isMuted).toBe(true);
+        expect(widget11C?.speechEngine?.playbackRate).toBe(1.3);
+        expect(widget11C?.uiDom.muteButtonEl.textContent).toBe('🔇');
+        expect(widget11C?.uiDom.speedButtonEl.textContent).toBe('1.3×');
+
+        // Trigger prebuilt STT final result -> user callback preserved + bot handles user -> muted TTS fires chained onSpeakEnd -> isProcessing resets cleanly
+        prebuiltStt11C.onResult?.('早安', true, false);
+        await waitForCondition(
+          () =>
+            botSpeakEnd.mock.calls.length > 0 &&
+            widget11C?.speechEngine?.isProcessing === false
+        );
+        expect(userSttResult).toHaveBeenCalledWith('早安', true, false);
+        expect(userTtsEnd).toHaveBeenCalled();
+        expect(botSpeakEnd).toHaveBeenCalled();
+        expect(widget11C?.speechEngine?.isProcessing).toBe(false);
+      } finally {
+        container11C.remove();
+      }
+
+      // =========================================================================
+      // 11D: NeuralVoiceConfig JSON + modes[mode].voice coexistence,
+      //      SkinModelUrlConfig JSON switching, and derived selector zero-lifecycle
+      // =========================================================================
+      const container11D = document.createElement('div');
+      document.body.appendChild(container11D);
+      try {
+        let skin11D: SkinEngine | null = null;
+        let skinSetGenderSpy: ReturnType<typeof vi.spyOn> | null = null;
+
+        const widget11D = await initAvatarBot({
+          container: container11D,
+          locale: 'zh-TW',
+          gender: 'female',
+          avatarMode: 'guide',
+          modes: {
+            guide: { voice: 'guide-special-voice' }
+          },
+          neuralVoice: {
+            'zh-TW': { female: 'tw-json-f', male: 'tw-json-m' },
+            'en-US': { female: 'en-json-f', male: 'en-json-m' }
+          },
+          live2dUrl: {
+            female: '/models/f.model3.json',
+            male: '/models/m.model3.json'
+          },
+          vrmUrl: 'https://cdn.example.com/fixed-3d.vrm',
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            skin: (skinOpts) => {
+              const realSkin = initSkinEngine({
+                ...skinOpts,
+                startMode: '2d'
+              }) as SkinEngine;
+              realSkin.isSwitching = false;
+              skin11D = realSkin;
+              skinSetGenderSpy = vi.spyOn(realSkin, 'setGender');
+              return realSkin;
+            }
+          }
+        });
+
+        // Initial boot: mode voice wins while JSON map persists
+        expect(widget11D?.speechEngine?.neuralVoice).toBe(
+          'guide-special-voice'
+        );
+        expect(skin11D!.live2dUrl).toBe('/models/f.model3.json');
+        expect(skin11D!.vrmUrl).toBe('https://cdn.example.com/fixed-3d.vrm');
+
+        // Leaving guide mode restores JSON base voice
+        widget11D!.avatarMode = 'assistant';
+        expect(widget11D?.speechEngine?.neuralVoice).toBe('tw-json-f');
+
+        // Lock skinGender to 'female' first, then switch global gender to 'male' -> 0 skinEngine.setGender calls!
+        widget11D!.skinGender = 'female';
+        expect(skinSetGenderSpy).not.toHaveBeenCalled();
+
+        widget11D!.gender = 'male';
+        expect(widget11D?.speechEngine?.neuralVoice).toBe('tw-json-m');
+        expect(skinSetGenderSpy).not.toHaveBeenCalled();
+        expect(skin11D!.live2dUrl).toBe('/models/f.model3.json');
+
+        // Unlock skinGender -> switches to global 'male' -> JSON 2D URL switches to male, fixed 3D URL preserved
+        widget11D!.skinGender = null;
+        expect(skinSetGenderSpy).toHaveBeenCalledTimes(1);
+        expect(skin11D!.live2dUrl).toBe('/models/m.model3.json');
+        expect(skin11D!.vrmUrl).toBe('https://cdn.example.com/fixed-3d.vrm');
+
+        // Atomic store.setState keeping effective skinGender at 'male' while global gender changes -> 0 extra calls
+        widget11D!.store.setState({ gender: 'female', skinGender: 'male' });
+        expect(skinSetGenderSpy).toHaveBeenCalledTimes(1);
+        expect(widget11D?.speechEngine?.neuralVoice).toBe('tw-json-f');
+
+        // Switch locale to en-US -> resolves from persisted JSON map
+        widget11D!.locale = 'en-US';
+        expect(widget11D?.speechEngine?.neuralVoice).toBe('en-json-f');
+      } finally {
+        container11D.remove();
+      }
+
+      // =========================================================================
+      // 11E: Factory vs prebuilt customEngines.tools (O3) + frozen toolbar clicks (O5)
+      // =========================================================================
+      const container11E1 = document.createElement('div');
+      const container11E2 = document.createElement('div');
+      document.body.append(container11E1, container11E2);
+      try {
+        const makeMinimalTools = (toolNames: string[]) => ({
+          tools: toolNames.map((name) => ({ name, execute: vi.fn() })),
+          routeTool: vi.fn(),
+          prepareTool: vi.fn(),
+          continueToolInput: vi.fn(),
+          offerToolChoices: vi.fn(),
+          continueToolChoice: vi.fn(),
+          chooseTool: vi.fn(),
+          offerTool: vi.fn(),
+          executePendingTool: vi.fn(),
+          cancelPendingTool: vi.fn(),
+          continueToolConfirmation: vi.fn(),
+          handleToolResult: vi.fn()
+        });
+
+        // 1. Factory tools retains filtered list without force-reinserting initialTools
+        const factoryWidget = await initAvatarBot({
+          container: container11E1,
+          tools: [{ name: 'filtered_out_tool', execute: vi.fn() }],
+          enableEmotionTools: true,
+          enableGestureTools: true,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            tools: () =>
+              makeMinimalTools(['factory_only_tool']) as unknown as NonNullable<
+                AiAvatarWidget['toolsEngine']
+              >,
+            skin: (skinOpts) =>
+              createSpySkinEngine(skinOpts.stageEl, skinOpts.gender)
+          }
+        });
+        expect(factoryWidget?.toolsEngine?.tools.map((t) => t.name)).toEqual([
+          'factory_only_tool'
+        ]);
+
+        // 2. Prebuilt tools auto-merges missing initialTools + frozen speech/skin handle toolbar clicks cleanly
+        const prebuiltTools11E = makeMinimalTools(['prebuilt_only_tool']);
+        const frozenSpeech11E = Object.freeze({
+          locale: 'zh-TW',
+          gender: 'female',
+          speak: vi.fn(),
+          stopSpeaking: vi.fn(),
+          computeMouth: vi.fn(() => 0),
+          beginSpeech: vi.fn(() => 1),
+          pushSpeech: vi.fn(),
+          endSpeech: vi.fn(),
+          setLocale: vi.fn(),
+          setGender: vi.fn(),
+          startListening: vi.fn(),
+          stopVoiceSession: vi.fn(),
+          isSpeaking: false,
+          isListening: false,
+          isMuted: false,
+          playbackRate: 1.0,
+          isContinuousSession: false,
+          consecutiveNoSpeechCount: 0
+        });
+        const frozenSkin11E = Object.freeze({
+          stageEl: document.createElement('div'),
+          engineMode: '2d',
+          gender: 'female',
+          has2D: true,
+          has3D: true,
+          setGender: vi.fn(),
+          loadVRMFile: vi.fn(),
+          setEmotion: vi.fn(),
+          setIsSpeaking: vi.fn()
+        });
+
+        const prebuiltWidget = await initAvatarBot({
+          container: container11E2,
+          avatarMode: 'companion',
+          tools: [{ name: 'merged_top_tool', execute: vi.fn() }],
+          enableEmotionTools: false,
+          enableGestureTools: false,
+          enableAiProvider: false,
+          preloadWebLLM: false,
+          autoFallbackWebLLM: false,
+          customEngines: {
+            tools: prebuiltTools11E as unknown as NonNullable<
+              AiAvatarWidget['toolsEngine']
+            >,
+            speech: frozenSpeech11E as unknown as NonNullable<
+              AiAvatarWidget['speechEngine']
+            >,
+            skin: frozenSkin11E as unknown as NonNullable<
+              AiAvatarWidget['skinEngine']
+            >
+          }
+        });
+
+        expect(prebuiltWidget?.toolsEngine?.tools.map((t) => t.name)).toEqual([
+          'prebuilt_only_tool',
+          'merged_top_tool'
+        ]);
+
+        // Clicking toolbar buttons against frozen custom engines must not throw
+        expect(() => prebuiltWidget?.uiDom.muteButtonEl.click()).not.toThrow();
+        expect(() => prebuiltWidget?.uiDom.speedButtonEl.click()).not.toThrow();
+        expect(() => prebuiltWidget?.uiDom.micButtonEl.click()).not.toThrow();
+        expect(() =>
+          prebuiltWidget?.uiDom.skinModeButtonEl.click()
+        ).not.toThrow();
+        expect(() => prebuiltWidget?.uiDom.closeButtonEl.click()).not.toThrow();
+        expect(() => prebuiltWidget?.uiDom.minimalEl.click()).not.toThrow();
+      } finally {
+        container11E1.remove();
+        container11E2.remove();
       }
     } finally {
       errorSpy.mockRestore();
