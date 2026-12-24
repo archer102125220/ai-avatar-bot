@@ -41,15 +41,63 @@ const VOICES = new Set([
  *    會於連線約 3.3 秒後無任何音訊幀且未送出 `turn.end` 直接斷線，導致
  *    `msedge-tts` 拋出 `Stream closed before the synthesis completed (no turn.end received)`
  *    並使 `/api/tts` 固定回傳 HTTP 502。
- *  - 同時間 `zh-TW-HsiaoChenNeural`、`zh-CN-YunxiNeural`、`ja-JP-KeitaNeural`、
- *    `ko-KR-InJoonNeural` 等聲線皆可正常合成回傳 MP3。
- *  - 因此於此處建立自動降級表：當主聲線合成失敗且存在降級聲線時，自動以
- *    降級聲線重試一次（`zh-TW-YunJheNeural` -> `zh-CN-YunxiNeural`），
- *    維持男聲體驗不中斷；待日後微軟上游恢復時，主聲線仍會優先成功。
+ *  - 同時間 `zh-TW-HsiaoChenNeural`、`zh-CN-YunxiNeural`、`zh-HK-WanLungNeural`、
+ *    `en-US-GuyNeural`、`ja-JP-KeitaNeural`、`ko-KR-InJoonNeural` 等聲線皆可正常合成；
+ *    另實測 `en-US-GuyNeural` 輸入中文會回傳 0 bytes、`en-US-AndrewMultilingualNeural` 逾時。
+ *  - 因此本通用範本預設 `voiceFallbackMap: {}`（不主動跨區替換聲線，失敗時回 502 交由前端退回
+ *    瀏覽器內建 `speechSynthesis`），並開放透過 `createTtsHandler({ voiceFallbackMap })` 或環境變數
+ *    `TTS_VOICE_FALLBACK_MAP`（JSON 字串）讓自架者與 DEMO 自行決定降級對應（例如
+ *    `{ 'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural' }`）。
  * --------------------------------------------------------------------- */
-const VOICE_FALLBACK_MAP: Record<string, string> = {
-  'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural'
-};
+export interface CreateTtsHandlerOptions {
+  /**
+   * Optional voice fallback mapping applied when a primary voice fails synthesis
+   * (e.g. `{ 'zh-TW-YunJheNeural': 'zh-CN-YunxiNeural' }`).
+   * Defaults to `{}` (no automatic cross-region voice substitution).
+   * Can also be overridden at runtime via the `TTS_VOICE_FALLBACK_MAP` JSON env var
+   * (set a key to `""` in the env var to disable a code-configured fallback).
+   */
+  voiceFallbackMap?: Record<string, string>;
+  /**
+   * Optional extra neural voice identifiers appended to the built-in `VOICES` whitelist.
+   */
+  extraVoices?: string[];
+}
+
+function parseEnvVoiceFallbackMap(): Record<string, string> {
+  const raw = process.env.TTS_VOICE_FALLBACK_MAP;
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      Array.isArray(parsed) === false
+    ) {
+      const result: Record<string, string> = {};
+      for (const [key, value] of Object.entries(
+        parsed as Record<string, unknown>
+      )) {
+        if (
+          typeof key === 'string' &&
+          key !== '' &&
+          typeof value === 'string'
+        ) {
+          result[key] = value.trim();
+        }
+      }
+      return result;
+    }
+  } catch (error: unknown) {
+    console.warn(
+      '[api/tts] Invalid TTS_VOICE_FALLBACK_MAP JSON; ignoring:',
+      error
+    );
+  }
+  return {};
+}
 
 async function synthesizeSpeech(voice: string, text: string): Promise<Buffer> {
   const { MsEdgeTTS, OUTPUT_FORMAT } = await lib();
@@ -147,70 +195,101 @@ function rateLimited(req: IncomingMessage) {
   return e.n > RL_MAX;
 }
 
-export default async (req: IncomingMessage, res: ServerResponse) => {
-  const origin = req.headers.origin || '';
-  res.setHeader('Access-Control-Allow-Origin', origin || '*');
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
-
-  try {
-    if (!isAllowed(req)) {
-      res.statusCode = 403;
-      res.end('forbidden: bad origin');
-      return;
-    }
-    if (rateLimited(req)) {
-      res.statusCode = 429;
-      res.setHeader('Retry-After', '60');
-      res.end('rate limited');
-      return;
-    }
-
-    const u = new URL(req.url || '', 'http://localhost');
-    const text = (u.searchParams.get('text') || '').slice(0, 600).trim();
-    let voice = u.searchParams.get('voice') || 'zh-TW-HsiaoChenNeural';
-    if (!VOICES.has(voice)) voice = 'zh-TW-HsiaoChenNeural';
-    if (!text) {
-      res.statusCode = 400;
-      res.end('missing text');
-      return;
-    }
-
-    let buf: Buffer;
-    let activeVoice = voice;
-    try {
-      buf = await synthesizeSpeech(voice, text);
-    } catch (primaryError: unknown) {
-      const fallbackVoice = VOICE_FALLBACK_MAP[voice];
-      if (
-        typeof fallbackVoice === 'string' &&
-        fallbackVoice !== '' &&
-        VOICES.has(fallbackVoice) === true
-      ) {
-        console.warn(
-          `[api/tts] Voice "${voice}" failed (${primaryError instanceof Error ? primaryError.message : String(primaryError)}); retrying with fallback "${fallbackVoice}".`
-        );
-        activeVoice = fallbackVoice;
-        buf = await synthesizeSpeech(fallbackVoice, text);
-      } else {
-        throw primaryError;
+export function createTtsHandler(options: CreateTtsHandlerOptions = {}) {
+  const allowedVoices = new Set<string>(VOICES);
+  if (Array.isArray(options.extraVoices) === true) {
+    for (const extraVoice of options.extraVoices) {
+      if (typeof extraVoice === 'string' && extraVoice.trim() !== '') {
+        allowedVoices.add(extraVoice.trim());
       }
     }
-
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cache-Control', 'public, max-age=86400'); // 同句快取一天
-    if (activeVoice !== voice) {
-      res.setHeader('X-TTS-Fallback-Voice', activeVoice);
-    }
-    res.end(buf);
-  } catch (e: unknown) {
-    res.statusCode = 502;
-    res.end('tts error: ' + (e instanceof Error ? e.message : String(e)));
   }
-};
+
+  const codeFallbackMap: Record<string, string> = {};
+  if (
+    typeof options.voiceFallbackMap === 'object' &&
+    options.voiceFallbackMap !== null &&
+    Array.isArray(options.voiceFallbackMap) === false
+  ) {
+    for (const [key, value] of Object.entries(options.voiceFallbackMap)) {
+      if (typeof key === 'string' && key !== '' && typeof value === 'string') {
+        codeFallbackMap[key] = value.trim();
+      }
+    }
+  }
+
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    const origin = req.headers.origin || '';
+    res.setHeader('Access-Control-Allow-Origin', origin || '*');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    try {
+      if (!isAllowed(req)) {
+        res.statusCode = 403;
+        res.end('forbidden: bad origin');
+        return;
+      }
+      if (rateLimited(req)) {
+        res.statusCode = 429;
+        res.setHeader('Retry-After', '60');
+        res.end('rate limited');
+        return;
+      }
+
+      const u = new URL(req.url || '', 'http://localhost');
+      const text = (u.searchParams.get('text') || '').slice(0, 600).trim();
+      let voice = u.searchParams.get('voice') || 'zh-TW-HsiaoChenNeural';
+      if (allowedVoices.has(voice) === false) voice = 'zh-TW-HsiaoChenNeural';
+      if (!text) {
+        res.statusCode = 400;
+        res.end('missing text');
+        return;
+      }
+
+      const effectiveFallbackMap: Record<string, string> = {
+        ...codeFallbackMap,
+        ...parseEnvVoiceFallbackMap()
+      };
+
+      let buf: Buffer;
+      let activeVoice = voice;
+      try {
+        buf = await synthesizeSpeech(voice, text);
+      } catch (primaryError: unknown) {
+        const fallbackVoice = effectiveFallbackMap[voice];
+        if (
+          typeof fallbackVoice === 'string' &&
+          fallbackVoice !== '' &&
+          allowedVoices.has(fallbackVoice) === true
+        ) {
+          console.warn(
+            `[api/tts] Voice "${voice}" failed (${primaryError instanceof Error ? primaryError.message : String(primaryError)}); retrying with fallback "${fallbackVoice}".`
+          );
+          activeVoice = fallbackVoice;
+          buf = await synthesizeSpeech(fallbackVoice, text);
+        } else {
+          throw primaryError;
+        }
+      }
+
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400'); // 同句快取一天
+      if (activeVoice !== voice) {
+        res.setHeader('X-TTS-Fallback-Voice', activeVoice);
+      }
+      res.end(buf);
+    } catch (e: unknown) {
+      res.statusCode = 502;
+      res.end('tts error: ' + (e instanceof Error ? e.message : String(e)));
+    }
+  };
+}
+
+export default createTtsHandler();

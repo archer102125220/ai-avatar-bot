@@ -9,24 +9,30 @@ export default function apiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (req.url?.startsWith('/api/')) {
           const apiPath = req.url.split('?')[0]; // e.g. '/api/tts'
-          // map to 'package/shared/api/tts.ts'
-          let filePath = resolve(
-            __dirname,
-            'api',
-            apiPath.substring(5) + '.ts'
-          );
+          const relativeApiName = apiPath.substring(5);
+          const candidateRoots = [
+            resolve(server.config.root, 'api'),
+            resolve(__dirname, 'api')
+          ];
 
-          if (!fs.existsSync(filePath)) {
-            const pathParts = apiPath.substring(5).split('/');
+          let filePath = '';
+          for (const rootDir of candidateRoots) {
+            const directPath = resolve(rootDir, relativeApiName + '.ts');
+            if (fs.existsSync(directPath)) {
+              filePath = directPath;
+              break;
+            }
+            const pathParts = relativeApiName.split('/');
             if (pathParts.length > 1) {
-              const fallbackPath = resolve(__dirname, 'api', pathParts[0] + '.ts');
+              const fallbackPath = resolve(rootDir, pathParts[0] + '.ts');
               if (fs.existsSync(fallbackPath)) {
                 filePath = fallbackPath;
+                break;
               }
             }
           }
 
-          if (fs.existsSync(filePath)) {
+          if (filePath !== '' && fs.existsSync(filePath)) {
             try {
               // Use Vite's ssrLoadModule to transpile and load .ts files on the fly
               const apiModule = await server.ssrLoadModule(filePath);
