@@ -44,13 +44,37 @@ import {
   type SkinModelChangeEndCallback,
   type SkinModelChangeErrorCallback,
   type SkinGestureContext,
-  type SkinUnifiedGestureHandler
+  type SkinUnifiedGestureHandler,
+  type SkinModelUrlConfig
 } from './types';
 
 export * from './types';
 export * from './canvas';
 export * from './renderer-2d';
 export * from './renderer-3d';
+
+/**
+ * Resolves the active 2D/3D model URL from a `SkinModelUrlConfig` for a given gender.
+ * - Non-empty string: returns the custom single URL unchanged (preserved across `setGender()`).
+ * - Object map `{ female?, male? }`: returns the gender-matched URL if non-empty, otherwise falls back to `getDefaultUrl(gender)`.
+ * - Empty or omitted: falls back to `getDefaultUrl(gender)`.
+ */
+export function resolveSkinModelUrl(
+  config: SkinModelUrlConfig | undefined,
+  gender: string,
+  getDefaultUrl: (targetGender: string) => string
+): string {
+  if (typeof config === 'string' && config.trim() !== '') {
+    return config;
+  }
+  if (typeof config === 'object' && config !== null) {
+    const matched = config[gender];
+    if (typeof matched === 'string' && matched.trim() !== '') {
+      return matched;
+    }
+  }
+  return getDefaultUrl(gender);
+}
 
 /**
  * Extended internal interface for SkinEngine state store.
@@ -120,17 +144,38 @@ export function initSkinEngine(
   let currentComputeMouth: SkinComputeMouthFn | null =
     typeof computeMouth === 'function' ? computeMouth : null;
 
-  const safeLive2dUrl =
-    typeof live2dUrl === 'string' && live2dUrl !== ''
-      ? live2dUrl
-      : getDefault2DModelUrl(options.gender || DEFAULT_GENDER);
+  const initialGender = options.gender || DEFAULT_GENDER;
+
+  let live2dUrlConfig: SkinModelUrlConfig | undefined =
+    typeof live2dUrl === 'string'
+      ? live2dUrl.trim() !== ''
+        ? live2dUrl
+        : undefined
+      : typeof live2dUrl === 'object' && live2dUrl !== null
+        ? { ...live2dUrl }
+        : undefined;
+
+  let vrmUrlConfig: SkinModelUrlConfig | undefined =
+    typeof vrmUrl === 'string'
+      ? vrmUrl.trim() !== ''
+        ? vrmUrl
+        : undefined
+      : typeof vrmUrl === 'object' && vrmUrl !== null
+        ? { ...vrmUrl }
+        : undefined;
+
+  const safeLive2dUrl = resolveSkinModelUrl(
+    live2dUrlConfig,
+    initialGender,
+    getDefault2DModelUrl
+  );
 
   const safeVrmUrl =
-    typeof vrmUrl === 'string' && vrmUrl !== ''
-      ? vrmUrl
-      : /\.vrm($|\?)/i.test(safeLive2dUrl)
+    typeof vrmUrlConfig !== 'undefined'
+      ? resolveSkinModelUrl(vrmUrlConfig, initialGender, getDefault3DModelUrl)
+      : /\.vrm($|\?)/i.test(safeLive2dUrl) === true
         ? safeLive2dUrl
-        : getDefault3DModelUrl(options.gender || DEFAULT_GENDER);
+        : getDefault3DModelUrl(initialGender);
 
   const skin2dOption =
     typeof options.skin2d === 'object' && options.skin2d !== null
@@ -244,6 +289,28 @@ export function initSkinEngine(
     setState: store.setState,
     subscribe: store.subscribe,
     setGender: (gender: string) => {
+      if (typeof gender !== 'string' || gender === '') {
+        return;
+      }
+      const currentGender = store.getState().gender;
+      if (gender === currentGender) {
+        return;
+      }
+
+      const prevLive2dUrl = skinEngine._live2dUrl;
+      const prevVrmUrl = skinEngine._vrmUrl;
+      const nextLive2dUrl = resolveSkinModelUrl(
+        live2dUrlConfig,
+        gender,
+        getDefault2DModelUrl
+      );
+      const nextVrmUrl =
+        typeof vrmUrlConfig !== 'undefined'
+          ? resolveSkinModelUrl(vrmUrlConfig, gender, getDefault3DModelUrl)
+          : /\.vrm($|\?)/i.test(nextLive2dUrl) === true
+            ? nextLive2dUrl
+            : getDefault3DModelUrl(gender);
+
       const nextRotation =
         typeof customModelRotation !== 'undefined'
           ? customModelRotation
@@ -259,14 +326,17 @@ export function initSkinEngine(
           }
         }
       }));
-      skinEngine.live2dUrl = getDefault2DModelUrl(gender);
-      skinEngine.vrmUrl = getDefault3DModelUrl(gender);
+      skinEngine._live2dUrl = nextLive2dUrl;
+      skinEngine._vrmUrl = nextVrmUrl;
 
       const currentMode = skinEngine.engineMode;
-      if (
-        currentMode === ENGINE_MODE_MAP.twoDimensional ||
-        currentMode === ENGINE_MODE_MAP.threeDimensional
-      ) {
+      const didActiveModelUrlChange =
+        (currentMode === ENGINE_MODE_MAP.twoDimensional &&
+          nextLive2dUrl !== prevLive2dUrl) ||
+        (currentMode === ENGINE_MODE_MAP.threeDimensional &&
+          nextVrmUrl !== prevVrmUrl);
+
+      if (didActiveModelUrlChange === true) {
         if (skinEngine.isSwitching === true) {
           pendingModelReload = true;
         } else {
@@ -409,6 +479,7 @@ export function initSkinEngine(
     set live2dUrl(newLive2dUrl: string) {
       if (typeof newLive2dUrl === 'string' && newLive2dUrl !== '') {
         this._live2dUrl = newLive2dUrl;
+        live2dUrlConfig = newLive2dUrl;
       }
     },
 
@@ -735,6 +806,7 @@ export function initSkinEngine(
     set vrmUrl(newVrmUrl: string) {
       if (typeof newVrmUrl === 'string' && newVrmUrl !== '') {
         this._vrmUrl = newVrmUrl;
+        vrmUrlConfig = newVrmUrl;
       }
     },
 

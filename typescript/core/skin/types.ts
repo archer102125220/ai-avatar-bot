@@ -496,15 +496,29 @@ export function isRenderer2D(renderer: unknown): renderer is Renderer2D {
 }
 
 /**
+ * Model URL configuration supporting either a single custom URL string
+ * (preserved across `setGender()` switches) or a gender-keyed map
+ * (`{ female?: string; male?: string }`, falling back to built-in default URLs
+ * for unspecified genders).
+ */
+export type SkinModelUrlConfig =
+  | string
+  | {
+      female?: string;
+      male?: string;
+      [gender: string]: string | undefined;
+    };
+
+/**
  * Initialization options for creating a SkinEngine.
  */
 export interface SkinEngineOptions {
   /** HTML container element where canvas will be mounted. */
   stageEl: HTMLElement;
-  /** URL to the 2D Live2D model (.model3.json). */
-  live2dUrl?: string;
-  /** URL to the 3D VRM model (.vrm). */
-  vrmUrl?: string;
+  /** URL (or gender-keyed `{ female?, male? }` map) to the 2D Live2D model (.model3.json). */
+  live2dUrl?: SkinModelUrlConfig;
+  /** URL (or gender-keyed `{ female?, male? }` map) to the 3D VRM model (.vrm). */
+  vrmUrl?: SkinModelUrlConfig;
   /** Initial engine rendering mode ('2d' | '3d'). */
   startMode?: EngineMode;
   /** Initial container fitting mode ('half' | 'full'). */

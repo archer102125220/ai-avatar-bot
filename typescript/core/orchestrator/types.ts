@@ -34,7 +34,8 @@ import type {
   Skin3DConfig,
   Renderer2D,
   Renderer3D,
-  SkinUnifiedGestureHandler
+  SkinUnifiedGestureHandler,
+  SkinModelUrlConfig
 } from '@/core/skin';
 import type {
   ToolsEngine,
@@ -331,8 +332,8 @@ export interface AvatarBotOptions {
    */
   knowledgeFilter?:
     boolean | ((entry: KnowledgeEntry, question: string) => boolean);
-  /** 2D Live2D avatar model configuration file URL (.model3.json). */
-  live2dUrl?: string;
+  /** 2D Live2D avatar model configuration file URL (.model3.json) or gender-keyed `{ female?, male? }` map. */
+  live2dUrl?: SkinModelUrlConfig;
   /** Speech synthesis (TTS) API endpoint. Pass `''` to disable HTTP neural TTS and use browser speech synthesis or `ttsFetchAudio`. */
   ttsEndpoint?: string;
   /** Custom audio fetcher replacing the default GET `?voice=&text=` TTS request while preserving queue, lip sync, and browser fallback. */
@@ -392,8 +393,8 @@ export interface AvatarBotOptions {
   fitMode?: FitMode;
   /** 2D visual transformation configuration. */
   skin2d?: Skin2DConfig;
-  /** 3D VRM model URL. */
-  vrmUrl?: string;
+  /** 3D VRM model URL (.vrm) or gender-keyed `{ female?, male? }` map. */
+  vrmUrl?: SkinModelUrlConfig;
   /** 3D visual and animation configuration. */
   skin3d?: Skin3DConfig;
   /** Whether to allow dragging and dropping .vrm files onto canvas to switch models. */
@@ -964,6 +965,7 @@ export type {
   TTSFetchAudioFn,
   SkinEngine,
   SkinEngineOptions,
+  SkinModelUrlConfig,
   ToolsEngine,
   ToolsEngineOptions,
   EmotionToolsPluginOptions,
