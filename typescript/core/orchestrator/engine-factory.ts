@@ -60,6 +60,7 @@ import type {
 import type {
   SpeechEngine,
   SpeechEngineOptions,
+  SpeechEngineState,
   STTEngineOptions,
   TTSEngineOptions
 } from '@/core/speech';
@@ -1113,6 +1114,7 @@ export interface SetupSpeechParams {
   onTapAvatar: () => void;
   streamPipeline: StreamPipeline;
   neuralVoice: string;
+  baseNeuralVoice?: string;
 }
 
 /**
@@ -1128,12 +1130,39 @@ export async function setupSpeechEngine({
   handleUser,
   onTapAvatar,
   streamPipeline,
-  neuralVoice
+  neuralVoice,
+  baseNeuralVoice
 }: SetupSpeechParams): Promise<SpeechEngine> {
-  const { customEngines = {}, ttsEndpoint = DEFAULT_TTS_ENDPOINT } = options;
+  const {
+    customEngines = {},
+    ttsEndpoint,
+    neuralVoice: configuredNeuralVoice,
+    ttsFetchAudio,
+    ttsPlaybackRate,
+    isMuted
+  } = options;
 
   const customTts = customEngines.tts;
   const customStt = customEngines.stt;
+
+  const resolvedTtsEndpoint =
+    typeof ttsEndpoint === 'string' ? ttsEndpoint : DEFAULT_TTS_ENDPOINT;
+
+  const hasPersistentVoiceConfig =
+    typeof configuredNeuralVoice === 'function' ||
+    (typeof configuredNeuralVoice === 'object' &&
+      configuredNeuralVoice !== null);
+  const hasInitialModeVoiceOverride =
+    typeof baseNeuralVoice === 'string' &&
+    baseNeuralVoice !== '' &&
+    typeof neuralVoice === 'string' &&
+    neuralVoice !== '' &&
+    neuralVoice !== baseNeuralVoice;
+  const hasExplicitPlaybackRate =
+    typeof ttsPlaybackRate === 'number' &&
+    Number.isFinite(ttsPlaybackRate) === true &&
+    ttsPlaybackRate > 0;
+  const hasExplicitMuted = typeof isMuted === 'boolean';
 
   const speechOptions: SpeechEngineOptions = {
     customEngines: {
@@ -1146,11 +1175,14 @@ export async function setupSpeechEngine({
           ? (sttOptions: STTEngineOptions) => customStt(sttOptions, widget)
           : customStt || undefined
     },
-    ttsEndpoint:
-      typeof ttsEndpoint === 'string' && ttsEndpoint !== ''
-        ? ttsEndpoint
-        : DEFAULT_TTS_ENDPOINT,
-    neuralVoice,
+    ttsEndpoint: resolvedTtsEndpoint,
+    neuralVoice:
+      hasPersistentVoiceConfig === true ? configuredNeuralVoice : neuralVoice,
+    ...(typeof ttsFetchAudio === 'function' ? { ttsFetchAudio } : {}),
+    ...(hasExplicitPlaybackRate === true
+      ? { playbackRate: ttsPlaybackRate }
+      : {}),
+    ...(hasExplicitMuted === true ? { isMuted } : {}),
     locale: rootStore.getState().locale,
     get gender() {
       return rootStore.getState().speechGender || rootStore.getState().gender;
@@ -1329,6 +1361,39 @@ export async function setupSpeechEngine({
               customInstance.setGender(targetSpeechGender);
             }
           }
+          if (
+            hasExplicitMuted === true &&
+            customInstance.isMuted !== isMuted
+          ) {
+            assignPropertySafely(
+              customInstance,
+              'isMuted',
+              isMuted,
+              'speechEngine'
+            );
+          }
+          if (
+            hasExplicitPlaybackRate === true &&
+            customInstance.playbackRate !== ttsPlaybackRate
+          ) {
+            assignPropertySafely(
+              customInstance,
+              'playbackRate',
+              ttsPlaybackRate,
+              'speechEngine'
+            );
+          }
+        } else if (
+          hasPersistentVoiceConfig === true &&
+          hasInitialModeVoiceOverride === true &&
+          customInstance.neuralVoice !== neuralVoice
+        ) {
+          assignPropertySafely(
+            customInstance,
+            'neuralVoice',
+            neuralVoice,
+            'speechEngine'
+          );
         }
         return customInstance;
       }
@@ -1355,9 +1420,24 @@ export async function setupSpeechEngine({
     customStt !== null &&
     validateSTTEngine(customStt).isValid === true;
 
+  if (
+    isPrebuiltCustomTts === false &&
+    hasPersistentVoiceConfig === true &&
+    hasInitialModeVoiceOverride === true &&
+    speechEngine.neuralVoice !== neuralVoice
+  ) {
+    assignPropertySafely(
+      speechEngine,
+      'neuralVoice',
+      neuralVoice,
+      'speechEngine'
+    );
+  }
+
   const hasExplicitLocale =
     typeof options.locale === 'string' && options.locale !== '';
   const targetLocale = rootStore.getState().locale;
+  let didSyncPrebuiltTts = false;
 
   if (
     hasExplicitLocale === true &&
@@ -1370,6 +1450,7 @@ export async function setupSpeechEngine({
       customTts.locale !== targetLocale
     ) {
       customTts.setLocale(targetLocale);
+      didSyncPrebuiltTts = true;
     }
     if (
       isPrebuiltCustomStt === true &&
@@ -1396,6 +1477,42 @@ export async function setupSpeechEngine({
         : undefined;
     if (currentTtsGender !== targetSpeechGender) {
       customTts.setGender(targetSpeechGender);
+      didSyncPrebuiltTts = true;
+    }
+  }
+
+  if (
+    isPrebuiltCustomTts === true &&
+    didSyncPrebuiltTts === true &&
+    typeof speechEngine.setState === 'function'
+  ) {
+    const ttsState =
+      typeof customTts.getState === 'function'
+        ? customTts.getState()
+        : undefined;
+    const mirrorUpdates: Partial<SpeechEngineState> = {};
+    if (
+      typeof customTts.locale === 'string' &&
+      customTts.locale !== '' &&
+      speechEngine.locale !== customTts.locale
+    ) {
+      mirrorUpdates.locale = customTts.locale;
+    }
+    if (
+      isValidGender(ttsState?.gender) === true &&
+      speechEngine.gender !== ttsState.gender
+    ) {
+      mirrorUpdates.gender = ttsState.gender;
+    }
+    if (
+      typeof ttsState?.neuralVoice === 'string' &&
+      ttsState.neuralVoice !== '' &&
+      speechEngine.neuralVoice !== ttsState.neuralVoice
+    ) {
+      mirrorUpdates.neuralVoice = ttsState.neuralVoice;
+    }
+    if (Object.keys(mirrorUpdates).length > 0) {
+      speechEngine.setState(mirrorUpdates);
     }
   }
 

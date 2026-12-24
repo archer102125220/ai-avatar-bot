@@ -378,7 +378,12 @@ export async function initSpeechEngine(
     if (isSyncingFromSubEngine === true) {
       return;
     }
-    if (ttsEngine !== null && typeof ttsEngine.setGender === 'function') {
+    if (
+      ttsEngine !== null &&
+      typeof ttsEngine.setGender === 'function' &&
+      (typeof ttsEngine.getState !== 'function' ||
+        ttsEngine.getState()?.gender !== newGender)
+    ) {
       ttsEngine.setGender(newGender);
       syncNeuralVoiceFromTts();
     }
@@ -388,10 +393,18 @@ export async function initSpeechEngine(
     if (isSyncingFromSubEngine === true) {
       return;
     }
-    if (sttEngine !== null && typeof sttEngine.setLocale === 'function') {
+    if (
+      sttEngine !== null &&
+      typeof sttEngine.setLocale === 'function' &&
+      sttEngine.locale !== newLocale
+    ) {
       sttEngine.setLocale(newLocale);
     }
-    if (ttsEngine !== null && typeof ttsEngine.setLocale === 'function') {
+    if (
+      ttsEngine !== null &&
+      typeof ttsEngine.setLocale === 'function' &&
+      ttsEngine.locale !== newLocale
+    ) {
       ttsEngine.setLocale(newLocale);
       syncNeuralVoiceFromTts();
     }

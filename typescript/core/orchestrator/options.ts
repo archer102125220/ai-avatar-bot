@@ -11,7 +11,7 @@ import {
   validateBrainEngine,
   type CustomModeConfig
 } from '@/core/brain';
-import { localeVoice } from '@/core/speech';
+import { resolveNeuralVoice } from '@/core/speech';
 import { createBaseStore } from '@/core/store';
 import {
   AVATAR_MODE_MAP,
@@ -141,6 +141,9 @@ const KNOWN_AVATAR_BOT_OPTION_KEYS: Record<keyof AvatarBotOptions, true> = {
   knowledgeFilter: true,
   live2dUrl: true,
   ttsEndpoint: true,
+  ttsFetchAudio: true,
+  ttsPlaybackRate: true,
+  isMuted: true,
   webLlmModel: true,
   webLlmFallbackModel: true,
   enableOomFallback: true,
@@ -301,7 +304,7 @@ export function normalizeOptions(
     container = null,
     enableAiProvider,
     aiProviderBaseUrl = '',
-    neuralVoice = '',
+    neuralVoice,
     preloadWebLLM = false,
     autoFallbackWebLLM = true,
     enableAutoContinue = DEFAULT_ENABLE_AUTO_CONTINUE,
@@ -471,13 +474,11 @@ export function normalizeOptions(
       ? speechGender
       : null;
 
-  let baseNeuralVoice = neuralVoice;
-  if (typeof neuralVoice !== 'string' || neuralVoice === '') {
-    baseNeuralVoice = localeVoice(
-      resolvedLocale,
-      safeSpeechGender || resolvedGender
-    );
-  }
+  const baseNeuralVoice = resolveNeuralVoice(
+    neuralVoice,
+    resolvedLocale,
+    safeSpeechGender || resolvedGender
+  );
 
   const initialModeConfig =
     (typeof modes === 'object' && modes !== null

@@ -185,7 +185,8 @@ export async function initAvatarBot(
     handleUser,
     onTapAvatar,
     streamPipeline,
-    neuralVoice
+    neuralVoice,
+    baseNeuralVoice
   });
 
   toolsEngine = await setupToolsEngine({
@@ -267,6 +268,27 @@ export async function initAvatarBot(
           : typeof i18nEngine.locale === 'string' && i18nEngine.locale !== ''
             ? i18nEngine.locale
             : '繁中';
+  }
+
+  if (
+    uiDom?.muteButtonEl instanceof HTMLElement &&
+    typeof speechEngine === 'object' &&
+    speechEngine !== null
+  ) {
+    const isMutedState = speechEngine.isMuted === true;
+    uiDom.muteButtonEl.textContent = isMutedState === true ? '🔇' : '🔊';
+    uiDom.muteButtonEl.setAttribute('aria-pressed', String(isMutedState));
+  }
+
+  if (
+    uiDom?.speedButtonEl instanceof HTMLElement &&
+    typeof speechEngine === 'object' &&
+    speechEngine !== null &&
+    typeof speechEngine.playbackRate === 'number' &&
+    Number.isFinite(speechEngine.playbackRate) === true &&
+    speechEngine.playbackRate > 0
+  ) {
+    uiDom.speedButtonEl.textContent = `${speechEngine.playbackRate.toFixed(1)}×`;
   }
 
   aiAvatarWidget.speechEngine?.setMic?.(false);

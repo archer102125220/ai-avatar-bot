@@ -18,7 +18,7 @@ import {
   applyStageMinimalFallback,
   type UiDom
 } from '@/core/ui';
-import { assignPropertySafely } from '@/core/utils';
+import { assignPropertySafely, isNonProductionEnv } from '@/core/utils';
 import type { I18nEngine } from '@/core/i18n';
 import type { BrainEngine, CustomModeConfig, LLMMessage } from '@/core/brain';
 import type { SpeechEngine } from '@/core/speech';
@@ -370,6 +370,19 @@ export function createAvatarWidget({
     },
     set locale(newLocale: string) {
       if (typeof newLocale === 'string' && newLocale !== '') {
+        if (
+          isNonProductionEnv() === true &&
+          typeof i18nEngine?.messages === 'object' &&
+          i18nEngine.messages !== null &&
+          Object.prototype.hasOwnProperty.call(
+            i18nEngine.messages,
+            newLocale
+          ) === false
+        ) {
+          console.warn(
+            `[AvatarBot] Locale "${newLocale}" is not registered in i18nEngine.messages; UI strings will fall back to the default dictionary while switching locale.`
+          );
+        }
         if (
           i18nEngine !== null &&
           typeof i18nEngine === 'object' &&

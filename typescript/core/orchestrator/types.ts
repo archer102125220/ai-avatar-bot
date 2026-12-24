@@ -21,7 +21,11 @@ import type {
   STTEngine,
   STTEngineOptions,
   TTSEngine,
-  TTSEngineOptions
+  TTSEngineOptions,
+  NeuralVoiceConfig,
+  NeuralVoiceGenderMap,
+  TTSFetchAudioContext,
+  TTSFetchAudioFn
 } from '@/core/speech';
 import type {
   SkinEngine,
@@ -283,8 +287,13 @@ export interface AvatarBotOptions {
     | ((chunk: string) => unknown)
     | ((...args: unknown[]) => unknown)
     | null;
-  /** Neural voice model identifier for speech synthesis. */
-  neuralVoice?: string;
+  /**
+   * Neural voice model identifier, locale/gender JSON mapping, or resolver function for speech synthesis.
+   * - `string`: single initial voice ID (subsequent locale/gender changes fall back to built-in `localeVoice()`).
+   * - JSON object: locale-to-gender map or flat gender map, preserved across locale/gender switches.
+   * - Function: `(locale, gender) => voiceId`.
+   */
+  neuralVoice?: NeuralVoiceConfig;
   /** URL to knowledge base JSON for assistant persona. */
   assistantKnowledgeUrl?: string;
   /**
@@ -324,8 +333,14 @@ export interface AvatarBotOptions {
     boolean | ((entry: KnowledgeEntry, question: string) => boolean);
   /** 2D Live2D avatar model configuration file URL (.model3.json). */
   live2dUrl?: string;
-  /** Speech synthesis (TTS) API endpoint. */
+  /** Speech synthesis (TTS) API endpoint. Pass `''` to disable HTTP neural TTS and use browser speech synthesis or `ttsFetchAudio`. */
   ttsEndpoint?: string;
+  /** Custom audio fetcher replacing the default GET `?voice=&text=` TTS request while preserving queue, lip sync, and browser fallback. */
+  ttsFetchAudio?: TTSFetchAudioFn;
+  /** Initial TTS speech playback rate multiplier (positive finite number, default `1.0`). */
+  ttsPlaybackRate?: number;
+  /** Initial muted state for speech output (default `false`). */
+  isMuted?: boolean;
   /** In-browser WebGPU LLM model identifier (MLC format). */
   webLlmModel?: string;
   /** Fallback in-browser WebGPU LLM model identifier when OOM occurs. Set to null or false to disable. */
@@ -943,6 +958,10 @@ export type {
   ModeMemoryBucket,
   SpeechEngine,
   SpeechEngineOptions,
+  NeuralVoiceConfig,
+  NeuralVoiceGenderMap,
+  TTSFetchAudioContext,
+  TTSFetchAudioFn,
   SkinEngine,
   SkinEngineOptions,
   ToolsEngine,
