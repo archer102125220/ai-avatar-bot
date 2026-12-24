@@ -1,6 +1,6 @@
 # 📐 API 命名與設計規範（API Naming Conventions & Design Decisions）
 
-> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-18 三輪覆檢統一三引擎 `gender` 選項與 `aiProviderStatus` SSOT 契約）  
+> **建立日期**：2026-12-10（階段六全套件跨引擎命名總體檢定稿；最後更新：2026-12-24 五輪覆檢收斂 `readonly locale/gender`、`NeuralVoiceConfig` / `SkinModelUrlConfig`、頂層 TTS 選項、`LOCALE_MAP` SSOT 與三引擎預建交接契約）  
 > **適用範圍**：`package/typescript/core/*`（`brain`、`speech`、`skin`、`tools`、`ui`、`i18n`、`orchestrator`、`constants`、`types`）  
 > **維護目的**：固定本套件在 `v1.0.0` 正式版前的公開 API 命名準則與**刻意保留之邊界決策（ADR）**，避免未來開發者或 AI 模型迭代時因脈絡遺忘而重複搖擺或破壞一致性。
 
@@ -133,3 +133,16 @@
 - **三引擎 `gender` 選項對稱統一與 `aiProviderStatus` SSOT 契約（2026-12-18 三輪覆檢定案）**：
   - `BrainEngineOptions`、`SpeechEngineOptions`、`SkinEngineOptions` 三引擎統一採單一 `gender?: Gender` 初始化選項（協調器端皆以動態 `get gender()` 傳遞），已移除歷史遺留的 `SpeechEngineOptions.getGender` 以維持零對稱例外。
   - `AiAvatarWidget.isAiProviderReady` 嚴格唯讀 `rootStore.aiProviderStatus === 'connected'` 作為單一事實來源（SSOT）；自訂／預建 `customEngines.brain` 負有主動同步 `rootStore.aiProviderStatus` 之契約責任。
+- **語音子引擎唯讀屬性、頂層 TTS 選項對稱命名與 `LOCALE_MAP` SSOT（2026-12-24 五輪覆檢定案）**：
+  - **`readonly locale` / `readonly gender` 契約**：`STTEngine.locale`、`TTSEngine.locale`、`SpeechEngine.locale` 與 `SpeechEngine.gender` 統一收緊為 `readonly`（須經由 `setLocale()` / `setGender()` 變更，確保同步觸發音色與 `recognition.lang` 更新）。
+  - **頂層 TTS 進階選項兩層前綴對照**（延續 §2.1 規則）：
+    - 獨立子引擎（`TTSEngineOptions`）：無前綴 `fetchAudio`、`playbackRate`、`isMuted`、`neuralVoice`
+    - 語音協調器（`SpeechEngineOptions`）：`ttsFetchAudio`、`playbackRate`、`isMuted`、`neuralVoice`
+    - 頂層入口（`AvatarBotOptions`）：加領域前綴 `ttsFetchAudio`、`ttsPlaybackRate`、`isMuted`、`neuralVoice`
+  - **`NeuralVoiceConfig` vs `SkinModelUrlConfig` 單一字串領域差異（刻意設計）**：
+    - `NeuralVoiceConfig`（`string | Record<string, NeuralVoiceGenderMap> | ((locale, gender) => string)`）：語音聲線強綁定語系與性別，傳單一字串僅於初始化生效，後續 `setLocale()` / `setGender()` 退回 `localeVoice()` 避免跨語系發音異常（欲跨語系／性別持久化自訂請傳 JSON 物件或解析函式）。
+    - `SkinModelUrlConfig`（`string | { female?: string; male?: string }`）：單一自訂 2D/3D 模型網址於執行期切換性別（`setGender()`）時**永久保留且不重載 Renderer**；僅未傳或傳入 JSON 物件時依性別動態切換模型網址。
+  - **三引擎零例外預建性別交接 ＋ `customEngines.tools` 工廠 vs 預建差異**：
+    - 建立期全域 `options.gender` 絕不主動改動任何預建實例（`brain` / `speech` / `tts` / `skin`）；僅顯式 `brainGender` / `speechGender` / `skinGender` 對稱同步，執行期 `subscribers.ts` 以 3 條衍生 Selector 訂閱確保先鎖再改與原子更新零多餘生命週期。
+    - `customEngines.tools` 工廠函式型完全尊重其回傳清單不強制補併，僅預建實例自動補併缺少的 `initialTools`。
+  - **語系常數單一事實來源（SSOT）**：新增並導出 `LOCALE_MAP`（`{ ZH_TW, EN_US, JA_JP, KO_KR }`），全 `core/` 統一由此衍生 `DEFAULT_LOCALE` / `SUPPORTED_LOCALES` / `LOCALE_LABELS`，禁止散落硬編碼語系字面值。

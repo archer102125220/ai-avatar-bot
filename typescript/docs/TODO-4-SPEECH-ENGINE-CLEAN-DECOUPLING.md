@@ -83,7 +83,9 @@
 
 - [x] **耦合項 07（串流管線 `drainSentences` 純函式化與實例轉發方法移除 — 已完成 ✅）**：
   * **完成狀態**：已於 [`TODO-7` 階段四 (4.4)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 完成——移除 `StreamSpeechState.buf` 雙緩衝、`pipeline-stream.ts` 5 處全面改為直接呼叫頂層純函式 `import { drainSentences } from '@/core/speech'`，並自 `SpeechEngine` 介面與實例徹底移除 `@deprecated drainSentences` 方法，同時更新 `pipeline.test.ts` 與 `speech-index.test.ts` ✅。
-  * **附帶完成（動態性別／語系 Neural TTS 音色同步、獨立推導、三引擎 `gender` 統一、單邊 `tts`/`stt` 補強與 `speakSeq` 防護 ✅）**：配合 [`TODO-7` 階段四 (4.7 & 4.8)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與 2026-12-15 / 2026-12-18 / 2026-12-22 覆檢，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步、於 `normalizeOptions` 與獨立 `initDefaultTTSEngine()` / `initSpeechEngine()` 自動推導初始音色、補齊無 `subscribe` 之自訂 TTS 透過回呼同步 `isSpeaking`、移除歷史 `SpeechEngineOptions.getGender` 使三引擎統一採 `gender?: Gender`、於 [`core/speech/index.ts#L575-L580`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/core/speech/index.ts#L575-L580) 防護精簡 `customEngines.tts` 的 `getState()?.speakSeq` 避免 `NaN`、並於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音自動還原機制；另於 2026-12-22 第四輪覆檢補齊單邊替換 `tts` / `stt` 強化（`T1`：`isListening` 雙軌同步進 `speechEngine.store`、`T2`：`ttsEngine.getState()?.neuralVoice` 選用鏈防護、`T3`：`sttEngine.startListening()` 非同步拒絕捕捉與 `isListening` 歸位、`T4`：預建 `speech` / `tts` / `stt` 顯式 `locale` & `speechGender` 安全同步）、`core/speech/index.ts` 全量 `assignPropertySafely` 凍結寫入防爆（`P2`），以及 `pipeline-stream.ts` `streamSpeechId: number | null` 哨兵以支援自訂 `beginSpeech()` 回傳 `0`（`P5`，全數納入整合測試 Chain 10）。
+  * **附帶完成（動態性別／語系 Neural TTS 音色同步、獨立推導、三引擎 `gender` 統一、單邊 `tts`/`stt` 補強與第五輪強化 ✅）**：配合 [`TODO-7` 階段四 (4.7 & 4.8)](./TODO-7-ORCHESTRATOR-AND-SHARED-CLEANUP.md) 與 2026-12-15 / 2026-12-18 / 2026-12-22 / 2026-12-24 覆檢，擴充 `localeVoice(locale?, gender?)` 支援四語系男女音色、修復 `tts.setGender` / `tts.setLocale` 與 `speechEngine.neuralVoice` 同步、於 `normalizeOptions` 與獨立 `initDefaultTTSEngine()` / `initSpeechEngine()` 自動推導初始音色、補齊無 `subscribe` 之自訂 TTS 透過回呼同步 `isSpeaking`、移除歷史 `SpeechEngineOptions.getGender` 使三引擎統一採 `gender?: Gender`、防護精簡 `customEngines.tts` 的 `getState()?.speakSeq` 避免 `NaN`、並於 `subscribers.ts` 補齊切回無專屬 `voice` 模式時的原語音自動還原機制；第四輪覆檢（2026-12-22）補齊單邊替換 `tts`/`stt` 強化（`T1`–`T4`）、`assignPropertySafely` 全量凍結防爆（`P2`）與 `beginSpeech() === 0` 哨兵（`P5`）；第五輪覆檢（2026-12-24）進一步完成：
+    1. `S1`–`S6` / `N1`–`N4`：空 `ttsEndpoint: ''` 純瀏覽器模式免發 `fetch`、動態 `ttsEndpoint` 重置 `neuralDisabled`、串流 `assistantSpeechStartedAt` Barge-in 防回音修正、`STTEngine.locale` / `SpeechEngine.locale` / `SpeechEngine.gender` 收緊為 `readonly`、三層同構 `NeuralVoiceConfig`＋`ttsFetchAudio`/`ttsPlaybackRate`/`isMuted`、自訂語系 `loadVoice` 動態匹配、`tts.ts`/`stt.ts` 執行期回呼 `get/set` 與 `initSpeechEngine` `WeakMap` 防重複自動回呼串接＋極簡預建 TTS `subscribe('isSpeaking')` 保底、`SpeechEngine` 暴露唯讀 `ttsEngine`/`sttEngine`、`drainSentences` 收斂為 `{ sentenceBuffer: string }` 移除舊欄位 `buf?`、清理重複 export 與收斂 `LOCALE_MAP` SSOT（全數納入整合測試 Chain 11）。
+    2. **示範後端 `/api/tts` 上游事件紀錄（2026-12-23）**：微軟非官方 Edge TTS 對 `zh-TW-YunJheNeural` 連線約 3.3 秒後無音訊幀與 `turn.end` 直接斷線回 502（另實測 `en-US-GuyNeural` 輸入中文回傳 0 bytes、`en-US-AndrewMultilingualNeural` 逾時）。已於 [`package/shared/api/tts.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/shared/api/tts.ts) 補齊三語男聲與 `zh-CN-YunxiNeural` 白名單並導出可配置 `createTtsHandler({ voiceFallbackMap, extraVoices })`（預設 `{}` 中立不跨區替換，支援 `TTS_VOICE_FALLBACK_MAP` 環境變數），並於 DEMO 入口 [`package/typescript/api/tts.ts`](file:///Users/parkerchen/Desktop/code/ai-avatar-bot/package/typescript/api/tts.ts) 顯式啟用 `zh-TW-YunJheNeural -> zh-CN-YunxiNeural` 降級。
   * **收集進度**：✅ 已實作並全數通過單元測試與型別檢查。
 
 - [x] **耦合項 08（UI 與頂層 `AvatarBotOptions` 語音新舊別名全面收斂 — 已完成 ✅）**：
@@ -152,13 +154,17 @@ flowchart TD
 
 ```typescript
 export interface SpeechEngine extends SubscribableStore<SpeechEngineState> {
-  /** 當前語音性別 ('female' | 'male') */
-  gender: Gender;
+  /** 當前語音性別 ('female' | 'male')，唯讀（請透過 `setGender()` 變更） */
+  readonly gender: Gender;
   setGender(gender: Gender): void;
 
-  /** 當前語言語系代碼 (例如 'zh-TW', 'en-US') */
-  locale: string;
+  /** 當前語言語系代碼 (例如 'zh-TW', 'en-US')，唯讀（請透過 `setLocale()` 變更） */
+  readonly locale: string;
   setLocale(locale: string): void;
+
+  /** 底層 TTS / STT 子引擎唯讀參照 */
+  readonly ttsEngine?: TTSEngine | null;
+  readonly sttEngine?: STTEngine | null;
 
   /** TTS 語音合成 API 端點 */
   ttsEndpoint: string;
