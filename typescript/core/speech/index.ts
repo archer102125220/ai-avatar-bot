@@ -17,6 +17,7 @@ import type {
   SpeechEngineOptions,
   SpeechEngineState,
   STTEngine,
+  STTEngineOptions,
   TTSEngine,
   TTSEngineOptions,
   TTSEngineState,
@@ -32,9 +33,26 @@ interface OriginalTtsCallbacks {
   onSpokenDisplayTextChange?: TTSEngineOptions['onSpokenDisplayTextChange'];
 }
 
+interface OriginalSttCallbacks {
+  onResult?: STTEngineOptions['onResult'];
+  onMicLevel?: STTEngineOptions['onMicLevel'];
+  onBargeIn?: STTEngineOptions['onBargeIn'];
+  onError?: STTEngineOptions['onError'];
+  onStatusChange?: STTEngineOptions['onStatusChange'];
+  onNoSpeechAbort?: STTEngineOptions['onNoSpeechAbort'];
+  hasCustomGetAssistantActive: boolean;
+  hasCustomGetSpeechDuration: boolean;
+  hasCustomGetContinuousSession: boolean;
+}
+
 const prebuiltTtsOriginalCallbacks = new WeakMap<
   object,
   OriginalTtsCallbacks
+>();
+
+const prebuiltSttOriginalCallbacks = new WeakMap<
+  object,
+  OriginalSttCallbacks
 >();
 
 function chainCallback<TArgs extends unknown[]>(
@@ -1123,7 +1141,7 @@ export async function initSpeechEngine(
   }
 
   // --- STT Setup ---
-  const sttOptions = {
+  const sttOptions: STTEngineOptions = {
     locale: store.getState().locale,
     getAssistantActive: () =>
       speechEngine.isSpeaking === true || speechEngine.isProcessing === true,
@@ -1215,6 +1233,155 @@ export async function initSpeechEngine(
   }
   if (sttEngine === null) {
     sttEngine = initDefaultSTTEngine(sttOptions);
+  }
+
+  const isPrebuiltCustomStt =
+    typeof customEngines?.stt === 'object' &&
+    customEngines.stt !== null &&
+    sttEngine === customEngines.stt;
+
+  if (isPrebuiltCustomStt === true) {
+    const sttState =
+      typeof sttEngine.getState === 'function'
+        ? sttEngine.getState()
+        : undefined;
+    const existingIsListening =
+      typeof sttEngine.isListening === 'boolean'
+        ? sttEngine.isListening
+        : typeof sttState?.isListening === 'boolean'
+          ? sttState.isListening
+          : undefined;
+    if (
+      typeof existingIsListening === 'boolean' &&
+      store.getState().isListening !== existingIsListening
+    ) {
+      isSyncingFromSubEngine = true;
+      try {
+        store.setState({ isListening: existingIsListening });
+      } finally {
+        isSyncingFromSubEngine = false;
+      }
+    }
+
+    let originals = prebuiltSttOriginalCallbacks.get(sttEngine);
+    if (originals === undefined) {
+      originals = {
+        onResult:
+          typeof sttEngine.onResult === 'function'
+            ? sttEngine.onResult
+            : undefined,
+        onMicLevel:
+          typeof sttEngine.onMicLevel === 'function'
+            ? sttEngine.onMicLevel
+            : undefined,
+        onBargeIn:
+          typeof sttEngine.onBargeIn === 'function'
+            ? sttEngine.onBargeIn
+            : undefined,
+        onError:
+          typeof sttEngine.onError === 'function'
+            ? sttEngine.onError
+            : undefined,
+        onStatusChange:
+          typeof sttEngine.onStatusChange === 'function'
+            ? sttEngine.onStatusChange
+            : undefined,
+        onNoSpeechAbort:
+          typeof sttEngine.onNoSpeechAbort === 'function'
+            ? sttEngine.onNoSpeechAbort
+            : undefined,
+        hasCustomGetAssistantActive:
+          typeof sttEngine.getAssistantActive === 'function',
+        hasCustomGetSpeechDuration:
+          typeof sttEngine.getSpeechDuration === 'function',
+        hasCustomGetContinuousSession:
+          typeof sttEngine.getContinuousSession === 'function'
+      };
+      prebuiltSttOriginalCallbacks.set(sttEngine, originals);
+    }
+
+    if ('onResult' in sttEngine) {
+      assignPropertySafely(
+        sttEngine,
+        'onResult',
+        chainCallback(originals.onResult, sttOptions.onResult),
+        'sttEngine'
+      );
+    }
+    if ('onMicLevel' in sttEngine) {
+      assignPropertySafely(
+        sttEngine,
+        'onMicLevel',
+        chainCallback(originals.onMicLevel, sttOptions.onMicLevel),
+        'sttEngine'
+      );
+    }
+    if ('onBargeIn' in sttEngine) {
+      assignPropertySafely(
+        sttEngine,
+        'onBargeIn',
+        chainCallback(originals.onBargeIn, sttOptions.onBargeIn),
+        'sttEngine'
+      );
+    }
+    if ('onError' in sttEngine) {
+      assignPropertySafely(
+        sttEngine,
+        'onError',
+        chainCallback(originals.onError, sttOptions.onError),
+        'sttEngine'
+      );
+    }
+    if ('onStatusChange' in sttEngine) {
+      assignPropertySafely(
+        sttEngine,
+        'onStatusChange',
+        chainCallback(originals.onStatusChange, sttOptions.onStatusChange),
+        'sttEngine'
+      );
+    }
+    if ('onNoSpeechAbort' in sttEngine) {
+      assignPropertySafely(
+        sttEngine,
+        'onNoSpeechAbort',
+        chainCallback(originals.onNoSpeechAbort, sttOptions.onNoSpeechAbort),
+        'sttEngine'
+      );
+    }
+
+    if (
+      originals.hasCustomGetAssistantActive === false &&
+      'getAssistantActive' in sttEngine
+    ) {
+      assignPropertySafely(
+        sttEngine,
+        'getAssistantActive',
+        sttOptions.getAssistantActive,
+        'sttEngine'
+      );
+    }
+    if (
+      originals.hasCustomGetSpeechDuration === false &&
+      'getSpeechDuration' in sttEngine
+    ) {
+      assignPropertySafely(
+        sttEngine,
+        'getSpeechDuration',
+        sttOptions.getSpeechDuration,
+        'sttEngine'
+      );
+    }
+    if (
+      originals.hasCustomGetContinuousSession === false &&
+      'getContinuousSession' in sttEngine
+    ) {
+      assignPropertySafely(
+        sttEngine,
+        'getContinuousSession',
+        sttOptions.getContinuousSession,
+        'sttEngine'
+      );
+    }
   }
 
   if (typeof sttEngine.subscribe === 'function') {
