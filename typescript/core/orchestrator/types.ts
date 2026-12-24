@@ -125,15 +125,19 @@ export interface CustomI18nContext {
  * - I18n engine (`i18n`, earliest in boot sequence) receives `(options, context)` where `context.getWidget()` lazily returns `AiAvatarWidget | null`.
  *
  * **Factory Function (Recommended) vs. Pre-built Instance Handoff Contract:**
- * - Passing a **factory function** receives the orchestrator's pre-wired options and lifecycle callbacks (recommended for full event/pipeline integration, especially when replacing only one side of `tts`/`stt`).
- * - Passing a **pre-built instance** preserves its own initialization settings; explicit top-level `options.locale`, `options.avatarMode`, `options.brainGender`, and `options.speechGender` are safely synced on boot without clobbering unstated defaults.
- * - Pre-built `skin` instances intentionally skip boot `setGender()` so custom 2D/3D models are never overwritten; instead, the orchestrator automatically attaches `#stage` `<canvas>` tap delegation and bridges `computeMouth` when unset.
+ * - Passing a **factory function** receives the orchestrator's pre-wired options and lifecycle callbacks (recommended for full event/pipeline integration).
+ * - Passing a **pre-built instance** preserves its own initialization settings; global `options.gender` never mutates pre-built instances. Only explicit top-level `options.locale`, `options.avatarMode`, `options.brainGender`, `options.speechGender`, `options.skinGender`, `options.isMuted`, and `options.ttsPlaybackRate` are symmetrically synced on boot without clobbering unstated defaults.
+ * - **`tools` Important Distinction**: Factory functions `(toolsOptions, widget) => ...` receive `toolsOptions.tools` (pre-assembled from `options.tools` + built-in emotion/gesture plugins) and retain **full control** over their returned `tools` list — filtered-out tools are never forced back in. In contrast, **pre-built `tools` instances** automatically merge any missing `initialTools` on boot.
+ * - **Pre-built `tts` / `stt` Auto-Chaining**: Pre-built instances reverse-sync existing state into `speechEngine.store` and automatically chain runtime callbacks (`WeakMap`-guarded against SPA remount double-wrapping); minimal third-party pre-built TTS without an `onSpeakEnd` setter falls back to `subscribe('isSpeaking')` end-detection.
+ * - **Pre-built `skin` Handoff**: Syncs explicit `options.skinGender` symmetrically (single-string custom `live2dUrl` / `vrmUrl` are preserved across `setGender()`), attaches SPA-safe `WeakMap`-deduplicated `#stage` `<canvas>` tap delegation, and auto-bridges `computeMouth` when unset.
  */
 export interface CustomEnginesConfig {
   /**
    * Custom Skin engine instance or factory.
-   * When passing a pre-built instance, boot handoff never auto-calls `setGender()` (preserving custom 2D/3D models),
-   * attaches `#stage` `<canvas>` `pointerdown` tap delegation, and auto-bridges `computeMouth` to `speechEngine.computeMouth()` only if unset.
+   * When passing a pre-built instance, global `options.gender` is ignored while explicit `options.skinGender`
+   * syncs symmetrically (custom single-string `live2dUrl` / `vrmUrl` remain protected in `setGender()`).
+   * The orchestrator also attaches SPA-safe `#stage` `<canvas>` `pointerdown` tap delegation and
+   * auto-bridges `computeMouth` to `speechEngine.computeMouth()` only if unset.
    */
   skin?:
     | SkinEngine
@@ -142,6 +146,16 @@ export interface CustomEnginesConfig {
         widget: AiAvatarWidget
       ) => Promise<SkinEngine> | SkinEngine)
     | null;
+  /**
+   * Custom Tools engine instance or factory.
+   *
+   * **Important behavior difference:**
+   * - **Factory function `(toolsOptions, widget) => ToolsEngine`**: Receives pre-assembled `toolsOptions.tools`
+   *   (`options.tools` + enabled emotion/gesture plugins) and retains **full control** over its returned `tools` list.
+   *   If your factory intentionally filters out or replaces tools, the orchestrator will **not** force-merge `initialTools` back in.
+   * - **Pre-built instance**: Automatically merges any missing `initialTools` (top-level `options.tools` + enabled plugins)
+   *   onto `toolsEngine.tools` during boot.
+   */
   tools?:
     | ToolsEngine
     | ((
@@ -166,7 +180,8 @@ export interface CustomEnginesConfig {
     | null;
   /**
    * Custom Speech engine instance or factory.
-   * Pre-built instances sync explicit top-level `locale` and `speechGender` on boot.
+   * Pre-built instances sync explicit top-level `locale`, `speechGender`, `isMuted`, and `ttsPlaybackRate` on boot.
+   * Minimal custom speech factories omitting `subscribe()` still drive `skinEngine.setIsSpeaking(true/false)` via `onSpeakStart` / `onSpeakEnd`.
    */
   speech?:
     | SpeechEngine
@@ -177,9 +192,9 @@ export interface CustomEnginesConfig {
     | null;
   /**
    * Custom Speech-to-Text (STT) engine instance or factory (used when `customEngines.speech` is not set).
-   * Strongly prefer a factory function `(sttOptions, widget) => ...` so `onResult`, `onBargeIn`,
-   * `onStatusChange`, and `onError` callbacks remain connected to the default `SpeechEngine` & `TTSEngine`.
-   * Pre-built instances sync explicit top-level `locale` on boot.
+   * Factory functions `(sttOptions, widget) => ...` receive pre-wired callbacks directly.
+   * Pre-built instances (such as `initDefaultSTTEngine()`) reverse-sync `isListening`, auto-chain all 6 event callbacks
+   * (`WeakMap`-guarded against SPA remount double-wrapping), auto-wire unset `get*` state queries, and sync explicit top-level `locale` on boot.
    */
   stt?:
     | STTEngine
@@ -190,9 +205,12 @@ export interface CustomEnginesConfig {
     | null;
   /**
    * Custom Text-to-Speech (TTS) engine instance or factory (used when `customEngines.speech` is not set).
-   * Strongly prefer a factory function `(ttsOptions, widget) => ...` so `onSpeakStart`, `onSpeaking`,
-   * `onSpeakEnd`, and `onSpeechWait` callbacks remain connected to the default `SpeechEngine` & `STTEngine`.
-   * Pre-built instances sync explicit top-level `locale` and `speechGender` on boot.
+   * Factory functions `(ttsOptions, widget) => ...` receive pre-wired callbacks directly.
+   * Pre-built instances (such as `initDefaultTTSEngine()`) reverse-sync existing `isMuted`, `playbackRate`, `neuralVoice`,
+   * `gender`, `locale`, and `ttsEndpoint` into `speechEngine.store`, auto-chain all 5 event callbacks
+   * (`WeakMap`-guarded against SPA remount double-wrapping), and sync explicit top-level `locale`, `speechGender`,
+   * `isMuted`, and `ttsPlaybackRate` on boot. Minimal third-party pre-built TTS without `onSpeakEnd` setter
+   * falls back to `subscribe('isSpeaking')` end-detection.
    */
   tts?:
     | TTSEngine
@@ -201,6 +219,11 @@ export interface CustomEnginesConfig {
         widget: AiAvatarWidget
       ) => Promise<TTSEngine> | TTSEngine)
     | null;
+  /**
+   * Custom Internationalization (i18n) engine instance or factory.
+   * Pre-built instances preserve their own locale unless an explicit non-empty top-level `options.locale` is provided,
+   * in which case `setLocale(options.locale)` is synced on boot.
+   */
   i18n?:
     | I18nEngine
     | ((
@@ -208,6 +231,10 @@ export interface CustomEnginesConfig {
         context?: CustomI18nContext
       ) => Promise<I18nEngine> | I18nEngine)
     | null;
+  /**
+   * Custom UI DOM / Headless UI engine instance or factory.
+   * Receives `(container, stageEl, i18nEngine, widget)` when passed as a factory.
+   */
   ui?:
     | UiDom
     | ((
